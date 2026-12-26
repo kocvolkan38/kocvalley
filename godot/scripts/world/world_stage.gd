@@ -296,7 +296,7 @@ func _bake_static_ground() -> void:
 
 ## Yarışçılar toplanınca yol trafiğe kapanır, yarış bitince açılır.
 func _sync_road_closure() -> void:
-	var closed: bool = _race_visible or _foggy()
+	var closed: bool = (_race_visible and not race_view.is_transit_only()) or _foggy()
 	if closed == _road_closed: return
 	_road_closed = closed
 	traffic_cars.clear()
@@ -322,7 +322,7 @@ func _init_living_world() -> void:
 
 	var sid: String = str(scene_def.get("id", ""))
 	_race_visible = race_view.sync(race_session, sid)
-	_road_closed = _race_visible or _foggy()
+	_road_closed = (_race_visible and not race_view.is_transit_only()) or _foggy()
 	traffic.setup(scene_def)
 	if not _road_closed: traffic.populate()
 
@@ -575,11 +575,26 @@ func _race_length(setup: Dictionary) -> float:
 	if str(setup.get("mode", "")) == "drag": return 7000.0 if str(setup["strip"]) == "mile" else 1500.0
 	return RacePath.of_route(Underground.get_route(str(setup["routeId"]))).length * float(setup["laps"])
 
-func start_street_race() -> bool:
+func validate_street_race() -> bool:
 	if not Underground.is_meetup_live(str(scene_def.get("id", ""))):
 		GameState.notify("Bu gece burada yarış yok.", "info")
 		return false
-	return _start_race(GameState.s["nightRace"].duplicate(true))
+	var setup: Dictionary = GameState.s["nightRace"]
+	var v: Dictionary = GameState.get_active_vehicle()
+	var why: String = _race_vehicle_problem(v, _race_length(setup))
+	var fee: int = int(setup["entryFee"])
+	if why == "" and int(GameState.s["money"]) < fee:
+		why = Loc.f("Giriş için %d TL gerekli!", [fee])
+	if why != "":
+		GameState.notify(why, "warn")
+		return false
+	return true
+
+func start_street_race(skip_fade: bool = false) -> bool:
+	if not Underground.is_meetup_live(str(scene_def.get("id", ""))):
+		GameState.notify("Bu gece burada yarış yok.", "info")
+		return false
+	return _start_race(GameState.s["nightRace"].duplicate(true), GameState.get_active_vehicle(), skip_fade)
 
 ## Pist gününün sıradaki etabı. Araç nerede olursa olsun çekiciyle grid'e gelir.
 func start_track_event(v: Dictionary) -> bool:
@@ -647,7 +662,7 @@ func start_crew_race(crew: Dictionary, bet_amount: int, is_pink_slip: bool) -> b
 	var setup: Dictionary = Underground.crew_race_setup(crew, bet_amount, is_pink_slip)
 	return _start_race(setup, v)
 
-func _start_race(setup: Dictionary, v: Dictionary = GameState.get_active_vehicle()) -> bool:
+func _start_race(setup: Dictionary, v: Dictionary = GameState.get_active_vehicle(), skip_fade: bool = false) -> bool:
 	if race_session.is_running(): return false
 	if setup.has("ride"):
 		_own_uid = str(GameState.s.get("drivingVehicleUid", ""))
@@ -666,7 +681,8 @@ func _start_race(setup: Dictionary, v: Dictionary = GameState.get_active_vehicle
 	v["parkedScene"] = str(setup["scene"])
 	_starting = true
 	# Yarışa girerken sahne yeniden açılır, trafik/serbest yarışçılar temizlenir ve araçlar grid'de start bekler
-	Juice.trigger_fade()
+	if not skip_fade:
+		Juice.trigger_fade()
 	if str(GameState.s["currentScene"]) != str(setup["scene"]):
 		SceneRouter.go_to(str(setup["scene"]), player.world_pos, true)
 	else:
@@ -676,6 +692,7 @@ func _start_race(setup: Dictionary, v: Dictionary = GameState.get_active_vehicle
 	race_session.begin(setup, player)
 	_race_visible = race_view.sync(race_session, str(scene_def.get("id", "")))
 	_sync_road_closure()
+	_redraw_all()
 	GameState.state_changed.emit()
 	return true
 
@@ -834,7 +851,7 @@ func _check_portals_and_proximity() -> void:
 				SceneRouter.go_to(str(pt["targetScene"]), Vector2(float(pt["targetX"]) * T, float(pt["targetY"]) * T), bool(pt.get("allowVehicle", false))); return
 			elif not bool(pt.get("autoTrigger", false)) and wr.grow(16.0).has_point(ppos):
 				current_interactable = {"action": "use_portal", "portal": pt}; hint = _hint("use_portal" if ShopHours.is_open(str(pt["targetScene"])) else "closed", str(pt["label"]) if ShopHours.is_open(str(pt["targetScene"])) else "Kapalı", Vector2(wr.get_center().x, wr.position.y - 26.0)); break
-	if hint.is_empty() and _race_visible and not race_session.is_running():
+	if hint.is_empty() and _race_visible and not race_session.is_running() and not race_view.is_transit_only():
 		var org_p: Vector2 = race_view.organizer_pos()
 		var org_rad: float = 120.0 if str(GameState.s.get("drivingVehicleUid", "")) != "" else 92.0
 		if ppos.distance_to(org_p) < org_rad:
@@ -1032,58 +1049,120 @@ func _draw_corner_marks(r: Rect2, near: Vector2) -> void:
 # ---------------------------------------------------------------------------
 # LAYER 2A: GROUNDED CAR CONTACT SHADOWS + SATURATED ALPHA NEON FLOOR SPILL
 # ---------------------------------------------------------------------------
-func _draw_car_shadow_on(ci: CanvasItem, pos: Vector2, angle: float, w_car: float, h_car: float) -> void:
+func _draw_car_shadow_on(ci: CanvasItem, pos: Vector2, angle: float, w_car: float, h_car: float, sun_vec: Vector2 = Vector2.ZERO, sun_a: float = 0.0) -> void:
 	if not _car_shadow_tex: return
 	var sw: float = w_car * 1.12
 	var sh: float = h_car * 1.16
+	if sun_a > 0.02:
+		ci.draw_set_transform(pos + Vector2(1.5, 3.0) + sun_vec * 0.28, angle, Vector2.ONE)
+		ci.draw_texture_rect(_car_shadow_tex, Rect2(-sw * 0.5, -sh * 0.5, sw, sh), false, Color(1, 1, 1, clampf(sun_a * 1.6, 0.0, 0.55)))
 	ci.draw_set_transform(pos + Vector2(1.5, 3.0), angle, Vector2.ONE)
 	ci.draw_texture_rect(_car_shadow_tex, Rect2(-sw * 0.5, -sh * 0.5, sw, sh), false)
 	ci.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
-func _draw_neon_spill_on(ci: CanvasItem, pos: Vector2, angle: float, col: Color, w_car: float, h_car: float, night: bool) -> void:
+func _draw_neon_spill_on(ci: CanvasItem, pos: Vector2, angle: float, col: Color, w_car: float, h_car: float, lamp_f: float) -> void:
 	if not _neon_pool_tex: return
 	var c := col
-	# Saturated alpha spill keeps deep vivid neon purple/cyan/green on asphalt (never washes out to white!)
-	c.a = 0.68 if night else 0.38
+	# Saturated alpha spill smoothly deepens from daytime to night
+	c.a = lerpf(0.34, 0.70, clampf(lamp_f, 0.0, 1.0))
 	var pw: float = w_car * 1.38
 	var ph: float = h_car * 1.62
 	ci.draw_set_transform(pos, angle, Vector2.ONE)
 	ci.draw_texture_rect(_neon_pool_tex, Rect2(-pw * 0.5, -ph * 0.5, pw, ph), false, c)
 	ci.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
+func _draw_sun_world_shadows(ci: CanvasItem, sun: Dictionary) -> void:
+	var sa: float = float(sun["alpha"])
+	if sa <= 0.015 or not player: return
+	var vec: Vector2 = sun["vec"]
+	var col: Color = sun["color"]
+	var cam: Vector2 = player.world_pos
+	# 1) Binaların yönlü güneş gölgeleri (güneş doğudan batıya kaydıkça bina gölgesi sola->alt->sağa döner)
+	for b in scene_def.get("buildings", []):
+		var bx: float = float(b["x"]) * T; var by: float = float(b["y"]) * T
+		var bw: float = float(b["w"]) * T; var bh: float = float(b["h"]) * T
+		if absf(bx + bw * 0.5 - cam.x) > 960.0 or absf(by + bh * 0.5 - cam.y) > 640.0: continue
+		var bvec := vec * clampf(bh / 110.0, 0.75, 1.65)
+		var base_l := Vector2(bx + 6.0, by + bh - 4.0)
+		var base_r := Vector2(bx + bw - 6.0, by + bh - 4.0)
+		var roof_l := Vector2(bx + 6.0, by + bh * 0.42) + bvec
+		var roof_r := Vector2(bx + bw - 6.0, by + bh * 0.42) + bvec
+		var poly: PackedVector2Array
+		if bvec.x < 0.0:
+			poly = PackedVector2Array([base_l, base_r, base_r + Vector2(bvec.x * 0.45, absf(bvec.y) * 0.85), base_l + Vector2(bvec.x, absf(bvec.y)), roof_l])
+		else:
+			poly = PackedVector2Array([base_l, base_r, roof_r, base_r + Vector2(bvec.x, absf(bvec.y)), base_l + Vector2(bvec.x * 0.45, absf(bvec.y) * 0.85)])
+		ci.draw_colored_polygon(poly, col)
+	# 2) Ağaçların yönlü tepe gölgeleri (gövde dibinden güneşin tersine uzar)
+	var tree_col := col; tree_col.a = sa * 0.92
+	for tr in scene_def.get("trees", []):
+		var tx: float = float(tr["x"]) * T + 48.0; var ty: float = float(tr["y"]) * T + 28.0
+		if absf(tx - cam.x) > 920.0 or absf(ty - cam.y) > 600.0: continue
+		var tcenter := Vector2(tx, ty) + vec * 0.85
+		var tilt: float = atan2(vec.y, vec.x) * 0.18
+		ci.draw_set_transform(tcenter, tilt, Vector2(1.0 + absf(vec.x) * 0.012, 0.52))
+		ci.draw_circle(Vector2.ZERO, 30.0, tree_col)
+		ci.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	# 3) Karakterlerin (oyuncu, NPC, yayalar) yönlü güneş gölgeleri
+	var pcol := col; pcol.a = sa * 0.85
+	var poff := vec * 0.28 + Vector2(0.0, 4.0)
+	if str(GameState.s.get("drivingVehicleUid", "")) == "":
+		ci.draw_set_transform(player.world_pos + poff, 0.0, Vector2(1.15, 0.52))
+		ci.draw_circle(Vector2.ZERO, 10.5, pcol)
+	for ped in pedestrians:
+		var px := float(ped["x"]); var py := float(ped["y"])
+		if absf(px - cam.x) > 760.0 or absf(py - cam.y) > 500.0: continue
+		ci.draw_set_transform(Vector2(px, py) + poff, 0.0, Vector2(1.1, 0.5))
+		ci.draw_circle(Vector2.ZERO, 9.5, pcol)
+	for item in _get_active_npcs_in_scene():
+		var nid: String = str(item["npc"]["id"])
+		var rt: Dictionary = npc_runtime.get(nid, {"x": item["x"], "y": item["y"]})
+		var nx := float(rt["x"]); var ny := float(rt["y"])
+		if absf(nx - cam.x) > 760.0 or absf(ny - cam.y) > 500.0: continue
+		ci.draw_set_transform(Vector2(nx, ny) + poff, 0.0, Vector2(1.1, 0.5))
+		ci.draw_circle(Vector2.ZERO, 9.5, pcol)
+	ci.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
 func _draw_shadows_and_neon_spill() -> void:
 	if scene_def.is_empty() or GameState.s.is_empty(): return
-	var night: bool = GameState.is_night()
+	var mins: float = float(GameState.s.get("timeMinutes", 480.0))
 	var sid: String = str(scene_def.get("id", ""))
 	var is_ext: bool = bool(scene_def.get("isExterior", false))
+	var rain: float = 0.0 if str(scene_def.get("climate", "")) == "desert" else Weather.rain()
+	var lf: float = Daylight.lamp_factor(mins)
+	var sun: Dictionary = Daylight.sun_shadow(mins, rain) if is_ext else {"vec": Vector2.ZERO, "alpha": 0.0}
+	var svec: Vector2 = sun["vec"]
+	var sa: float = float(sun["alpha"])
 
 	if is_ext and mirror.wet() > 0.02: _shadow_layer.draw_rect(Rect2(player.world_pos - Vector2(1000, 640), Vector2(2000, 1280)), Color(0.09, 0.13, 0.24, 0.15 * mirror.wet()))
+	if is_ext:
+		_draw_sun_world_shadows(_shadow_layer, sun)
 	# Player active car contact shadow + saturated neon floor spill
 	var av: Dictionary = GameState.get_active_vehicle()
 	if not av.is_empty():
 		var ang: float = float(GameState.s.get("vehicleAngle", 0.0))
 		var is_scoot: bool = str(av["category"]) == "scooter"
 		var cw: float = 54.0 if is_scoot else 74.0; var ch: float = 26.0 if is_scoot else 40.0
-		_draw_car_shadow_on(_shadow_layer, player.world_pos, ang, cw, ch)
+		_draw_car_shadow_on(_shadow_layer, player.world_pos, ang, cw, ch, svec, sa)
 		var ug = av.get("tunerMods", {}).get("underglow", null)
 		if ug != null and str(ug) != "":
-			_draw_neon_spill_on(_shadow_layer, player.world_pos, ang, Color(str(ug)), cw, ch, night)
+			_draw_neon_spill_on(_shadow_layer, player.world_pos, ang, Color(str(ug)), cw, ch, lf)
 
 	# Çöl şenliğinde kurulan eşyaların ve sergi arabalarının gölgeleri
 	if sid == DesertMile.SCENE and DesertMile.is_crowded():
 		for pr in scene_def["props"]:
 			if not pr.has("only") or absf(float(pr["x"]) * T - player.world_pos.x) > 920.0: continue
 			var pw: float = float(pr["w"])
-			_shadow_layer.draw_set_transform(Vector2(float(pr["x"]) * T + pw * 0.5 + 4.0, float(pr["sortY"]) - 4.0), 0.0, Vector2(1.0, clampf(18.0 / pw, 0.12, 0.34)))
+			_shadow_layer.draw_set_transform(Vector2(float(pr["x"]) * T + pw * 0.5 + 4.0, float(pr["sortY"]) - 4.0) + svec * 0.35, 0.0, Vector2(1.0, clampf(18.0 / pw, 0.12, 0.34)))
 			_shadow_layer.draw_circle(Vector2.ZERO, pw * 0.54, Color(0.10, 0.05, 0.08, 0.30))
 			_shadow_layer.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
-		for q in scene_def.get("showCars", []): _draw_car_shadow_on(_shadow_layer, Vector2(q[0], q[1]) * T, q[2], 74.0, 40.0)
+		for q in scene_def.get("showCars", []): _draw_car_shadow_on(_shadow_layer, Vector2(q[0], q[1]) * T, q[2], 74.0, 40.0, svec, sa)
 
 	# Traffic cars contact shadows
 	for car in traffic_cars:
 		var spr_name: String = str(car.get("sprite", "v_taxi"))
 		var is_big: bool = spr_name in BIG_CARS
-		_draw_car_shadow_on(_shadow_layer, Vector2(float(car["x"]), float(car["y"])), float(car["angle"]), 76.0 if is_big else 74.0, 42.0 if is_big else 40.0)
+		_draw_car_shadow_on(_shadow_layer, Vector2(float(car["x"]), float(car["y"])), float(car["angle"]), 76.0 if is_big else 74.0, 42.0 if is_big else 40.0, svec, sa)
 
 	# Parked player cars + used market cars contact shadows & neon spill
 	if is_ext:
@@ -1092,24 +1171,24 @@ func _draw_shadows_and_neon_spill() -> void:
 			var vx: float = pc["pos"].x; var vy: float = pc["pos"].y
 			var is_scoot: bool = str(v["category"]) == "scooter"
 			var cw: float = 54.0 if is_scoot else 74.0; var ch: float = 26.0 if is_scoot else 40.0
-			_draw_car_shadow_on(_shadow_layer, Vector2(vx, vy), 0.0, cw, ch)
+			_draw_car_shadow_on(_shadow_layer, Vector2(vx, vy), 0.0, cw, ch, svec, sa)
 			var ug = v.get("tunerMods", {}).get("underglow", null)
 			if ug != null and str(ug) != "":
-				_draw_neon_spill_on(_shadow_layer, Vector2(vx, vy), 0.0, Color(str(ug)), cw, ch, night)
+				_draw_neon_spill_on(_shadow_layer, Vector2(vx, vy), 0.0, Color(str(ug)), cw, ch, lf)
 		if sid == "industrial_zone":
 			var ulist: Array = GameState.s.get("usedMarket", [])
 			for ui in range(mini(5, ulist.size())):
 				var u: Dictionary = ulist[ui]
 				var cw: float = 80.0; var ch: float = 48.0
-				_draw_car_shadow_on(_shadow_layer, Vector2((32.2 + ui * 3.1) * T + cw * 0.5, 20.6 * T + ch * 0.5), 0.0, cw, ch)
+				_draw_car_shadow_on(_shadow_layer, Vector2((32.2 + ui * 3.1) * T + cw * 0.5, 20.6 * T + ch * 0.5), 0.0, cw, ch, svec, sa)
 
 	# Neon Shop showroom car shadow & rich cyan spill
 	if not is_ext: for q in room.side_neons(): RoomView.draw_side_neon(_shadow_layer, _light_soft_tex, q[0], q[1], false)
 
 	# Yarış araçları: gölge + neon yansıması
 	for c in _race_cars():
-		_draw_car_shadow_on(_shadow_layer, c.pos, c.ang, c.size.x, c.size.y)
-		if not sid in [TrackDay.SCENE, MotorLeague.STRIP, DesertMile.SCENE]: _draw_neon_spill_on(_shadow_layer, c.pos, c.ang, c.neon, RaceView.CAR_W, RaceView.CAR_H, true)
+		_draw_car_shadow_on(_shadow_layer, c.pos, c.ang, c.size.x, c.size.y, svec, sa)
+		if not sid in [TrackDay.SCENE, MotorLeague.STRIP, DesertMile.SCENE]: _draw_neon_spill_on(_shadow_layer, c.pos, c.ang, c.neon, RaceView.CAR_W, RaceView.CAR_H, maxf(0.85, lf))
 
 ## Görünen yarış araçları: yarışta rakipler, öncesinde grid'de bekleyenler.
 func _race_cars() -> Array[RaceCar]:
@@ -1156,39 +1235,54 @@ func _pit_cars() -> Array[RaceCar]:
 # ---------------------------------------------------------------------------
 # LAYER 2B: TRUE GPU ADDITIVE NEON SKIRT RIM BLOOM & NIGHT LIGHTS
 # ---------------------------------------------------------------------------
-func _draw_neon_pool_on(ci: CanvasItem, pos: Vector2, angle: float, col: Color, w_car: float, h_car: float, night: bool) -> void:
+func _draw_neon_pool_on(ci: CanvasItem, pos: Vector2, angle: float, col: Color, w_car: float, h_car: float, lamp_f: float) -> void:
 	if not _neon_rim_tex: return
 	# Tight luminous tube-edge bloom peeking smoothly out from under side skirts & bumpers!
 	var boost := col.lightened(0.24)
-	boost.a = 0.56 if night else 0.24
+	boost.a = lerpf(0.22, 0.58, clampf(lamp_f, 0.0, 1.0))
 	var rw: float = w_car * 1.18
 	var rh: float = h_car * 1.34
 	ci.draw_set_transform(pos, angle, Vector2.ONE)
 	ci.draw_texture_rect(_neon_rim_tex, Rect2(-rw * 0.5, -rh * 0.5, rw, rh), false, boost)
 	ci.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
-## Gece ışıkları. HUD bunu karanlık örtüsünün üstüne, toplamalı (additive) çizer; yoksa örtü ışığı söndürür.
+## Gece ışıkları ve gün doğumu/batımı sıcak güneş parıltısı. HUD bunu atmosfer örtüsünün üstüne toplamalı çizer.
 func has_night_glow() -> bool:
-	return _ground_art != null and GameState.is_night() and not RoomView.is_room(scene_def)
+	if _ground_art == null or RoomView.is_room(scene_def) or GameState.s.is_empty(): return false
+	var mins: float = float(GameState.s.get("timeMinutes", 480.0))
+	var rain: float = 0.0 if str(scene_def.get("climate", "")) == "desert" else Weather.rain()
+	return Daylight.lamp_factor(mins) > 0.01 or float(Daylight.horizon_glow(mins, rain)["alpha"]) > 0.01 or _foggy()
 
 func draw_night_glow(ci: CanvasItem) -> void:
+	var mins: float = float(GameState.s.get("timeMinutes", 480.0))
+	var rain: float = 0.0 if str(scene_def.get("climate", "")) == "desert" else Weather.rain()
+	var lf: float = Daylight.lamp_factor(mins)
+	var hg: Dictionary = Daylight.horizon_glow(mins, rain)
+	# Gün doğumu (doğu/sağ) ve gün batımı (batı/sol) sıcak güneş parıltısı
+	if float(hg["alpha"]) > 0.01:
+		var vsz: Vector2 = ci.size
+		var gx: float = vsz.x * (0.94 if float(hg["side"]) > 0.0 else 0.06)
+		_glow(ci, Vector2(gx, vsz.y * 0.14), Vector2(vsz.x * 0.62, vsz.y * 0.52), hg["color"])
 	var view: Transform2D = get_viewport().canvas_transform
 	var cam: Vector2 = player.world_pos
 	ci.draw_set_transform_matrix(view)
 	if _foggy(): _draw_fog(ci, cam)
+	if lf <= 0.01:
+		ci.draw_set_transform_matrix(Transform2D.IDENTITY)
+		return
 	for lp in scene_def.get("lamps", []):
 		var pole := Vector2(float(lp["x"]) * T, float(lp["y"]) * T)
 		if absf(pole.x - cam.x) > 660.0 or absf(pole.y - cam.y) > 500.0: continue
 		var head := pole + Vector2(40, -54)
-		_glow(ci, pole + Vector2(38, 26), Vector2(168, 108), Color(1.0, 0.64, 0.26, 0.42))
-		_glow(ci, pole + Vector2(38, 26), Vector2(76, 46), Color(1.0, 0.76, 0.40, 0.28))
-		_glow(ci, head, Vector2(26, 22), Color(1.0, 0.84, 0.55, 0.70))
-		ci.draw_rect(Rect2(head - Vector2(7, 2), Vector2(14, 4)), Color(1.0, 0.92, 0.70, 0.8))
-		mirror.streak(ci, head, pole.y + 30.0, 13.0, Color(1.0, 0.72, 0.36, 0.50))
+		_glow(ci, pole + Vector2(38, 26), Vector2(168, 108), Color(1.0, 0.64, 0.26, 0.42 * lf))
+		_glow(ci, pole + Vector2(38, 26), Vector2(76, 46), Color(1.0, 0.76, 0.40, 0.28 * lf))
+		_glow(ci, head, Vector2(26, 22), Color(1.0, 0.84, 0.55, 0.70 * lf))
+		ci.draw_rect(Rect2(head - Vector2(7, 2), Vector2(14, 4)), Color(1.0, 0.92, 0.70, 0.8 * lf))
+		mirror.streak(ci, head, pole.y + 30.0, 13.0, Color(1.0, 0.72, 0.36, 0.50 * lf))
 	for li in scene_def.get("lights", []):
 		var at := Vector2(float(li["x"]), float(li["y"])) * T
 		if absf(at.x - cam.x) > 660.0 or absf(at.y - cam.y) > 500.0: continue
-		var col := Color(str(li["color"])); col.a = float(li["a"])
+		var col := Color(str(li["color"])); col.a = float(li["a"]) * lf
 		_glow(ci, at, Vector2(float(li["rx"]), float(li["ry"])) * T, col)
 	for b in scene_def.get("buildings", []):
 		var look: Array = _building_look(b)
@@ -1199,26 +1293,26 @@ func draw_night_glow(ci: CanvasItem) -> void:
 		var sr := _sign_rect(b, look, stex); var mid := sr.get_center()
 		if absf(mid.x - cam.x) > 800.0 or absf(mid.y - cam.y) > 520.0: continue
 		var neon: bool = look[1].has("glow") or look[1]["trade"] in ["neon", "turbo", "vinyl"]
-		_glow(ci, mid, sr.size * Vector2(0.85, 1.4), Color(Color(shine), 0.55 if neon else 0.30))
-		ci.draw_texture_rect(stex, sr, false, Color(1, 1, 1, 0.75 if neon else 0.55))
-		mirror.streak(ci, mid, (float(b["y"]) + float(b["h"])) * T + 2.0, sr.size.x * 0.34, Color(Color(shine), 0.50 if neon else 0.30))
+		_glow(ci, mid, sr.size * Vector2(0.85, 1.4), Color(Color(shine), (0.55 if neon else 0.30) * lf))
+		ci.draw_texture_rect(stex, sr, false, Color(1, 1, 1, (0.75 if neon else 0.55) * lf))
+		mirror.streak(ci, mid, (float(b["y"]) + float(b["h"])) * T + 2.0, sr.size.x * 0.34, Color(Color(shine), (0.50 if neon else 0.30) * lf))
 	var beams: Array = []
 	var av: Dictionary = GameState.get_active_vehicle()
 	if not av.is_empty():
 		var xenon: bool = bool(av.get("tunerMods", {}).get("xenon", false))
-		beams.append([player.world_pos, float(GameState.s.get("vehicleAngle", 0.0)), 230.0, Color(0.55, 0.82, 1.0, 0.58) if xenon else Color(1.0, 0.84, 0.52, 0.52)])
-	for c in _race_cars(): beams.append([c.pos, c.ang, 190.0, Color(1.0, 0.84, 0.52, 0.40)])
-	for car in traffic_cars: beams.append([Vector2(float(car["x"]), float(car["y"])), float(car["angle"]), 180.0, Color(1.0, 0.84, 0.52, 0.40)])
+		beams.append([player.world_pos, float(GameState.s.get("vehicleAngle", 0.0)), 230.0, Color(0.55, 0.82, 1.0, 0.58 * lf) if xenon else Color(1.0, 0.84, 0.52, 0.52 * lf)])
+	for c in _race_cars(): beams.append([c.pos, c.ang, 190.0, Color(1.0, 0.84, 0.52, 0.40 * lf)])
+	for car in traffic_cars: beams.append([Vector2(float(car["x"]), float(car["y"])), float(car["angle"]), 180.0, Color(1.0, 0.84, 0.52, 0.40 * lf)])
 	if not mirror._seen.is_empty(): # farlar ve stoplar birikintide uzar
 		for b in beams:
-			for q in [[31.0, Color(1.0, 0.90, 0.66, 0.60)], [-33.0, Color(1.0, 0.16, 0.10, 0.62)]]:
+			for q in [[31.0, Color(1.0, 0.90, 0.66, 0.60 * lf)], [-33.0, Color(1.0, 0.16, 0.10, 0.62 * lf)]]:
 				for side in [-11.0, 11.0]: var lamp: Vector2 = b[0] + Vector2(q[0], side).rotated(b[1]); mirror.streak(ci, lamp, lamp.y + 8.0, 6.0, q[1])
 	for b in beams:
 		ci.draw_set_transform_matrix(view * Transform2D(b[1], b[0]))
 		var reach: float = b[2]
 		ci.draw_texture_rect(_light_cone_tex, Rect2(28.0, -reach * 0.40, reach, reach * 0.80), false, b[3])
-		for side in [-11.0, 11.0]: _glow(ci, Vector2(31, side), Vector2(9, 8), Color(1.0, 0.92, 0.72, 0.75))
-		for side in [-11.0, 11.0]: _glow(ci, Vector2(-32, side), Vector2(12, 9), Color(1.0, 0.12, 0.08, 0.60))
+		for side in [-11.0, 11.0]: _glow(ci, Vector2(31, side), Vector2(9, 8), Color(1.0, 0.92, 0.72, 0.75 * lf))
+		for side in [-11.0, 11.0]: _glow(ci, Vector2(-32, side), Vector2(12, 9), Color(1.0, 0.12, 0.08, 0.60 * lf))
 	ci.draw_set_transform_matrix(Transform2D.IDENTITY)
 
 ## Hikaye sahnesinde konuşanlar oyuncunun çevresinde durur: {kişi: {at, dir}}
@@ -1281,7 +1375,8 @@ func _glow(ci: CanvasItem, at: Vector2, half: Vector2, col: Color) -> void:
 
 func _draw_additive_lights() -> void:
 	if scene_def.is_empty() or GameState.s.is_empty(): return
-	var night: bool = GameState.is_night()
+	var mins: float = float(GameState.s.get("timeMinutes", 480.0))
+	var lf: float = Daylight.lamp_factor(mins)
 	var sid: String = str(scene_def.get("id", ""))
 	var is_ext: bool = bool(scene_def.get("isExterior", false))
 
@@ -1294,9 +1389,9 @@ func _draw_additive_lights() -> void:
 		var is_scoot: bool = str(av["category"]) == "scooter"
 		var cw: float = 54.0 if is_scoot else 74.0; var ch: float = 26.0 if is_scoot else 40.0
 		if ug != null and str(ug) != "":
-			_draw_neon_pool_on(_neon_layer, player.world_pos, ang, Color(str(ug)), cw, ch, night)
-		if night and _ground_art == null:
-			var hcol := Color(0.55, 0.88, 1.0, 0.32) if bool(tmods.get("xenon", false)) else Color(1.0, 0.90, 0.58, 0.24)
+			_draw_neon_pool_on(_neon_layer, player.world_pos, ang, Color(str(ug)), cw, ch, lf)
+		if lf > 0.02 and _ground_art == null:
+			var hcol := Color(0.55, 0.88, 1.0, 0.32 * lf) if bool(tmods.get("xenon", false)) else Color(1.0, 0.90, 0.58, 0.24 * lf)
 			_neon_layer.draw_set_transform(player.world_pos, ang, Vector2.ONE)
 			_neon_layer.draw_colored_polygon(PackedVector2Array([Vector2(24, -10), Vector2(138, -46), Vector2(138, 46), Vector2(24, 10)]), hcol)
 			_neon_layer.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
@@ -1308,26 +1403,26 @@ func _draw_additive_lights() -> void:
 			var vx: float = pc["pos"].x; var vy: float = pc["pos"].y
 			var ug = v.get("tunerMods", {}).get("underglow", null)
 			if ug != null and str(ug) != "":
-				_draw_neon_pool_on(_neon_layer, Vector2(vx, vy), 0.0, Color(str(ug)), 68.0, 40.0, night)
+				_draw_neon_pool_on(_neon_layer, Vector2(vx, vy), 0.0, Color(str(ug)), 68.0, 40.0, lf)
 
 	# Neon Shop showroom car glow
 	if not is_ext: for q in room.side_neons(): RoomView.draw_side_neon(_neon_layer, _light_soft_tex, q[0], q[1], true)
 	if not is_ext: room.draw_lights(_neon_layer, _light_soft_tex, _anim_clock)
 
 	for c in _race_cars():
-		if not c.is_kart(): _draw_neon_pool_on(_neon_layer, c.pos, c.ang, c.neon, c.size.x, c.size.y, true)
+		if not c.is_kart(): _draw_neon_pool_on(_neon_layer, c.pos, c.ang, c.neon, c.size.x, c.size.y, maxf(0.85, lf))
 		if _ground_art: continue
 		_neon_layer.draw_set_transform(c.pos, c.ang, Vector2.ONE)
-		_neon_layer.draw_colored_polygon(PackedVector2Array([Vector2(24, -10), Vector2(120, -40), Vector2(120, 40), Vector2(24, 10)]), Color(1.0, 0.90, 0.60, 0.18))
+		_neon_layer.draw_colored_polygon(PackedVector2Array([Vector2(24, -10), Vector2(120, -40), Vector2(120, 40), Vector2(24, 10)]), Color(1.0, 0.90, 0.60, 0.18 * lf))
 		_neon_layer.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
-	# Streetlamps & traffic headlights at night
-	if night and is_ext and _ground_art == null:
+	# Streetlamps & traffic headlights smoothly glowing at dusk & night
+	if lf > 0.02 and is_ext and _ground_art == null:
 		for lp in scene_def.get("lamps", []):
-			_neon_layer.draw_circle(Vector2(float(lp["x"]) * T + 16.0, float(lp["y"]) * T - 6.0), 56.0, Color(1.0, 0.78, 0.34, 0.16))
+			_neon_layer.draw_circle(Vector2(float(lp["x"]) * T + 16.0, float(lp["y"]) * T - 6.0), 56.0, Color(1.0, 0.78, 0.34, 0.16 * lf))
 		for car in traffic_cars:
 			_neon_layer.draw_set_transform(Vector2(float(car["x"]), float(car["y"])), float(car["angle"]), Vector2.ONE)
-			_neon_layer.draw_colored_polygon(PackedVector2Array([Vector2(22, -10), Vector2(114, -38), Vector2(114, 38), Vector2(22, 10)]), Color(1.0, 0.90, 0.60, 0.18))
+			_neon_layer.draw_colored_polygon(PackedVector2Array([Vector2(22, -10), Vector2(114, -38), Vector2(114, 38), Vector2(22, 10)]), Color(1.0, 0.90, 0.60, 0.18 * lf))
 			_neon_layer.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 # ---------------------------------------------------------------------------
@@ -1647,7 +1742,7 @@ func _draw_top() -> void:
 				ci.draw_colored_polygon(PackedVector2Array([tip + Vector2(0, 10), tip + Vector2(-10, -2), tip + Vector2(-4, -2), tip + Vector2(-4, -12), tip + Vector2(4, -12), tip + Vector2(4, -2), tip + Vector2(10, -2)]), Color("#2b1912"))
 				ci.draw_colored_polygon(PackedVector2Array([tip + Vector2(0, 7), tip + Vector2(-7, -3), tip + Vector2(-2, -3), tip + Vector2(-2, -10), tip + Vector2(2, -10), tip + Vector2(2, -3), tip + Vector2(7, -3)]), Color("#ffe066"))
 
-	if _race_visible and not race_session.is_running():
+	if _race_visible and not race_session.is_running() and not race_view.is_transit_only() and race_view.path() != null:
 		var sp: Vector2 = race_view.start_pos()
 		UiKit.draw_text(ci, sp + Vector2(-150, -78), Loc.t("GECE YARIŞI"), 16, Color("#36f5ff"), HORIZONTAL_ALIGNMENT_CENTER, 300, Color("#23150e"))
 

@@ -18,7 +18,7 @@ const APK_PATH := "user://update/kocvalley.apk"
 static var active_patch_version: String = ""
 
 static func base_apk_version() -> String:
-	return str(ProjectSettings.get_setting("application/config/version", "1.0.5")).strip_edges()
+	return str(ProjectSettings.get_setting("application/config/version", "1.0.6")).strip_edges()
 
 static func current_version() -> String:
 	return active_patch_version if active_patch_version != "" else base_apk_version()

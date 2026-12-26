@@ -1,12 +1,48 @@
 class_name RaceView
 extends RefCounted
-## Yarışın dünyadaki görüntüsü: start çizgisi, asfalt okları, viraj levhaları, bekleyen ve yarışan araçlar.
+## Yarışın dünyadaki görüntüsü: start çizgisi, asfalt okları, viraj levhaları,
+## diğer sahnelerden yarış sokağına doğru süren gece konvoyu ve yol kenarına sıralı park eden araçlar.
 ## WorldStage kendi çizim katmanlarında bu fonksiyonları çağırır.
 
 const CAR_W: float = 80.0
 const CAR_H: float = 48.0
+const T: float = 32.0
+const TURN_R: float = 44.0
 
-enum AmbPhase { GRID_WAIT, RACING, PARKED }
+## Yarışın yapılmadığı çevre sahnelerde (20:35-21:12) yarışçıların yarış bölgesine sürüş rotaları (karo).
+const TRANSIT_LANES := {
+	"home_yard->valley_highway": [[45.0, 13.1], [19.1, 13.1], [19.1, 31.0]],
+	"home_yard->town_center": [[20.9, 31.0], [20.9, 14.8], [45.0, 14.8]],
+	"home_yard->industrial_zone": [[20.9, 31.0], [20.9, 14.8], [45.0, 14.8]],
+	"town_center->valley_highway": [[-3.0, 22.8], [31.1, 22.8], [31.1, 47.0]],
+	"town_center->industrial_zone": [[-3.0, 22.8], [67.0, 22.8]],
+	"industrial_zone->valley_highway": [[-3.0, 15.8], [7.1, 15.8], [7.1, 29.8], [31.1, 29.8], [31.1, 47.0]],
+	"industrial_zone->town_center": [[69.0, 14.1], [-3.0, 14.1]],
+	"valley_highway->town_center": [[61.0, 17.1], [26.1, 17.1], [26.1, -3.0]],
+	"valley_highway->industrial_zone": [[7.1, -3.0], [7.1, 18.8], [54.9, 18.8], [54.9, -3.0]],
+	"hurdalik->industrial_zone": [[55.0, 15.0], [-3.0, 15.0]],
+	"hurdalik->town_center": [[55.0, 15.0], [-3.0, 15.0]],
+	"hurdalik->valley_highway": [[55.0, 15.0], [-3.0, 15.0]]
+}
+
+## Yarış sahnesine komşu sahnelerden giriş yolları (harita dışından asfalta bağlanır; sahnede pat diye spawn olmaz).
+const ARRIVAL_ENTRIES := {
+	"valley_highway": [
+		[[7.1, -3.0], [7.1, 9.0]],
+		[[26.1, -3.0], [26.1, 9.0]],
+		[[54.9, -3.0], [54.9, 18.0], [50.0, 18.0]]
+	],
+	"industrial_zone": [
+		[[-3.0, 15.8], [8.0, 15.8]],
+		[[32.9, 47.0], [32.9, 29.0]],
+		[[69.0, 14.1], [58.0, 14.1]]
+	],
+	"town_center": [
+		[[-3.0, 22.8], [8.0, 22.8]],
+		[[31.1, 47.0], [31.1, 22.0]],
+		[[67.0, 21.1], [56.0, 21.1]]
+	]
+}
 
 var _key: String = ""
 var _path: RacePath = null
@@ -18,242 +54,268 @@ var _track := false                    ## Pist: çizgi, bordür ve levhalar zemi
 var _slots: int = 4
 var _ses: RaceSession = null
 var _painted := true                  ## Start çizgisi zemine boyalı mı?
+var _transit_only := false            ## Komşu sahneden yarış bölgesine konvoy geçişi
 
-# Gece kendi aralarında yarışan CPU araçları için serbest yarış döngüsü
-var _amb_scene: String = ""
-var _amb_main_route: String = ""
-var _amb_route_id: String = ""
-var _amb_path: RacePath = null
-var _amb_start_s: float = 0.0
-var _amb_laps: int = 2
-var _amb_phase: AmbPhase = AmbPhase.GRID_WAIT
-var _amb_timer: float = 0.0
-var _amb_park_count: int = 0
-var _amb_park_s: Dictionary = {}      ## instance_id -> bitiş sonrası hedef park mesafesi
-var _amb_park_lat: Dictionary = {}    ## instance_id -> hedef park kenar ofseti
+## Her gece aracının geliş/park/konvoy durumu: [{car, pts, seg, delay, active, done, park_ang, speed}]
+var _convoy: Array[Dictionary] = []
 
-## Sahnede gösterilecek yarışı hazırlar; yoksa false döner.
+## Sahnede gösterilecek yarışı ya da komşu sahne yarış konvoyunu hazırlar; yoksa false döner.
 func sync(session: RaceSession, scene_id: String) -> bool:
 	var race: Dictionary = {}
 	_ses = session if session.is_running() else null
-	if session.is_running(): race = session.setup
-	elif Underground.is_meetup_live(scene_id): race = GameState.s["nightRace"]
+	_transit_only = false
+
+	if session.is_running():
+		race = session.setup
+	elif Underground.is_meetup_live(scene_id):
+		race = GameState.s["nightRace"]
+	else:
+		# Diğer sahnelerde akşam 20:35-21:12 arasında yarışçılar yarış sokağına doğru sürerek geçer
+		var nr: Dictionary = GameState.s.get("nightRace", {})
+		var target_scene: String = str(nr.get("scene", ""))
+		var mins: float = float(GameState.s.get("timeMinutes", 0.0))
+		var tkey: String = "%s->%s" % [scene_id, target_scene]
+		if not nr.is_empty() and not bool(nr.get("completedTonight", false)) and target_scene != "" and target_scene != scene_id and TRANSIT_LANES.has(tkey) and mins >= 20.0 * 60.0 + 35.0 and mins <= 21.0 * 60.0 + 12.0:
+			_transit_only = true
+			var key_t: String = "transit|%s|%s|%d" % [scene_id, target_scene, int(GameState.s["totalDays"])]
+			if key_t != _key:
+				_key = key_t
+				_path = null
+				_track = false
+				_arrows.clear()
+				_signs.clear()
+				_meetup = RaceSession.make_rivals(nr)
+				_setup_transit_convoy(tkey)
+			return true
+
 	if race.is_empty():
 		_key = ""
 		_path = null
-		_amb_path = null
-		_amb_route_id = ""
 		_meetup.clear()
+		_convoy.clear()
 		return false
-	var key: String = "%s|%s|%s|%s|%s" % [race["scene"], race["routeId"], race.get("reverse", false), race["startS"], GameState.s["totalDays"]]
+
+	var key: String = "%s|%s|%s|%s|%s|%s" % [race["scene"], race["routeId"], race.get("reverse", false), race["startS"], GameState.s["totalDays"], "run" if session.is_running() else "meet"]
 	if key != _key:
 		_key = key
-		_amb_scene = str(race["scene"])
-		_amb_main_route = str(race["routeId"])
 		_start_s = float(race["startS"])
-		_path = session.path if session.is_running() else RacePath.of_route(Underground.get_route(_amb_main_route), bool(race.get("reverse", false)))
+		_path = session.path if session.is_running() else RacePath.of_route(Underground.get_route(str(race["routeId"])), bool(race.get("reverse", false)))
 		_track = str(race.get("kind", "")) in ["track", "practice", "motor"]
 		_slots = (race["rivals"].size() + 1 if str(race["mode"]) == "race" else 0) if _track else 4
-		_painted = _track and _amb_main_route != "pist_dogu"
+		_painted = _track and str(race["routeId"]) != "pist_dogu"
 		_build_marks()
 		_meetup = RaceSession.make_rivals(race)
+		_convoy.clear()
 		if session.is_running() or _track:
-			_amb_path = null
 			RaceSession.place_on_grid(_meetup, _path, _start_s)
 		else:
-			_start_next_ambient_heat(true)
+			_setup_arrival_and_parking(str(race["scene"]), str(race["routeId"]))
 	return true
 
-## Sahnedeki kapalı döngü rotalardan rastgele birini seçer (maks. 3 tur) ve araçları start çizgisine dizer.
-func _start_next_ambient_heat(first_heat: bool = false) -> void:
-	if _meetup.is_empty() or _path == null: return
-	var pool: Array[Dictionary] = []
-	for r in Catalog.RACE_ROUTES:
-		if str(r.get("scene", "")) == _amb_scene and not bool(r.get("open", false)):
-			pool.append(r)
-	var pick: Dictionary = {}
-	if not pool.is_empty():
-		var choices: Array[Dictionary] = []
-		for r in pool:
-			if str(r["id"]) != _amb_route_id:
-				choices.append(r)
-		if choices.is_empty(): choices = pool
-		pick = choices[randi() % choices.size()]
-	var rid: String = str(pick.get("id", _amb_main_route))
-	_amb_route_id = rid
-	if rid == _amb_main_route or pick.is_empty():
-		_amb_path = _path
-		_amb_start_s = _start_s
-	else:
-		_amb_path = RacePath.of_route(pick, randf() < 0.35)
-		var spots: Array[float] = _amb_path.straight_spots()
-		_amb_start_s = spots[randi() % spots.size()] if not spots.is_empty() else 0.0
-	_amb_laps = randi_range(2, 3)
-	_amb_phase = AmbPhase.GRID_WAIT
-	_amb_timer = 3.0 if first_heat else randf_range(6.0, 8.5)
-	_amb_park_count = 0
-	_amb_park_s.clear()
-	_amb_park_lat.clear()
-	RaceSession.place_on_grid(_meetup, _amb_path, _amb_start_s)
-	for c in _meetup:
-		c.finished = false
-		c.lap = 0
-		c.nitro = 1.0
-		c.nitro_on = false
-		c.braking = false
-		c.stuck_time = 0.0
-		c.gears.reset(c.is_kart())
+func is_transit_only() -> bool:
+	return _transit_only
 
-func _amb_others(c: RaceCar) -> Array[RaceCar]:
-	var out: Array[RaceCar] = []
-	for o in _meetup:
-		if o == c: continue
-		var g := RaceCar.new()
-		g.progress = _amb_start_s + o.progress
-		g.lateral = o.lateral
-		g.vel = o.vel
-		out.append(g)
+## Keskin yol dönüşlerini yumuşak yay yapar (Traffic._round ile aynı yöntem).
+static func _round_poly(raw: Array[Vector2]) -> Array[Vector2]:
+	if raw.size() < 3: return raw
+	var out: Array[Vector2] = [raw[0]]
+	for i in range(1, raw.size() - 1):
+		var a := raw[i] + (raw[i - 1] - raw[i]).limit_length(TURN_R)
+		var b := raw[i] + (raw[i + 1] - raw[i]).limit_length(TURN_R)
+		for k in range(6):
+			var u: float = float(k) / 5.0
+			out.append(a.lerp(raw[i], u).lerp(raw[i].lerp(b, u), u))
+	out.append(raw[-1])
 	return out
 
-func _amb_is_wall(p: Vector2) -> bool:
-	return Catalog.is_point_solid(Catalog.get_scene(_amb_scene), p.x, p.y, 13.0)
+## Komşu sahnede harita dışından girip yarış sokağının portalına doğru süren konvoy.
+func _setup_transit_convoy(tkey: String) -> void:
+	_convoy.clear()
+	var raw: Array[Vector2] = []
+	for q in TRANSIT_LANES[tkey]:
+		raw.append(Vector2(float(q[0]), float(q[1])) * T)
+	var pts: Array[Vector2] = _round_poly(raw)
+	if pts.size() < 2: return
+	var start_ang: float = (pts[1] - pts[0]).angle()
+	for i in range(_meetup.size()):
+		var c := _meetup[i]
+		c.pos = pts[0]
+		c.ang = start_ang
+		c.vel = Vector2.ZERO
+		c.braking = false
+		c.nitro_on = false
+		c.finished = false
+		_convoy.append({
+			"car": c, "pts": pts, "seg": 1,
+			"delay": 1.0 + float(i) * 2.4,
+			"active": false, "done": false,
+			"is_transit": true,
+			"park_ang": start_ang,
+			"speed": 152.0 + float(i % 2) * 12.0
+		})
 
-func step_ambient(delta: float) -> void:
-	if _amb_path == null or _meetup.is_empty() or _track or _ses != null: return
-	var dt: float = minf(delta, 0.05)
+## Yarış sahnesinde araçlar komşu sahne girişlerinden sürüp gelir ve yol kenarına tek sıra park eder.
+func _setup_arrival_and_parking(scene_id: String, route_id: String) -> void:
+	_convoy.clear()
+	if _path == null or _meetup.is_empty(): return
 
-	# 1) Start çizgisinde dizilip kalkışı bekleme
-	if _amb_phase == AmbPhase.GRID_WAIT:
-		_amb_timer -= dt
-		for c in _meetup:
+	# Park sırası: organizatörün durduğu kenarın karşısında, yolun kenarına düzgün tek sıra
+	var n0: Vector2 = _path.normal_at(_start_s)
+	var org_side: float = 1.0 if n0.y <= 0.0 else -1.0
+	var park_side: float = -org_side
+	var park_lat: float = park_side * (_path.half - 18.0)
+
+	var entries: Array = ARRIVAL_ENTRIES.get(scene_id, [])
+	# Vadi alt rotalarında yalnızca o rotaya doğrudan bağlanan girişleri kullan
+	if scene_id == "valley_highway" and route_id == "vadi_bati":
+		entries = [ARRIVAL_ENTRIES["valley_highway"][0], ARRIVAL_ENTRIES["valley_highway"][1]]
+	elif scene_id == "valley_highway" and route_id == "vadi_dogu":
+		entries = [ARRIVAL_ENTRIES["valley_highway"][1], ARRIVAL_ENTRIES["valley_highway"][2]]
+
+	# Oyuncu 21:10'dan sonra sahneye girdiyse araçlar zaten gelip kenara park etmiş durumda olur
+	var already_arrived: bool = float(GameState.s.get("timeMinutes", 0.0)) >= float(Underground.RACE_OPEN_MINUTE) + 10.0
+
+	for i in range(_meetup.size()):
+		var c := _meetup[i]
+		var park_s: float = fposmod(_start_s - 52.0 - float(i) * 96.0, _path.length)
+		var park_pos: Vector2 = _path.point_at(park_s) + _path.normal_at(park_s) * park_lat
+		var park_ang: float = _path.tangent_at(park_s).angle()
+
+		if already_arrived or entries.is_empty():
+			c.pos = park_pos
+			c.ang = park_ang
 			c.vel = Vector2.ZERO
 			c.braking = false
 			c.nitro_on = false
-		if _amb_timer <= 0.0:
-			_amb_phase = AmbPhase.RACING
-			_amb_timer = 0.0
-		return
+			c.finished = true
+			_convoy.append({
+				"car": c, "pts": [park_pos], "seg": 1,
+				"delay": 0.0, "active": true, "done": true,
+				"is_transit": false, "park_ang": park_ang, "speed": 0.0
+			})
+			continue
 
-	# 2) Yarış bitti: uygun kenara park etmiş araçlar bir süre dinlenir, sonra yeni rotanın çizgisine geçer
-	if _amb_phase == AmbPhase.PARKED:
-		_amb_timer -= dt
-		for c in _meetup:
-			c.vel = c.vel.move_toward(Vector2.ZERO, 240.0 * dt)
+		# Harita dışı komşu sahne girişinden asfaltı izleyerek park yerine kadar tam güzergah kur
+		var raw: Array[Vector2] = []
+		var ent: Array = entries[i % entries.size()]
+		for q in ent:
+			raw.append(Vector2(float(q[0]), float(q[1])) * T)
+		var join_s: float = _path.nearest_s(raw[-1])
+		var arc: float = fposmod(park_s - join_s, _path.length)
+		var d: float = 48.0
+		while d < arc - 28.0:
+			var s_cur: float = join_s + d
+			var rem: float = arc - d
+			# Son 220 px'te şeritten yol kenarına yumuşakça yanaş
+			var lat_u: float = clampf(1.0 - rem / 220.0, 0.0, 1.0)
+			lat_u = lat_u * lat_u * (3.0 - 2.0 * lat_u)
+			var p_on: Vector2 = _path.point_at(s_cur) + _path.normal_at(s_cur) * (park_lat * lat_u)
+			if raw.is_empty() or raw[-1].distance_to(p_on) > 20.0:
+				raw.append(p_on)
+			d += 48.0
+		raw.append(park_pos)
+		var pts: Array[Vector2] = _round_poly(raw)
+
+		c.pos = pts[0]
+		c.ang = (pts[1] - pts[0]).angle() if pts.size() > 1 else park_ang
+		c.vel = Vector2.ZERO
+		c.braking = false
+		c.nitro_on = false
+		c.finished = false
+		_convoy.append({
+			"car": c, "pts": pts, "seg": 1,
+			"delay": 0.8 + float(i) * 2.6,
+			"active": false, "done": false,
+			"is_transit": false, "park_ang": park_ang,
+			"speed": 148.0 + float(i % 2) * 10.0
+		})
+
+func _remaining_dist(pts: Array[Vector2], seg: int, pos: Vector2) -> float:
+	if seg >= pts.size(): return 0.0
+	var total: float = pos.distance_to(pts[seg])
+	for k in range(seg, pts.size() - 1):
+		total += pts[k].distance_to(pts[k + 1])
+	return total
+
+func step_ambient(delta: float) -> void:
+	if _convoy.is_empty() or _track or _ses != null: return
+	var dt: float = minf(delta, 0.05)
+
+	for st in _convoy:
+		var c: RaceCar = st["car"]
+		if bool(st["done"]):
+			c.vel = Vector2.ZERO
 			c.braking = false
 			c.nitro_on = false
-		if _amb_timer <= 0.0:
-			_start_next_ambient_heat(false)
-		return
+			continue
+		if not bool(st["active"]):
+			st["delay"] = float(st["delay"]) - dt
+			if float(st["delay"]) > 0.0: continue
+			st["active"] = true
 
-	# 3) Aktif kısa CPU yarışı (2-3 tur) + bitirenlerin yavaşlayıp yol kenarına park etmesi
-	_amb_timer += dt
-	var finish_dist: float = float(_amb_laps) * _amb_path.length
-	var all_parked: bool = true
-
-	for c in _meetup:
-		var s_abs: float = _amb_start_s + c.progress
-		var proj: Vector2 = _amb_path.project(c.pos, s_abs)
-		c.progress += proj.x
-		s_abs = _amb_start_s + c.progress
-		c.lateral = (c.pos - _amb_path.point_at(s_abs)).dot(_amb_path.normal_at(s_abs))
-
-		if not c.finished and c.progress >= finish_dist:
+		var pts: Array[Vector2] = st["pts"]
+		var seg: int = int(st["seg"])
+		while seg < pts.size() and c.pos.distance_to(pts[seg]) < 12.0:
+			seg += 1
+		st["seg"] = seg
+		if seg >= pts.size():
+			st["done"] = true
+			c.vel = Vector2.ZERO
+			c.braking = false
 			c.finished = true
-			var slot: int = _amb_park_count
-			_amb_park_count += 1
-			var cid: int = c.get_instance_id()
-			# Organizatörün durduğu kenarın karşısına, bitişten sonra sırayla park etsinler
-			var org_side: float = 1.0 if _amb_path.normal_at(_amb_start_s).y <= 0.0 else -1.0
-			var side: float = -org_side if (slot % 2 == 0) else org_side
-			_amb_park_lat[cid] = side * (_amb_path.half - 16.0)
-			_amb_park_s[cid] = finish_dist + 95.0 + float(slot) * 96.0
+			if not bool(st["is_transit"]):
+				c.pos = pts[-1]
+				c.ang = float(st["park_ang"])
+			continue
 
-		if not c.finished:
-			all_parked = false
-			var saved: float = c.progress
-			c.progress = s_abs
-			var ai: Dictionary = RaceAI.decide(c, _amb_path, _amb_others(c), dt)
-			c.progress = saved
+		var target_pt: Vector2 = pts[seg]
+		var to_pt: Vector2 = target_pt - c.pos
+		var fwd: Vector2 = to_pt.normalized() if to_pt.length_squared() > 0.01 else Vector2.RIGHT.rotated(c.ang)
+		var cruise: float = float(st["speed"])
+		var want_spd: float = cruise
 
-			var throttle: float = float(ai.get("throttle", 1.0))
-			var steer: float = float(ai.get("steer", 0.0))
-			if _amb_timer < c.reaction:
-				throttle = 0.0
-			var want_nos: bool = bool(ai.get("nitro", false)) and c.has_nitro and c.nitro > 0.2
-			c.nitro_on = want_nos
-			if want_nos: c.nitro = maxf(0.0, c.nitro - PlayerController.NITRO_DRAIN * dt)
-			else: c.nitro = minf(1.0, c.nitro + PlayerController.NITRO_REFILL * dt)
+		# Öndeki başka bir konvoy aracına yaklaşırken takip mesafesini koru
+		# (yalnızca aynı şeritte, önde ve hareket eden araçlar; kenara park etmiş olanlar engel sayılmaz)
+		var stuck_t: float = float(st.get("stuck", 0.0))
+		if stuck_t < 2.5:
+			for other in _convoy:
+				if other == st or not bool(other["active"]) or bool(other["done"]): continue
+				var oc: RaceCar = other["car"]
+				var rel: Vector2 = oc.pos - c.pos
+				var dist: float = rel.length()
+				var ahead: float = rel.dot(fwd)
+				var side: float = absf(rel.cross(fwd))
+				if dist < 110.0 and ahead > 20.0 and side < 30.0:
+					# Karşılıklı bekleme kilidini önle: kafa kafaya gelen araç yolu kapatmaz
+					if Vector2.RIGHT.rotated(oc.ang).dot(fwd) < -0.3: continue
+					var ahead_spd: float = oc.vel.length()
+					want_spd = minf(want_spd, maxf(0.0, ahead_spd if dist > 78.0 else 0.0))
+		st["stuck"] = (stuck_t + dt) if c.vel.length() < 6.0 else 0.0
+		if stuck_t > 4.0: st["stuck"] = 0.0
 
-			var top_spd: float = c.max_speed * lerpf(0.88, 0.96, c.skill) * (PlayerController.NITRO_SPEED if want_nos else 1.0)
-			var acc: float = c.accel * (PlayerController.NITRO_ACCEL if want_nos else 0.94)
-			if absf(c.lateral) > _amb_path.half + 10.0: top_spd *= 0.72
-			var pull: float = c.gears.tick(c.vel.dot(Vector2.RIGHT.rotated(c.ang)), c.max_speed, throttle, false, dt)
-			var res: Dictionary = CarPhysics.step(c.vel, c.ang, throttle, steer, false, top_spd, acc, c.handling, dt, 0.0, pull)
-			c.vel = res["vel"]
-			c.ang = res["ang"]
-			c.braking = throttle < -0.12
-			_amb_move_car(c, c.vel * dt)
+		if not bool(st["is_transit"]):
+			var rem: float = _remaining_dist(pts, seg, c.pos)
+			if rem < 210.0:
+				want_spd = minf(want_spd, clampf(rem * 0.72, 22.0, cruise))
+			if rem < 8.0:
+				st["done"] = true
+				c.pos = pts[-1]
+				c.ang = float(st["park_ang"])
+				c.vel = Vector2.ZERO
+				c.braking = false
+				c.finished = true
+				continue
 
-			# Sıkışma koruması
-			c.stuck_time = c.stuck_time + dt if (_amb_timer > 1.2 and c.vel.length() < 20.0) else 0.0
-			if c.stuck_time >= 2.0:
-				c.stuck_time = 0.0
-				c.pos = _amb_path.point_at(s_abs)
-				c.ang = _amb_path.tangent_at(s_abs).angle()
-				c.vel = Vector2.RIGHT.rotated(c.ang) * 70.0
-		else:
-			# Yarışı bitiren araç yavaşlayarak uygun kenar cebine yanaşıp park eder
-			var cid: int = c.get_instance_id()
-			var target_s: float = float(_amb_park_s.get(cid, finish_dist + 120.0))
-			var target_lat: float = float(_amb_park_lat.get(cid, _amb_path.half - 16.0))
-			var rem: float = target_s - c.progress
-			c.nitro_on = false
-			if (rem <= 18.0 and c.vel.length() < 26.0) or rem < -40.0:
-				c.vel = c.vel.move_toward(Vector2.ZERO, 260.0 * dt)
-				c.ang = lerp_angle(c.ang, _amb_path.tangent_at(s_abs).angle(), minf(1.0, 6.0 * dt))
-				c.braking = c.vel.length() > 5.0
-				if c.vel.length() > 12.0:
-					all_parked = false
-			else:
-				all_parked = false
-				var look_s: float = _amb_start_s + minf(c.progress + 95.0, target_s)
-				var aim: Vector2 = _amb_path.point_at(look_s) + _amb_path.normal_at(look_s) * target_lat
-				var ang_err: float = wrapf((aim - c.pos).angle() - c.ang, -PI, PI)
-				var fwd: float = c.vel.dot(Vector2.RIGHT.rotated(c.ang))
-				var want_spd: float = clampf(rem * 0.85, 30.0, 145.0)
-				var throttle: float = clampf((want_spd - fwd) / 70.0, -0.8, 0.5)
-				var steer: float = clampf(ang_err / 0.45, -1.0, 1.0)
-				var res: Dictionary = CarPhysics.step(c.vel, c.ang, throttle, steer, false, 160.0, c.accel * 0.65, c.handling, dt, 0.0, 1.0)
-				c.vel = res["vel"]
-				c.ang = res["ang"]
-				c.braking = throttle < -0.1
-				_amb_move_car(c, c.vel * dt)
-
-	# Araçların birbirinin içinden geçmemesi için yumuşak ayırma
-	for i in range(_meetup.size()):
-		for j in range(i + 1, _meetup.size()):
-			var a := _meetup[i]; var b := _meetup[j]
-			if a.finished and b.finished and a.vel.length() < 8.0 and b.vel.length() < 8.0: continue
-			var hit := CarPhysics.contact(a.pos, a.ang, a.half_len, a.half_wid, b.pos, b.ang, b.half_len, b.half_wid)
-			if bool(hit["hit"]):
-				var push: Vector2 = hit["normal"] * (float(hit["depth"]) * 0.52)
-				a.pos += push; b.pos -= push
-
-	if all_parked or _amb_timer > 180.0:
-		_amb_phase = AmbPhase.PARKED
-		_amb_timer = randf_range(9.0, 13.0)
-
-func _amb_move_car(c: RaceCar, step: Vector2) -> void:
-	if absf(c.lateral) < _amb_path.half - 20.0:
-		c.pos += step
-		return
-	if not _amb_is_wall(Vector2(c.pos.x + step.x, c.pos.y)): c.pos.x += step.x
-	else: c.vel.x *= -0.25
-	if not _amb_is_wall(Vector2(c.pos.x, c.pos.y + step.y)): c.pos.y += step.y
-	else: c.vel.y *= -0.25
+		var cur_spd: float = c.vel.length()
+		var accel_rate: float = 210.0 if want_spd < cur_spd else 145.0
+		var new_spd: float = move_toward(cur_spd, want_spd, accel_rate * dt)
+		c.braking = (want_spd + 12.0 < cur_spd) and cur_spd > 18.0
+		c.ang = lerp_angle(c.ang, fwd.angle(), minf(1.0, dt * 6.5))
+		c.vel = fwd * new_spd
+		c.pos += c.vel * dt
 
 func organizer_pos() -> Vector2:
-	if _path == null: return Vector2.ZERO
+	if _path == null or _transit_only: return Vector2.ZERO
 	var n: Vector2 = _path.normal_at(_start_s)
 	var side: Vector2 = n if n.y <= 0.0 else -n
 	return start_pos() + side * (_path.half + 28.0)
@@ -270,15 +332,22 @@ func path() -> RacePath:
 	return _path
 
 func start_pos() -> Vector2:
-	return _path.point_at(_start_s)
+	return _path.point_at(_start_s) if _path != null else Vector2.ZERO
 
+## Yalnızca sahneye giriş yapmış (harita dışında beklemeyen ve transit'ten çıkmamış) araçları döndürür.
 func meetup_cars() -> Array[RaceCar]:
-	return _meetup
+	if _convoy.is_empty(): return _meetup
+	var out: Array[RaceCar] = []
+	for st in _convoy:
+		if not bool(st["active"]): continue
+		if bool(st["is_transit"]) and bool(st["done"]): continue
+		out.append(st["car"])
+	return out
 
 func _build_marks() -> void:
 	_arrows.clear()
 	_signs.clear()
-	if _track: return
+	if _track or _path == null: return
 	var s: float = 0.0
 	var in_turn := false
 	while s < _path.length:
@@ -295,6 +364,7 @@ func _build_marks() -> void:
 		s += 8.0
 
 func draw_ground(ci: CanvasItem) -> void:
+	if _transit_only or _path == null: return
 	# Damalı start/bitiş çizgisi
 	if _ses != null and _ses.drag != null:
 		_draw_strip(ci, _ses.drag)
@@ -377,6 +447,7 @@ func draw_tree(ci: CanvasItem, p: Vector2) -> void:
 			ci.draw_rect(Rect2(q - Vector2(9, 9), Vector2(18, 18)), Color(c, 0.28)); ci.draw_rect(Rect2(q - Vector2(4, 6), Vector2(8, 12)), c); ci.draw_rect(Rect2(q - Vector2(6, 4), Vector2(12, 8)), c)
 
 func add_signs(draw_list: Array) -> void:
+	if _transit_only or _path == null: return
 	if _ses != null and _ses.drag != null:
 		draw_list.append({"y": start_pos().y + 4.0, "type": "race_tree", "pos": start_pos() + Vector2(78, 4)})
 		for s in [-1.0, 1.0]:

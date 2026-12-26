@@ -180,6 +180,7 @@ const TRACKS: Dictionary = {
 }
 
 func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
 	_v_active.resize(MAX_VOICES); _v_active.fill(0)
 	_v_wave.resize(MAX_VOICES); _v_wave.fill(0)
 	_v_freq.resize(MAX_VOICES); _v_freq.fill(0.0)
@@ -200,10 +201,15 @@ func _ready() -> void:
 
 func _process(delta: float) -> void:
 	if _traffic_cd > 0.0: _traffic_cd -= delta
+	var tree_paused: bool = get_tree() != null and get_tree().paused
+	if tree_paused:
+		_eng_live = 0.0
+		_turbo_live = 0.0
+		_horn_held = false
 	_eng_live -= delta
-	_eng_vol = move_toward(_eng_vol, _eng_want if _eng_live > 0.0 else 0.0, delta * 0.55)
+	_eng_vol = move_toward(_eng_vol, _eng_want if _eng_live > 0.0 else 0.0, delta * (2.8 if tree_paused else 0.55))
 	_turbo_live -= delta
-	_turbo_vol = move_toward(_turbo_vol, _turbo_want if _turbo_live > 0.0 else 0.0, delta * 0.65)
+	_turbo_vol = move_toward(_turbo_vol, _turbo_want if _turbo_live > 0.0 else 0.0, delta * (3.0 if tree_paused else 0.65))
 	var horn_on: bool = false
 	if _horn_held or (_horn_elapsed > 0.0 and _horn_elapsed < _horn_min_sec):
 		_horn_elapsed += delta

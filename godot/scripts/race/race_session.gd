@@ -175,6 +175,7 @@ func _exit_tree() -> void:
 
 func _physics_process(delta: float) -> void:
 	if state == State.IDLE or player == null or (player.input_blocked and not (pit != null and pit.busy())): return
+	if get_parent() is WorldStage and get_parent().paused: return
 	message_time = maxf(0.0, message_time - delta)
 	if drag != null:
 		_tick_drag(delta)

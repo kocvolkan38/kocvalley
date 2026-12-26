@@ -81,6 +81,7 @@ var _upd_pct: float = 0.0
 var _upd_stage: String = ""
 var _sleep_fade: float = 0.0
 var _sleeping: bool = false
+var _race_fading: bool = false
 var _sleep_pending_report: Dictionary = {}
 
 var modal_overlay: ColorRect
@@ -103,6 +104,7 @@ var _toast_repeat_count: int = 0
 var _pending_minigame_cb: Callable
 
 func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
 	Loc.setup()
 	UiPrefs.setup()
 	add_child(Binds.new())
@@ -152,7 +154,7 @@ func _rebuild_ui() -> void:
 	_open_settings_modal()
 
 func _process(delta: float) -> void:
-	if story_scene.visible or _sleeping or (intro_player and intro_player.visible): toast_panel.visible = false   # bildirimler sahne/uyku/jenerik bitince görünür
+	if story_scene.visible or _sleeping or _race_fading or (intro_player and intro_player.visible): toast_panel.visible = false   # bildirimler sahne/uyku/geçiş/jenerik bitince görünür
 	elif _toast_timer > 0.0:
 		toast_panel.visible = true
 		_toast_timer -= delta
@@ -162,24 +164,19 @@ func _process(delta: float) -> void:
 		var a: float = maxf(maxf(Juice.fade_alpha, _faint_dark()), _sleep_fade)
 		fade_rect.color = Color(0.03, 0.02, 0.02, a) if _sleep_fade > 0.01 else Color(0.086, 0.058, 0.043, a)
 		fade_rect.visible = a > 0.01
-		fade_rect.mouse_filter = Control.MOUSE_FILTER_STOP if _sleeping else Control.MOUSE_FILTER_IGNORE
-	# Hangi pencere nasıl açılmış olursa olsun, açıkken saat akmaz
+		fade_rect.mouse_filter = Control.MOUSE_FILTER_STOP if (_sleeping or _race_fading) else Control.MOUSE_FILTER_IGNORE
+	# Hangi pencere nasıl açılmış olursa olsun, açıkken saat akmaz ve ESC menüsünde tüm dünya donar
 	if not GameState.time_paused and _window_open(): _set_paused(true)
+	_sync_world_pause()
 	_update_vitals()
 	if atmosphere_rect and not GameState.s.is_empty():
 		var sc: Dictionary = Catalog.get_scene(str(GameState.s.get("currentScene", "")))
 		var is_ext: bool = bool(sc.get("isExterior", false))
-		var hr: float = float(GameState.s.get("timeMinutes", 480.0)) / 60.0
 		var tint := Color(0, 0, 0, 0)
 		if is_ext:
-			if hr < 8.5:
-				tint = Color(1.0, 0.86, 0.68, 0.08 * (1.0 - (hr - 7.0) / 1.5))
-			elif hr >= 17.5 and hr < 20.0:
-				tint = Color(0.95, 0.44, 0.14, ((hr - 17.5) / 2.5) * 0.22)
-			elif hr >= 20.0:
-				tint = Color(0.05, 0.09, 0.26, 0.20 + minf(1.0, (hr - 20.0) / 1.8) * 0.34)
-			var rain: float = 0.0 if str(sc.get("climate", "")) == "desert" else Weather.rain()   # yağmur bulutu gündüz ışığını soğutur
-			if rain > 0.01: tint = tint.blend(Color(0.17, 0.23, 0.36, 0.20 * rain))
+			var is_desert: bool = str(sc.get("climate", "")) == "desert"
+			var rain: float = 0.0 if is_desert else Weather.rain()
+			tint = Daylight.atmosphere_tint(float(GameState.s.get("timeMinutes", 480.0)), rain, is_desert)
 		atmosphere_rect.color = tint
 		atmosphere_rect.visible = tint.a > 0.005
 		_night_glow.visible = world_stage != null and world_stage.has_night_glow()
@@ -220,7 +217,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		var is_fs := DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN
 		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED if is_fs else DisplayServer.WINDOW_MODE_FULLSCREEN)
 		return
-	if _sleeping: return
+	if _sleeping or _race_fading: return
 	if intro_player and intro_player.visible: return
 	if title_overlay and title_overlay.visible:
 		if modal_overlay.visible and event.is_action_pressed("ui_cancel"): _go_back()
@@ -253,7 +250,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event.is_action_pressed("pause"): _toggle_pause_menu(true)
 
 func _window_open() -> bool:
-	return _sleeping or modal_overlay.visible or title_overlay.visible or pause_overlay.visible or android_phone.visible or minigame.visible or dialogue_box.visible or story_scene.visible or (intro_player != null and intro_player.visible)
+	return _sleeping or _race_fading or modal_overlay.visible or title_overlay.visible or pause_overlay.visible or android_phone.visible or minigame.visible or dialogue_box.visible or story_scene.visible or (intro_player != null and intro_player.visible)
 
 ## Bayılmaya yakın gözler kararır, sonra yeniden açılır; süre azaldıkça sıklaşır.
 func _faint_dark() -> float:
@@ -299,15 +296,27 @@ func _update_calm(delta: float) -> void:
 	_arrange_btn.visible = world_stage != null and world_stage.can_arrange() and not arranging
 	_menu_btn.visible = UiPrefs.is_touch() and not arranging
 
+func _should_freeze_world() -> bool:
+	if pause_overlay != null and pause_overlay.visible: return true
+	var title_live: bool = title_overlay != null and title_overlay.visible
+	var story_live: bool = story_scene != null and story_scene.visible
+	var pit_live: bool = world_stage != null and world_stage.race_session != null and world_stage.race_session.pit != null and world_stage.race_session.pit.busy()
+	return GameState.time_paused and not title_live and not story_live and not pit_live
+
+func _sync_world_pause() -> void:
+	var freeze: bool = _should_freeze_world()
+	if world_stage:
+		world_stage.paused = freeze
+	# ESC menüsündeyken motor seviyesinde de duraklat: hiçbir NPC, trafik, yaya veya yarışçı kımıldamaz
+	var hard_pause: bool = (pause_overlay != null and pause_overlay.visible) or (freeze and not _sleeping and not _race_fading)
+	if get_tree() and get_tree().paused != hard_pause:
+		get_tree().paused = hard_pause
+
 func _set_paused(p: bool) -> void:
 	GameState.time_paused = p
-	if world_stage:
-		var title_live: bool = title_overlay != null and title_overlay.visible
-		var story_live: bool = story_scene != null and story_scene.visible
-		var pit_live: bool = world_stage.race_session != null and world_stage.race_session.pit != null and world_stage.race_session.pit.busy()
-		world_stage.paused = p and not title_live and not story_live and not pit_live
-		if world_stage.player:
-			world_stage.player.input_blocked = p
+	if world_stage and world_stage.player:
+		world_stage.player.input_blocked = p
+	_sync_world_pause()
 
 ## Arayüz boyutu: kök küçültülüp büyütülür, pencereler ekrana sığacak kadar kalır.
 func _fit_root() -> void:
@@ -1261,7 +1270,7 @@ func _open_race_info_modal() -> void:
 	_open_modal(Loc.f("%s — %s", [StreetLeague.race_title(nr), nr["routeName"]]), "dark", "flag")
 	var final: bool = str(nr["kind"]) == "final"
 	var prizes: String = Loc.f("Ödül: %d TL", [int(nr["prizeMoney"])]) if final else Loc.f("Ödüller: %d / %d / %d TL", [int(nr["prizeMoney"]), int(float(nr["prizeMoney"]) * 0.45), int(float(nr["prizeMoney"]) * 0.15)])
-	var status: String = "Rakibin start çizgisinde bekliyor." if final else "Yarışçılar pistte kapışıyor! Katılmak için organizatörle konuş."
+	var status: String = "Rakibin start çizgisinde bekliyor." if final else "Yarışçılar yol kenarına dizilmiş bekliyor! Katılmak için organizatörle konuş."
 	if bool(nr["completedTonight"]): status = "Bu geceki yarış bitti. Yarın yeni rota."
 	elif not Underground.is_race_hour(): status = "21:00 - 01:15 arası toplanırlar."
 	_add_row_card(
@@ -1269,9 +1278,12 @@ func _open_race_info_modal() -> void:
 		Loc.f("Bölge: %s | Tur: %d | %s\n%s", [Catalog.get_district_name(scene_id), int(nr["laps"]), prizes, status]),
 		Loc.f("YARIŞA GİR (%d TL)", [int(nr["entryFee"])]) if at_start else ("Bölgeye Git" if not bool(nr["completedTonight"]) else ""),
 		func():
-			_close_modal()
-			if at_start: world_stage.start_street_race()
-			else: SceneRouter.fast_travel(scene_id)
+			if at_start:
+				if world_stage.validate_street_race():
+					_begin_race_transition(func(): return world_stage.start_street_race(true))
+			else:
+				_close_modal()
+				SceneRouter.fast_travel(scene_id)
 	, false, "Lig Tablosu", _open_league_modal, UiKit.icon_tex(str(StreetLeague.LEAGUES[int(nr["tier"])]["badge"])))
 	if final: _add_note(Loc.f("%s: “%s”", [nr["rivals"][0]["name"], StreetLeague.LEAGUES[int(nr["tier"])]["boss"]["quote"]]))
 	var mine: Dictionary = GameState.get_active_vehicle()
@@ -2412,12 +2424,35 @@ func _open_bed_modal() -> void:
 	_add_row_card("Uyu ve günü bitir", Loc.t("Sabah 07:00’de tam enerjiyle uyanırsın. Bugünün hesabı kapanır.") + ("\n!" + Loc.t("Gün daha yeni başladı sayılır, emin misin?") if early else ""), "Uyu", _begin_sleep_transition)
 	_add_row_card("Biraz kestir", Loc.f("Süre: %d dk | Enerji: +%d", [int(Sim.NAP_MINUTES), int(Sim.NAP_ENERGY)]), "Kestir", func(): _close_modal(); Sim.nap())
 
+func _begin_race_transition(start_cb: Callable) -> void:
+	if _race_fading or _sleeping: return
+	_race_fading = true
+	_close_modal()
+	_set_paused(true)
+	if get_tree(): get_tree().paused = false
+	var tw_out := create_tween()
+	tw_out.tween_property(self, "_sleep_fade", 1.0, 0.65).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	await tw_out.finished
+	var ok: bool = bool(start_cb.call())
+	if world_stage:
+		world_stage.paused = true
+		if world_stage.player: world_stage.player.input_blocked = true
+	await get_tree().create_timer(0.25).timeout
+	var tw_in := create_tween()
+	tw_in.tween_property(self, "_sleep_fade", 0.0, 0.80).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	await tw_in.finished
+	_race_fading = false
+	_set_paused(false)
+	if not ok and world_stage:
+		world_stage.paused = false
+
 func _begin_sleep_transition() -> void:
-	if _sleeping: return
+	if _sleeping or _race_fading: return
 	_sleeping = true
 	_sleep_pending_report.clear()
 	_close_modal()
 	_set_paused(true)
+	if get_tree(): get_tree().paused = false
 	var tw_out := create_tween()
 	tw_out.tween_property(self, "_sleep_fade", 1.0, 1.05).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	await tw_out.finished
