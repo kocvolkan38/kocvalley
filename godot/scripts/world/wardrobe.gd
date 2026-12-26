@@ -1,15 +1,23 @@
 class_name Wardrobe
 extends RefCounted
 ## Oyuncunun görünümü: hangi parçalar dolabında, neyin değişmesi kaça patlar, kayıtta nasıl durur.
-## Kıyafet bir kez alınır, sonra evdeki aynada bedava giyilir ve renklenir. Saç ve sakal berberde değişir.
+## Kıyafet bir kez alınır, sonra evdeki gardıropta bedava giyilir ve renklenir. Saç ve sakal berberde değişir.
 
 const SKINS := ["#f6d7ba", "#ecc39e", "#dba982", "#c8936a", "#a8744e", "#7d5238"]
 const DYES := ["#f4f0e6", "#b8bcc6", "#4a4f5c", "#22262e", "#c8402f", "#e07a2c", "#f2c230", "#3f8f5a", "#2c6da8", "#283655", "#7a4c9c", "#d8637a", "#6b4a30", "#3aa8a8"]
-const SLOTS := {"top": "topStyle", "bottom": "bottomStyle", "hat": "hatStyle", "glasses": "glasses"}
-const STARTERS := ["top_overall", "top_tshirt", "bottom_pants", "hat_none", "hat_cap", "glasses_none", "shoe_boot"]
+const SLOTS := {"top": "topStyle", "coat": "coatStyle", "bottom": "bottomStyle", "hat": "hatStyle", "gloves": "gloveStyle", "neck": "neckStyle", "glasses": "glasses"}
+const STARTERS := ["top_overall", "top_tshirt", "coat_none", "bottom_pants", "hat_none", "hat_cap", "gloves_none", "neck_none", "glasses_none", "shoe_boot"]
+## Dolap bölmeleri: [ad, simge, takıldığı yer]. Bir yere birden çok bölme düşebilir (şapka ve kask aynı başa takılır).
+const CATS := {
+	"tee": ["Tişört", "shirt", "top"], "shirt": ["Gömlek", "buttonup", "top"], "knit": ["Kazak", "knit", "top"], "work": ["Tulum ve takım", "coverall", "top"], "coat": ["Mont", "coat", "coat"],
+	"pants": ["Pantolon", "pants", "bottom"], "hat": ["Şapka", "cap", "hat"], "helmet": ["Kask", "helmet", "hat"], "gloves": ["Eldiven", "glove", "gloves"], "neck": ["Atkı", "scarf", "neck"], "glasses": ["Gözlük", "glasses", "glasses"], "shoe": ["Ayakkabı", "shoe", "shoe"]
+}
+## Boyanabilen yer: [başlık, kayıttaki alan] listesi
+const TINTS := {"top": [["Kumaş", "shirtColor"], ["Detay", "accentColor"]], "coat": [["Kumaş", "coatColor"]], "bottom": [["Kumaş", "pantsColor"]], "hat": [["Renk", "hatColor"]], "gloves": [["Renk", "gloveColor"]], "neck": [["Renk", "neckColor"]], "shoe": [["Renk", "shoeColor"]]}
 ## Kariyer başında verilen görünüm.
 const FRESH := {"skinColor": "#ecc39e", "fem": false, "hairStyle": "short", "hairColor": "#2e2017", "beardStyle": "none", "hatStyle": "cap", "hatColor": "#cc392b", "glasses": "none",
-	"topStyle": "overall", "shirtColor": "#e8e2d2", "accentColor": "#2c6da8", "bottomStyle": "pants", "pantsColor": "#2c6da8", "shoeColor": "#693d22", "shoeId": "shoe_boot", "walkSpeedBonus": 0}
+	"topStyle": "overall", "shirtColor": "#e8e2d2", "accentColor": "#2c6da8", "bottomStyle": "pants", "pantsColor": "#2c6da8", "shoeColor": "#693d22", "shoeId": "shoe_boot", "walkSpeedBonus": 0,
+	"coatStyle": "none", "coatColor": "#283655", "gloveStyle": "none", "gloveColor": "#22262e", "neckStyle": "none", "neckColor": "#c8402f"}
 
 static func item(id: String) -> Dictionary:
 	for list in [Catalog.CLOTHES_CATALOG, Catalog.SHOES_CATALOG]:
@@ -18,6 +26,11 @@ static func item(id: String) -> Dictionary:
 
 static func items(slot: String) -> Array:
 	return Catalog.SHOES_CATALOG if slot == "shoe" else Catalog.CLOTHES_CATALOG.filter(func(i: Dictionary) -> bool: return i["slot"] == slot)
+
+## Bir bölmedeki parçalar. race: yalnızca yarış mağazasında satılanlar (1), satılmayanlar (0), hepsi (-1).
+static func in_cat(cat: String, race: int = -1) -> Array:
+	var all: Array = Catalog.SHOES_CATALOG if cat == "shoe" else Catalog.CLOTHES_CATALOG.filter(func(i: Dictionary) -> bool: return i["cat"] == cat)
+	return all if race < 0 else all.filter(func(i: Dictionary) -> bool: return bool(i.get("race", false)) == (race == 1))
 
 static func owns(id: String) -> bool:
 	return id in GameState.s.get("ownedClothes", []) or id in GameState.s.get("ownedShoes", [])
@@ -38,6 +51,10 @@ static func ensure() -> void:
 			"beanie": a["hatColor"] = "#2d6b5e"
 		for sho in Catalog.SHOES_CATALOG: if str(sho["color"]) == str(a.get("shoeColor", "")): a["shoeId"] = sho["id"]
 	for k in FRESH: if not a.has(k): a[k] = FRESH[k]
+	if str(a["topStyle"]) in ["jacket", "leather", "racing", "vest"]: # montlar ayrı bölmeye geçti: altına tişört gelir
+		a["coatStyle"] = a["topStyle"]; a["topStyle"] = "tshirt"
+		if a["coatStyle"] == "vest": a["coatColor"] = a["accentColor"]; a["accentColor"] = "#f4f0e6"
+		else: a["coatColor"] = a["shirtColor"]; a["shirtColor"] = a["accentColor"]; a["accentColor"] = "#4a4f5c"
 	var own: Array = s.get("ownedClothes", [])
 	var has: Array = []
 	for id in own: if not item(str(id)).is_empty(): has.append(str(id))

@@ -337,7 +337,7 @@ func update_ambient(scene_id: String, is_night: bool, dt: float, is_racing: bool
 		elif scene_id in ["repair_shop", "home_garage", "parts_shop_interior", "rival_hasan", "rival_simsek", "junk_shack_interior"]: target_track = "interior_workshop"
 		elif scene_id.begins_with("tuner_"): target_track = "interior_tuner"
 		elif scene_id == "restaurant_interior": target_track = "interior_lokanta"
-		elif scene_id in ["market_interior", "gas_station_shop", "barber_interior", "clothes_interior", "shoes_interior", "furniture_interior", "appliances_interior"]: target_track = "interior_shop"
+		elif scene_id in ["market_interior", "gas_station_shop", "barber_interior", "clothes_interior", "race_wear_interior", "shoes_interior", "furniture_interior", "appliances_interior"]: target_track = "interior_shop"
 		else: target_track = "underground_night" if is_night else (season + "_day")
 	if target_track != current_track_id and TRACKS.has(target_track):
 		current_track_id = target_track

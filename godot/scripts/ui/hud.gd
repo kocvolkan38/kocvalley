@@ -1056,7 +1056,9 @@ func _on_interact_action(action: String, data: Dictionary) -> void:
 		"barber_shop": _open_look_modal("barber")
 		"clothes_shop": _open_look_modal("clothes")
 		"shoes_shop": _open_look_modal("shoes")
+		"race_wear_shop": _open_look_modal("race")
 		"mirror": _open_look_modal("mirror")
+		"wardrobe": _open_look_modal("wardrobe")
 		"furniture_store", "appliances_store": _open_home_items_modal("store")
 		"tuner_paint": _open_tuner_modal("paint", "Krom Boya — Boya & Kaplama")
 		"vinyl_studio": _open_vinyl_studio_modal()
@@ -1861,12 +1863,15 @@ func _open_shop_furniture_modal(tab: String = "tools") -> void:
 		if tab == "tools": WorkshopBoard.tool_card(modal_body, fu, _furniture_thumb(fid), btn, buy, off)
 		else: _add_row_card(Loc.f("%s — %d TL", [fu["name"], int(fu["price"])]), fu["description"], btn, buy, off, "", Callable(), _furniture_thumb(fid))
 
-func _open_home_items_modal(source: String = "store") -> void:
+const HOME_TABS := [["salon", "Salon", "sofa"], ["yatak", "Yatak odası", "home"], ["mutfak", "Mutfak", "food"], ["eglence", "Eğlence", "tv"], ["duvar", "Duvar", "map"]]
+func _open_home_items_modal(source: String = "store", tab: String = "salon") -> void:
 	_open_modal(Loc.f("%s — %s", ["Ceviz Mobilya & Kutup Beyaz Eşya", "2 gün kargo" if source == "online" else "Mağazadan teslim"]), "board", "sofa")
+	_add_tabs(HOME_TABS, tab, func(t: String) -> void: _open_home_items_modal(source, t))
 	for hi in Catalog.HOME_ITEMS:
+		if str(hi["room"]) != tab: continue
 		var hid: String = hi["id"]
 		var owned: bool = GameState.s["ownedHomeItems"].has(hid)
-		_add_row_card(Loc.f("%s — %d TL", [hi["name"], int(hi["price"])]), hi["description"], "Sahipsin" if owned else "Satın Al", func(): if Sim.buy_home_item(hid, source): _open_home_items_modal(source), owned, "", Callable(), Catalog.get_sprite(hid))
+		_add_row_card(Loc.f("%s — %d TL", [hi["name"], int(hi["price"])]), hi["description"], "Sahipsin" if owned else "Satın Al", func(): if Sim.buy_home_item(hid, source): _open_home_items_modal(source, tab), owned, "", Callable(), Catalog.get_sprite(str(hi["sprite"])))
 
 func _open_apprentice_modal() -> void:
 	_open_modal("Çırak Panosu", "board", "worker")
@@ -2038,7 +2043,7 @@ func _open_trophy_modal() -> void:
 
 ## Görünüm ekranı: berber, giyim, ayakkabı, ayna ve kariyer başlangıcı.
 func _open_look_modal(mode: String) -> void:
-	_open_modal({"barber": "Ustura Salih — Saç ve sakal", "clothes": "Seda Moda — Kıyafetler", "shoes": "Taban Kundura — Ayakkabılar", "mirror": "Ayna — Dolabın", "create": "Yeni kariyer — Sen nasıl birisin?"}[mode], "board", {"barber": "scissors", "shoes": "shoe"}.get(mode, "shirt"))
+	_open_modal({"barber": "Ustura Salih — Saç ve sakal", "clothes": "Seda Moda — Kıyafetler", "shoes": "Taban Kundura — Ayakkabılar", "mirror": "Ayna — Görünümün", "wardrobe": "Gardırop — Kıyafetlerin", "race": "Pole Yarış Giyim — Pist kıyafetleri", "create": "Yeni kariyer — Sen nasıl birisin?"}[mode], "board", {"barber": "scissors", "shoes": "shoe", "wardrobe": "wardrobe", "race": "helmet", "mirror": "face"}.get(mode, "shirt"))
 	var st := LookStudio.new()
 	modal_body.add_child(st)
 	st.setup(mode)

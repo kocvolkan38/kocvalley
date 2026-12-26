@@ -303,3 +303,25 @@ func s_drag_desk() -> void: # drag kayıt masası
 	for y in range(6, 26): var t: float = float(y - 6) / 20.0; R(int(lerpf(18.0, 1.0, t)), y, int(lerpf(56.0, 90.0, t)), 1, Color("#2a2d3a") if y > 9 else Color("#454b5e"))
 	R(1, 26, 90, 6, RED); R(1, 26, 90, 1, up(RED, 0.4)); R(1, 31, 90, 1, dn(RED, 0.4))
 	R(24, 10, 44, 13, Color("#f5d138")); R(24, 10, 44, 1, WHITE); text_c("PRO DRAG", 46, 14, OUT, 42)
+
+func s_racewear() -> void: # yarış giyim mağazası: damalı saçak, kask ve tulum dolu vitrin
+	new_im(80, 77); var c := Color("#e9e2cf")
+	R(5, 24, 70, 50, c); R(5, 24, 2, 50, WHITE); R(70, 24, 5, 50, dn(c, 0.18)); for y in range(30, 70, 6): R(5, y, 70, 1, dn(c, 0.10))
+	R(5, 66, 70, 8, Color("#5b5866")); R(5, 66, 70, 1, up(Color("#5b5866"), 0.4)); for x in range(5, 75, 10): R(x, 67, 1, 7, dn(Color("#5b5866"), 0.3))
+	# çatı: kırmızı sac, ortada iki beyaz yarış şeridi
+	R(2, 3, 76, 20, RED); R(2, 3, 76, 1, up(RED, 0.5)); for k in range(6, 78, 6): R(k, 4, 1, 19, dn(RED, 0.25)); R(k + 1, 4, 1, 19, up(RED, 0.14))
+	R(34, 3, 5, 20, WHITE); R(41, 3, 5, 20, WHITE); R(2, 22, 76, 2, dn(RED, 0.5))
+	for y in range(33, 41): # damalı saçak
+		for x in range(3, 77): P(x, y, OUT if (x / 4 + y / 4) % 2 == 0 else WHITE)
+	R(3, 41, 74, 2, Color(0.1, 0.05, 0.1, 0.4))
+	# vitrinler
+	for q in [[8, 21], [51, 21]]:
+		R(q[0], 44, q[1], 20, Color("#4a2e1a")); R(q[0] + 1, 45, q[1] - 2, 18, Color("#33405c")); R(q[0] + 1, 45, q[1] - 2, 3, Color("#ffe6a8")); R(q[0] + 1, 60, q[1] - 2, 3, Color("#7a4a2b"))
+	var s := Color("#d3392d"); for q in [[13, s], [22, Color("#2f7bbd")]]:
+		R(q[0] - 2, 53, 5, 7, q[1]); R(q[0] - 2, 55, 5, 1, WHITE); E(q[0], 50, 2.6, 2.4, WHITE); R(q[0] - 1, 50, 4, 1, OUT)
+	for k in range(3): var h: Color = [Color("#f0a030"), Color("#f4f0e6"), Color("#7a4fb0")][k]; E(56 + k * 6, 57, 2.6, 2.6, h); R(54 + k * 6, 57, 5, 1, OUT); R(54 + k * 6, 59, 5, 1, Color("#8d95a1"))
+	R(53, 53, 17, 1, Color("#8d95a1")); for k in range(4): R(54 + k * 4, 50, 3, 3, [Color("#22242e"), s, Color("#2f7bbd"), Color("#f5d138")][k])
+	L(10, 60, 18, 47, Color(1, 1, 1, 0.28)); L(53, 60, 61, 47, Color(1, 1, 1, 0.28))
+	# kapı
+	R(32, 44, 16, 30, Color("#4a2e1a")); R(33, 45, 14, 29, Color("#2f6aa8")); R(35, 47, 10, 15, Color("#bfe6f2")); L(36, 58, 43, 49, WHITE); R(35, 64, 10, 7, dn(Color("#2f6aa8"), 0.25)); R(44, 63, 2, 3, Color("#f5d138")); R(30, 73, 20, 3, Color("#aca290"))
+	stack(3, 75, 10, 3); R(72, 60, 1, 14, STEEL)

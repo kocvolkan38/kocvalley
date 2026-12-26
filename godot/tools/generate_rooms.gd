@@ -26,11 +26,20 @@ func _init() -> void:
 		if not sc.has("room") or (only != "" and id != only): continue
 		room = sc["room"]; W = int(sc["width"]) * 16; H = int(sc["height"]) * 16
 		im = Image.create(W + PAD * 2, H + PAD * 2, false, Image.FORMAT_RGBA8); im.fill(VOID)
-		_floor(); _marks(); _ao(sc); _walls(); _door(sc)
+		var main: Dictionary = room
+		_floor(); _marks(); _ao(sc); _walls()
+		for a in main.get("areas", []): # ayrı döşemeli oda: aynı kabuğa başka zemin ve duvar kağıdı
+			room = main.merged(a, true); from_x = int(float(a["x"]) * 16)
+			_floor(); _ao(sc); _walls()
+		room = main; from_x = 0; fc = Color(str(room["floor_color"]))
+		for q in main.get("parts", []): _part(int(q[0]) * 16, int(q[1]) * 16, (int(q[1]) + int(q[2])) * 16)
+		_door(sc)
 		im.save_png("res://assets/sprites/room_%s.png" % id); n += 1
 	print("ODA KABUGU ", n); quit()
 
+var from_x := 0          ## bu sütundan önceki pikseller olduğu gibi kalır
 func P(x: int, y: int, c: Color) -> void:
+	if x < from_x and from_x > 0: return
 	x += PAD; y += PAD
 	if x < 0 or y < 0 or x >= im.get_width() or y >= im.get_height(): return
 	im.set_pixel(x, y, c if c.a >= 0.999 else im.get_pixel(x, y).blend(c))
@@ -148,8 +157,10 @@ func _ao(sc: Dictionary) -> void:
 	var lamps: Array = room.get("lamps", [[sc["width"] * 0.5, sc["height"] * 0.5]])
 	var warm := Color(str(room.get("warm", "#ffdc9a")))
 	for y in range(FLOOR, H - 16):
-		for x in range(16, W - 16):
-			var dt: float = y - FLOOR; var ds: float = minf(x - 16, W - 17 - x); var db: float = H - 17 - y
+		for x in range(maxi(16, from_x), W - 16):
+			var dt: float = y - FLOOR; var ds: float = minf(x - 16, W - 17 - x)
+			for q in room.get("parts", []): if y < int(q[1]) * 16 - 4 or y > (int(q[1]) + int(q[2])) * 16: ds = minf(ds, absf(x - int(q[0]) * 16 - 7.5) - 6.0)
+			ds = maxf(0.0, ds); var db: float = H - 17 - y
 			var a: float = 0.0
 			a += 0.40 * clampf(1.0 - dt / 9.0, 0.0, 1.0)
 			a += 0.22 * clampf(1.0 - ds / 7.0, 0.0, 1.0) + 0.14 * clampf(1.0 - db / 6.0, 0.0, 1.0)
@@ -253,3 +264,13 @@ func _door(sc: Dictionary) -> void:
 	R(x - 3, y - 12, 22, 10, OUT); R(x - 2, y - 11, 20, 8, m); R(x - 1, y - 10, 18, 6, up(m, 0.20)); R(x, y - 9, 16, 4, m)
 	for k in range(x + 2, x + 15, 4): R(k, y - 8, 2, 2, up(m, 0.45))
 	for k in range(x - 2, x + 18, 2): P(k, y - 3, dn(m, 0.4))
+
+## Ara duvar: üstten kalınlığı görünür, kapı boşluğunun üstündeki parçanın alnı aşağı bakar.
+func _part(x: int, y0: int, y1: int) -> void:
+	var cap := Color(str(room.get("cap", "#5b3a26"))); var c := Color(str(room["wall_color"])); var a: int = x + 2; var w := 12; var face := 24
+	R(a - 1, TOP - 1, w + 2, y0 - TOP + 2, OUT); R(a, TOP - CAP, w, y0 - face - TOP + CAP, cap); R(a, TOP - CAP, 1, y0 - face - TOP + CAP, up(cap, 0.3)); R(a + w - 1, TOP - 1, 1, y0 - face - TOP + 1, dn(cap, 0.3)); R(a, TOP - CAP, w, 1, up(cap, 0.35))
+	R(a, y0 - face, w, 1, OUT); R(a, y0 - face + 1, w, face - 1, c); R(a, y0 - face + 1, w, 2, dn(c, 0.4)); R(a, y0 - 11, w, 7, Color(str(room.get("wall_color2", "#8a5a35")))); R(a, y0 - 11, w, 1, up(Color(str(room.get("wall_color2", "#8a5a35"))), 0.4)); R(a, y0 - 4, w, 4, Color("#6a4326")); R(a, y0 - 4, w, 1, up(Color("#6a4326"), 0.32)); R(a, y0 - face + 1, 1, face - 1, up(c, 0.2)); R(a + w - 1, y0 - face + 1, 1, face - 1, dn(c, 0.3))
+	R(a - 1, y1, w + 2, H - 16 - y1, OUT); R(a, y1 + 1, w, H - 16 - y1 + CAP - 1, cap); R(a, y1 + 1, w, 1, up(cap, 0.35)); R(a, y1 + 1, 1, H - 16 - y1, up(cap, 0.3)); R(a + w - 1, y1 + 2, 1, H - 17 - y1, dn(cap, 0.3))
+	# eşik tahtası ve duvar dibi gölgesi
+	R(a - 1, y0, w + 2, y1 - y0, Color("#8a5a35")); for k in range(4, w, 4): R(a + k, y0, 1, y1 - y0, dn(Color("#8a5a35"), 0.3))
+	R(a - 1, y0, 1, y1 - y0, dn(Color("#8a5a35"), 0.5)); R(a + w, y0, 1, y1 - y0, dn(Color("#8a5a35"), 0.5)); R(a - 1, y0, w + 2, 3, Color(0.11, 0.06, 0.13, 0.45)); R(a - 1, y0 + 3, w + 2, 3, Color(0.11, 0.06, 0.13, 0.22))

@@ -6,7 +6,7 @@ extends Control
 const ICONS := {
 	"use_portal": "door", "closed": "cross", "tea_house": "food", "talk": "chat", "pet": "heart", "salvage": "wrench", "cargo": "box", "race": "flag", "vehicle": "car", "exit_vehicle": "exit",
 	"sleep": "home", "cook": "food", "fridge": "food", "market_shop": "food", "restaurant_menu": "food", "gas_shop": "food", "fuel_pump": "fuel", "barber_shop": "scissors",
-	"clothes_shop": "shirt", "shoes_shop": "shoe", "shop_workbay": "wrench", "home_workbench": "wrench", "heritage_car": "wrench", "parts_store": "box", "junk_dealer": "scrap",
+	"clothes_shop": "shirt", "race_wear_shop": "helmet", "wardrobe": "wardrobe", "shoes_shop": "shoe", "shop_workbay": "wrench", "home_workbench": "wrench", "heritage_car": "wrench", "parts_store": "box", "junk_dealer": "scrap",
 	"tuner_paint": "paint", "vinyl_studio": "paint", "tuner_engine": "turbo", "dyno_bay": "chart", "tuner_neon": "neon", "tuner_body": "car", "open_map": "map", "track_desk": "track",
 	"apprentice_board": "worker", "business_slot": "shop", "furniture_store": "sofa", "appliances_store": "winter", "used_car_market": "car", "shop_customize": "tools", "shop_desk": "report",
 	"fishing": "fish", "read_plaque": "trophy", "rival_prices_hasan": "report", "rival_prices_simsek": "report"

@@ -2,7 +2,8 @@ class_name PersonArt
 extends RefCounted
 ## Bütün insanlar tek yerden çizilir: oyuncu, kasabalılar, yayalar, kalabalık ve konuşma portreleri.
 ## Dünya karesi 20×30 sanat pikselidir ve 40×60 basılır (1 sanat pikseli = 2 dünya pikseli).
-## Görünüm sözlüğü (look): skin, hair, style, beard, hat, hatc, glasses, top, shirt, accent, bottom, pants, shoe, fem.
+## Görünüm sözlüğü (look): skin, hair, style, beard, hat, hatc, glasses, top, shirt, accent, coat, coatc, bottom, pants, shoe, gloves, glovec, neck, neckc, fem.
+## coat üstün üstüne giyilir: altındaki parçanın rengi yakada görünür. Kasabalılarda mont doğrudan top alanına da yazılabilir.
 
 const SIZE := Vector2i(20, 30)
 const DRAW := Vector2(40, 60)
@@ -11,8 +12,9 @@ const PORTRAIT := Vector2i(64, 58)
 const INK := Color("#23150e")
 
 const STYLES := ["short", "fade", "side", "spiky", "messy", "curly", "mullet", "long", "bun", "pony", "bob", "bald"]
-const TOPS := ["tshirt", "longsleeve", "shirt", "hoodie", "jacket", "leather", "racing", "overall", "vest", "apron", "suit"]
-const HATS := ["none", "cap", "cap_back", "beanie", "bandana", "kasket", "scarf", "headphones", "helmet"]
+const TOPS := ["tshirt", "ringer", "racetee", "teamtee", "longsleeve", "shirt", "plain", "pitshirt", "hoodie", "jacket", "leather", "racing", "parka", "overall", "racesuit", "vest", "apron", "suit"]
+const HATS := ["none", "cap", "cap_back", "beanie", "bandana", "kasket", "scarf", "headphones", "helmet", "openhelmet"]
+const COVER := ["cap", "cap_back", "beanie", "bandana", "kasket", "scarf", "helmet", "openhelmet"]   ## saçın tepesini örtenler
 
 ## Kasabalıların görünümü. Yazılmayan alan sıradan görünümden gelir.
 const LOOKS := {
@@ -84,7 +86,18 @@ static func from_appearance(a: Dictionary) -> Dictionary:
 	elif hat == "cap_black": hat = "cap"; hatc = "#262933"
 	return {"skin": str(a.get("skinColor", "#ecc39e")), "hair": str(a.get("hairColor", "#2e2017")), "style": str(a.get("hairStyle", "short")), "beard": str(a.get("beardStyle", "none")), "fem": bool(a.get("fem", false)),
 		"hat": hat, "hatc": hatc, "glasses": str(a.get("glasses", "none")), "top": str(a.get("topStyle", "overall")), "shirt": str(a.get("shirtColor", "#e8e2d2")), "accent": str(a.get("accentColor", "#2c6da8")),
-		"bottom": str(a.get("bottomStyle", "pants")), "pants": str(a.get("pantsColor", "#2c6da8")), "shoe": str(a.get("shoeColor", "#693d22"))}
+		"bottom": str(a.get("bottomStyle", "pants")), "pants": str(a.get("pantsColor", "#2c6da8")), "shoe": str(a.get("shoeColor", "#693d22")),
+		"coat": str(a.get("coatStyle", "none")), "coatc": str(a.get("coatColor", "#33506e")), "gloves": str(a.get("gloveStyle", "none")), "glovec": str(a.get("gloveColor", "#22262e")), "neck": str(a.get("neckStyle", "none")), "neckc": str(a.get("neckColor", "#c8402f"))}
+
+## Mont giyilmişse gövde olarak o çizilir; içindeki parçanın rengi yakadan görünür. Tulumun bacağı da kendi rengindedir.
+static func _dressed(l: Dictionary) -> Dictionary:
+	var coat := str(l.get("coat", "none")); var suit: bool = str(l.get("top", "")) == "racesuit"
+	if coat == "none" and not suit: return l
+	var o := l.duplicate()
+	if suit: o["pants"] = l["shirt"]; o["bottom"] = "suit"; o["stripe"] = l["accent"]
+	if coat == "vest": o["top"] = "vest"; o["accent"] = l["coatc"]
+	elif coat != "none": o["top"] = coat; o["accent"] = l["shirt"]; o["shirt"] = l["coatc"]
+	return o
 
 # ---------------------------------------------------------------------------
 # Çizim araçları
@@ -125,6 +138,7 @@ static func tex(look: Dictionary, dir: String = "s", frame: int = 0, moving: boo
 	var key: int = hash([look.hash(), d, f, moving])
 	if _cache.has(key): return _cache[key]
 	if _cache.size() > 6000: _cache.clear()
+	look = _dressed(look)
 	_W = SIZE.x; _H = SIZE.y; _oy = 2
 	im = Image.create(_W, _H, false, Image.FORMAT_RGBA8)
 	_figure(look, d, f, moving)
@@ -159,7 +173,9 @@ static func _legs_front(st: int, pants: Color, shoe: Color, bottom: String, skin
 		var bot: int = 24 - lift
 		_r(x, 18, 3, bot - 18, c if bottom != "skirt" else skin)
 		if bottom == "shorts": _r(x, 21, 3, maxi(0, bot - 21), skin)
-		if bottom == "pants": _r(x + (0 if side == 0 else 2), 19, 1, bot - 19, _up(c, 0.16) if side == 0 else _dn(c, 0.22))
+		if bottom in ["pants", "cargo", "race", "suit"]: _r(x + (0 if side == 0 else 2), 19, 1, bot - 19, _up(c, 0.16) if side == 0 else _dn(c, 0.22))
+		if bottom == "cargo": _r(x + (0 if side == 0 else 1), 20, 2, 2, _dn(c, 0.34)); _p(x + (0 if side == 0 else 1), 20, _up(c, 0.3))
+		if bottom in ["race", "suit"]: _r(x + (0 if side == 0 else 2), 18, 1, bot - 18, Color("#f4f0e6")); _r(x, 21, 3, 1, _dn(c, 0.34))
 		_r(x, bot, 3, 2, shoe); _r(x, bot, 3, 1, _up(shoe, 0.22)); _p(x + 1, bot + 1, _dn(shoe, 0.25))
 	_r(9, 18, 2, 2, _dn(pants, 0.35))
 	if bottom == "skirt":
@@ -178,17 +194,20 @@ static func _legs_side(st: int, f: int, moving: bool, pants: Color, shoe: Color,
 			var cc: Color = c
 			if bottom == "skirt" or (bottom == "shorts" and y > 20): cc = _dn(skin, 0.18) if k == 0 else skin
 			_r(8 + dx, y, 4, 1, cc)
-			if k == 1 and bottom == "pants": _p(11 + dx, y, _up(cc, 0.16))
+			if k == 1 and bottom in ["pants", "cargo"]: _p(11 + dx, y, _up(cc, 0.16))
+			if k == 1 and bottom == "cargo" and y in [20, 21]: _r(9 + dx, y, 2, 1, _dn(cc, 0.34))
+			if k == 1 and bottom in ["race", "suit"]: _p(9 + dx, y, Color("#f4f0e6"))
 		var fx: int = roundi(float(s) * 1.3)
 		_r(8 + fx, 24 - lift, 5, 2, sh); _r(8 + fx, 24 - lift, 4, 1, _up(sh, 0.22))
 	if bottom == "skirt":
 		for y in range(18, 23): _r(7, y, 6 + (1 if y > 20 else 0), 1, pants if y < 22 else _dn(pants, 0.22))
 		_r(9, 19, 1, 4, _dn(pants, 0.25))
 
-static func _arm(x: int, y0: int, len_: int, sleeve: Color, skin: Color, bare: int, dx: float = 0.0) -> void:
+static var _cuff := Color.TRANSPARENT   ## eldivenin bileği: örgüde açık ton, yarış eldiveninde beyaz bant
+static func _arm(x: int, y0: int, len_: int, sleeve: Color, skin: Color, bare: int, dx: float = 0.0, glove: Color = Color.TRANSPARENT) -> void:
 	for k in range(len_):
 		var ox: int = roundi(dx * float(k) / float(len_))
-		_r(x + ox, y0 + k, 2, 1, skin if k >= len_ - bare else sleeve)
+		_r(x + ox, y0 + k, 2, 1, (glove if k == len_ - 1 or _cuff.a == 0.0 else _cuff) if glove.a > 0.0 and k >= len_ - 2 else (skin if k >= len_ - bare else sleeve))
 
 static func _torso(l: Dictionary, v: int, by: int, st: int) -> void:
 	var top := str(l.get("top", "tshirt"))
@@ -197,26 +216,53 @@ static func _torso(l: Dictionary, v: int, by: int, st: int) -> void:
 	var w: int = 6 if v == 2 else 8
 	var y0: int = 12 + by
 	var h: int = 7 - by
-	var bare: int = {"tshirt": 4, "vest": 4, "apron": 3, "shirt": 1}.get(top, 1)
+	var bare: int = {"tshirt": 4, "vest": 4, "ringer": 4, "racetee": 4, "teamtee": 4, "apron": 3, "shirt": 1}.get(top, 1)
 	if top == "overall": bare = 3
 	var sleeve: Color = c if top != "vest" else c
 	if top == "racing": sleeve = c
 	var back: bool = v >= 3
 	var len_: int = 7
+	var gl := Color(str(l.get("glovec", "#22262e"))) if str(l.get("gloves", "none")) != "none" else Color.TRANSPARENT
+	var gd: Color = _dn(gl, 0.25) if gl.a > 0.0 else gl
+	_cuff = {"knit": _up(gl, 0.45), "race": Color("#f4f0e6")}.get(str(l.get("gloves", "none")), Color.TRANSPARENT)
 	# Uzak kol
-	if v == 2: _arm(9, y0 + 1, len_, _dn(sleeve, 0.35), _dn(skin, 0.3), bare, -float(st) * 1.6)
+	if v == 2: _arm(9, y0 + 1, len_, _dn(sleeve, 0.35), _dn(skin, 0.3), bare, -float(st) * 1.6, gd)
 	elif v == 0 or v == 4:
-		_arm(4, y0 + 1 - maxi(0, -st) / 2, len_ - absi(mini(0, st)) / 2, _up(sleeve, 0.1), skin, bare)
-		_arm(14, y0 + 1 - maxi(0, st) / 2, len_ - absi(maxi(0, st)) / 2, _dn(sleeve, 0.2), _dn(skin, 0.12), bare)
+		_arm(4, y0 + 1 - maxi(0, -st) / 2, len_ - absi(mini(0, st)) / 2, _up(sleeve, 0.1), skin, bare, 0.0, gl)
+		_arm(14, y0 + 1 - maxi(0, st) / 2, len_ - absi(maxi(0, st)) / 2, _dn(sleeve, 0.2), _dn(skin, 0.12), bare, 0.0, gd)
 	else:
-		_arm(14, y0 + 1 - maxi(0, st) / 2, len_ - 1, _dn(sleeve, 0.28), _dn(skin, 0.2), bare, float(st) * 0.5)
-		_arm(4, y0 + 1 - maxi(0, -st) / 2, len_, _up(sleeve, 0.06), skin, bare, -float(st) * 0.5)
+		_arm(14, y0 + 1 - maxi(0, st) / 2, len_ - 1, _dn(sleeve, 0.28), _dn(skin, 0.2), bare, float(st) * 0.5, gd)
+		_arm(4, y0 + 1 - maxi(0, -st) / 2, len_, _up(sleeve, 0.06), skin, bare, -float(st) * 0.5, gl)
 	# Gövde
 	_r(x0, y0, w, h, c); _r(x0, y0, w, 1, _up(c, 0.24)); _r(x0 + w - 1, y0 + 1, 1, h - 1, _dn(c, 0.2)); _r(x0, y0 + h - 1, w, 1, _dn(c, 0.24))
 	var m: int = [9, 10, 12, 8, 9][v]             # gövde ortası (bakılan yöne kayar)
 	match top:
 		"tshirt":
 			if not back: _r(m - 1, y0, 3, 1, skin); if v != 2: _r(m - 1, y0 + 3, 4, 1, a); _r(m, y0 + 4, 2, 1, a)
+		"ringer":
+			if not back: _r(m - 1, y0, 3, 1, skin); _p(m - 2, y0, a); _p(m + 2, y0, a)
+			_r(x0, y0 + h - 1, w, 1, a)
+		"racetee": # göğüste damalı şerit
+			if not back: _r(m - 1, y0, 3, 1, skin)
+			for k in range(w): _p(x0 + k, y0 + 3 + k % 2, a); _p(x0 + k, y0 + 4 - k % 2, _dn(c, 0.12))
+		"teamtee": # omuzdan inen iki renk ve sırtta numara
+			_r(x0, y0, w / 2, h - 1, a); _r(x0, y0, w / 2, 1, _up(a, 0.24))
+			if not back: _r(m - 1, y0, 3, 1, skin); _r(x0 + w - 3, y0 + 2, 2, 1, Color("#f4f0e6"))
+			else: _r(9, y0 + 2, 2, 3, Color("#f4f0e6"))
+		"plain":
+			if not back: _r(m, y0, 1, h, _dn(c, 0.25)); _p(m - 1, y0, _up(c, 0.5)); _p(m + 1, y0, _up(c, 0.5)); _p(m, y0 + 2, _up(c, 0.6)); _p(m, y0 + 4, _up(c, 0.6))
+		"pitshirt":
+			_r(x0, y0, 2 if v != 2 else 1, h, a); _r(x0 + w - 2, y0, 2 if v != 2 else 1, h, _dn(a, 0.15))
+			if not back: _r(m, y0, 1, h, _dn(c, 0.3)); _r(m - 1, y0, 3, 1, Color("#f4f0e6")); _p(m + 2, y0 + 2, Color("#f2c230"))
+			else: _r(8, y0 + 2, 4, 2, Color("#f4f0e6"))
+		"parka":
+			_r(x0, y0, w, 2, Color("#e8dcc4")); _r(x0, y0 + 1, w, 1, Color("#c9b894")); _r(x0, y0 + 4, w, 1, _dn(c, 0.3))
+			if not back: _r(m, y0 + 2, 1, h - 2, _dn(c, 0.45)); _p(m - 2, y0 + 5, _up(c, 0.35)); _p(m + 2, y0 + 5, _up(c, 0.35))
+		"racesuit":
+			_r(x0, y0 + 2, w, 1, Color("#f4f0e6")); _r(x0, y0 + 3, w, 1, a)
+			if not back: _r(m, y0, 1, h, _dn(c, 0.4)); _p(m - 1, y0, Color("#f4f0e6")); _p(m + 1, y0, Color("#f4f0e6")); _p(x0 + w - 2, y0 + 1, Color("#f2c230"))
+			else: _r(8, y0 + 4, 4, 2, Color("#f4f0e6"))
+			_r(x0, y0 + h - 1, w, 1, _dn(c, 0.4))
 		"longsleeve":
 			if not back: _r(m - 1, y0, 3, 1, skin)
 			_r(x0, y0 + 3, w, 1, a)
@@ -252,15 +298,30 @@ static func _torso(l: Dictionary, v: int, by: int, st: int) -> void:
 			if not back: _r(m - 2, y0 + h, 5 if v != 2 else 3, 2, _dn(a, 0.08))
 		"suit":
 			if not back: _r(m - 1, y0, 3, 2, Color("#f4f0e6")); _r(m, y0, 1, 4, a); _r(m - 1, y0 + 2, 1, 1, Color("#f4f0e6")); _p(m, y0 + 5, _up(c, 0.4)); _p(x0 + 1, y0 + 2, a)
-	if top not in ["overall", "apron", "hoodie", "racing"]: _r(x0, y0 + h - 1, w, 1, Color("#3d2415")); if not back: _p(m, y0 + h - 1, Color("#f0be3c"))
+	if top not in ["overall", "apron", "hoodie", "racing", "racesuit", "parka", "ringer"]: _r(x0, y0 + h - 1, w, 1, Color("#3d2415")); if not back: _p(m, y0 + h - 1, Color("#f0be3c"))
 	# Yakın kol (yan görünüş)
 	if v == 2:
 		var dx: float = float(st) * 1.7
 		for k in range(len_):
 			var ox: int = roundi(dx * float(k) / float(len_))
-			_r(8 + ox, y0 + 1 + k, 3, 1, skin if k >= len_ - bare else sleeve)
-			_p(8 + ox, y0 + 1 + k, _dn(skin if k >= len_ - bare else sleeve, 0.35))
+			var ac: Color = (_cuff if _cuff.a > 0.0 and k == len_ - 2 else gl) if gl.a > 0.0 and k >= len_ - 2 else (skin if k >= len_ - bare else sleeve)
+			_r(8 + ox, y0 + 1 + k, 3, 1, ac); _p(8 + ox, y0 + 1 + k, _dn(ac, 0.35))
 		_r(9, y0 + 1, 2, 1, _up(sleeve, 0.2))
+	_scarf(str(l.get("neck", "none")), v, y0, x0, w, m, Color(str(l.get("neckc", "#c8402f"))))
+
+## Boyundaki atkı ya da fular; ucu önde sallanır, arkadan yalnızca sargısı görünür.
+static func _scarf(n: String, v: int, y0: int, x0: int, w: int, m: int, c: Color) -> void:
+	if n == "none": return
+	var alt: Color = Color("#f4f0e6") if n == "stripe" else _dn(c, 0.18)
+	if n == "fular":
+		_r(x0 + 1, y0, w - 2, 1, c)
+		if v < 3: _r(m - 1, y0 + 1, 3, 1, c); _p(m, y0 + 2, _dn(c, 0.25)); _p(m - 1, y0, _up(c, 0.4))
+		return
+	_r(x0, y0 - 1, w, 2, c); _r(x0, y0 - 1, w, 1, _up(c, 0.25))
+	for k in range(1, w, 3): _r(x0 + k, y0 - 1, 1, 2, alt)
+	if v >= 3: return
+	for k in range(5): _r(m + 1, y0 + 1 + k, 2, 1, alt if k % 2 == 1 else c)
+	_p(m + 1, y0 + 6, c)
 
 static func _head(l: Dictionary, v: int, by: int, blink: bool) -> void:
 	var skin := Color(str(l.get("skin", "#ecc39e"))); var hair := Color(str(l.get("hair", "#2e2017")))
@@ -287,7 +348,7 @@ static func _head(l: Dictionary, v: int, by: int, blink: bool) -> void:
 		_p(12, y + 7, skin.lerp(Color("#e0604a"), 0.34)); _r(13, y + 8, 2, 1, Color("#c04a4a") if bool(l.get("fem", false)) else _dn(skin, 0.42))
 	_beard(str(l.get("beard", "none")), v, y, hair, skin)
 	var hat := str(l.get("hat", "none"))
-	_hair(str(l.get("style", "short")), v, y, hair, skin, hat in ["cap", "cap_back", "beanie", "bandana", "kasket", "scarf", "helmet"])
+	_hair(str(l.get("style", "short")), v, y, hair, skin, hat in COVER)
 	_glasses(str(l.get("glasses", "none")), v, y)
 	_hat(hat, v, y, Color(str(l.get("hatc", "#cc392b"))))
 	_outline()
@@ -366,6 +427,10 @@ static func _hair(s: String, v: int, y: int, h: Color, skin: Color, covered: boo
 static func _glasses(g: String, v: int, y: int) -> void:
 	if g == "none" or v >= 3: return
 	var fr := Color("#1b1a20")
+	if g == "race": # geniş camlı yarış gözlüğü, lastiği başı sarar
+		if v == 2: _r(5, y + 5, 7, 1, Color("#22262e")); _r(11, y + 4, 4, 3, Color("#d3392d")); _r(12, y + 4, 3, 2, Color("#ffb84a")); _p(13, y + 4, Color("#fff0b8"))
+		else: _r(5, y + 4, 10, 1, Color("#22262e")); _r(6 + v, y + 4, 8, 3, Color("#d3392d")); _r(7 + v, y + 4, 6, 2, Color("#ffb84a")); _r(7 + v, y + 4, 2, 1, Color("#fff0b8")); _p(9 + v, y + 6, Color("#ffb84a"))
+		return
 	var lens := Color("#23252f") if g == "shades" else Color(0.72, 0.9, 0.96, 0.55)
 	if v == 2:
 		if g == "clear": _r(9, y + 5, 3, 1, Color("#6a6f7c")); _p(14, y + 5, Color("#cfeaf2")); _p(14, y + 6, Color("#cfeaf2")); _r(12, y + 7, 3, 1, Color("#6a6f7c"))
@@ -412,6 +477,11 @@ static func _hat(h: String, v: int, y: int, c: Color) -> void:
 			_r(5, y - 2, 10, 1, Color("#2a2c36")); _p(4, y - 1, Color("#2a2c36")); _p(15, y - 1, Color("#2a2c36"))
 			if v == 2: _r(7, y - 2, 2, 7, Color("#2a2c36")); _r(6, y + 4, 4, 4, c); _r(7, y + 5, 2, 2, hi)
 			else: _r(4, y, 1, 4, Color("#2a2c36")); _r(15, y, 1, 4, Color("#2a2c36")); _r(3, y + 4, 2, 4, c); _r(15, y + 4, 2, 4, lo); _p(3, y + 4, hi)
+		"openhelmet": # yüzü açık kask: şerit, kulaklık ve çene kayışı
+			_r(6, y - 2, 8, 1, c); _r(4, y - 1, 12, 5, c); _r(6, y - 2, 4, 1, hi); _r(5, y - 1, 3, 2, hi); _r(4, y + 3, 12, 1, lo)
+			if v == 2: _r(4, y + 4, 6, 5, c); _r(5, y + 9, 5, 1, lo); _r(6, y + 5, 2, 2, Color("#8d95a1")); _r(12, y + 3, 5, 1, _dn(c, 0.45))
+			elif back: _r(4, y + 4, 12, 5, c); _r(5, y + 9, 10, 1, lo); _r(9, y - 2, 2, 11, Color("#f4f0e6"))
+			else: _r(4, y + 4, 1 + v, 5, c); _r(15, y + 4, 1, 5, lo); _r(5 + v, y + 4, 9 - v, 1, _dn(c, 0.45)); _r(9 + v, y - 2, 2, 5, Color("#f4f0e6"))
 		"helmet":
 			_r(6, y - 2, 8, 1, c); _r(4, y - 1, 12, 11, c); _r(5, y + 10, 10, 1, lo); _r(6, y - 2, 4, 1, hi); _r(5, y - 1, 3, 2, hi); _r(4, y + 1, 12, 1, Color("#f4f0e6"))
 			if v == 2: _r(11, y + 3, 5, 4, Color("#25465f")); _r(12, y + 3, 3, 1, Color("#8fd0e4"))
@@ -450,10 +520,11 @@ static func portrait(l: Dictionary) -> Texture2D:
 	return _cache[key]
 
 static func _bust(l: Dictionary) -> void:
+	l = _dressed(l)
 	var skin := Color(str(l.get("skin", "#ecc39e"))); var h := Color(str(l.get("hair", "#2e2017"))); var c := Color(str(l.get("shirt", "#2c6da8"))); var a := Color(str(l.get("accent", "#f0e6d0")))
 	var fem: bool = bool(l.get("fem", false)); var s := str(l.get("style", "short")); var hat := str(l.get("hat", "none")); var top := str(l.get("top", "tshirt")); var beard := str(l.get("beard", "none"))
 	var lo := _dn(skin, 0.18); var hi := _up(skin, 0.28); var hh := _up(h, 0.24); var hl := _dn(h, 0.24)
-	var covered: bool = hat in ["cap", "cap_back", "beanie", "bandana", "kasket", "scarf", "helmet"]
+	var covered: bool = hat in COVER
 	# Arkadaki saç
 	if s in ["long", "mullet", "bob"]:
 		var n: float = {"long": 26.0, "mullet": 21.0, "bob": 18.0}[s]
@@ -469,6 +540,20 @@ static func _bust(l: Dictionary) -> void:
 		"shirt":
 			for k in range(20, 46, 5): _r(k, 48, 1, 10, c.lerp(a, 0.55))
 			_r(18, 53, 29, 1, c.lerp(a, 0.55)); _r(32, 47, 1, 11, _dn(c, 0.3)); for k in range(6): _r(25 + k, 44 + k, 3, 1, Color("#f6efdf")); _r(37 - k, 44 + k, 3, 1, Color("#e6dcc8"))
+		"ringer": _e(32, 47, 9, 4.6, a); _e(32.5, 46, 7, 4, lo)
+		"racetee":
+			for x in range(32 - sh, 32 + sh): for y in range(51, 57): if im.get_pixel(x, y).a > 0.5: im.set_pixel(x, y, a if (x / 3 + y / 3) % 2 == 0 else _dn(c, 0.12))
+		"teamtee":
+			for x in range(32 - sh, 31): for y in range(43, 58): if im.get_pixel(x, y).is_equal_approx(c): im.set_pixel(x, y, a)
+			_r(31, 50, 1, 8, Color("#f4f0e6")); _r(39, 51, 6, 3, Color("#f4f0e6")); _r(40, 52, 4, 1, _dn(c, 0.3))
+		"plain", "pitshirt":
+			if top == "pitshirt": _r(32 - sh, 50, 7, 8, a); _r(32 + sh - 7, 50, 7, 8, _dn(a, 0.15)); _r(40, 51, 5, 3, Color("#f2c230")); _r(41, 52, 3, 1, _dn(c, 0.4))
+			_r(32, 47, 1, 11, _dn(c, 0.3)); for k in range(6): _r(25 + k, 44 + k, 3, 1, _up(c, 0.5)); _r(37 - k, 44 + k, 3, 1, _up(c, 0.25))
+			_p(33, 51, _up(c, 0.7)); _p(33, 55, _up(c, 0.7))
+		"parka":
+			_e(32, 48, 17, 7, Color("#e8dcc4")); _e(32, 49, 13, 5, Color("#c9b894")); _e(32, 47, 9, 4, a); _e(32.5, 46, 6, 3, lo); for x in range(17, 48, 4): _p(x, 46, Color("#c9b894"))
+			_r(32, 54, 1, 4, _dn(c, 0.45)); _r(24, 54, 2, 2, _up(c, 0.4)); _r(38, 54, 2, 2, _up(c, 0.4))
+		"racesuit": _r(14, 51, 37, 2, Color("#f4f0e6")); _r(14, 53, 37, 2, a); _r(32, 48, 1, 10, _dn(c, 0.45)); _r(26, 45, 13, 3, _up(c, 0.25)); _r(27, 44, 11, 1, Color("#f4f0e6")); _r(40, 48, 5, 2, Color("#f2c230"))
 		"hoodie": _e(32, 47, 12, 4, _dn(c, 0.25)); _e(32, 46, 8, 3, lo); _r(28, 49, 1, 7, a); _r(36, 49, 1, 7, a)
 		"jacket", "leather", "vest", "suit":
 			var inner: Color = Color("#f4f0e6") if top == "suit" else (c if top == "vest" else a)
@@ -485,6 +570,14 @@ static func _bust(l: Dictionary) -> void:
 		"racing": _r(14, 51, 37, 2, a); _r(14, 53, 37, 2, Color("#f4f0e6")); _r(32, 48, 1, 10, _dn(c, 0.45)); _r(26, 46, 13, 2, Color("#f4f0e6"))
 		"overall": _r(21, 48, 4, 10, a); _r(40, 48, 4, 10, _dn(a, 0.15)); _r(21, 54, 23, 4, a); _r(22, 54, 2, 2, Color("#f0be3c")); _r(41, 54, 2, 2, Color("#f0be3c"))
 		"apron": _r(25, 46, 2, 6, a); _r(38, 46, 2, 6, a); _r(24, 51, 17, 7, a); _r(24, 51, 17, 1, _up(a, 0.3))
+	# Atkı ya da fular
+	var nk := str(l.get("neck", "none")); var nc := Color(str(l.get("neckc", "#c8402f")))
+	if nk == "fular": _e(32, 46, 11, 4, nc); _r(24, 44, 8, 1, _up(nc, 0.35)); _r(29, 48, 7, 5, nc); _r(31, 53, 3, 2, _dn(nc, 0.25)); _r(29, 49, 7, 1, _dn(nc, 0.3)); for q in [[25, 46], [38, 46], [32, 51]]: _r(q[0], q[1], 2, 1, Color("#f4f0e6"))
+	elif nk != "none":
+		_e(32, 46, 15, 5.4, nc); _r(20, 43, 14, 1, _up(nc, 0.35)); _e(32, 49, 12, 2, _dn(nc, 0.28)); _r(37, 48, 7, 10, nc); _r(43, 48, 1, 10, _dn(nc, 0.3))
+		if nk == "stripe": for x in range(19, 46, 6): _r(x, 43, 3, 6, Color("#f4f0e6"))
+		if nk == "stripe": _r(37, 52, 7, 2, Color("#f4f0e6")); _r(37, 56, 7, 2, Color("#f4f0e6"))
+		else: for x in range(19, 46, 3): _r(x, 44, 1, 4, _dn(nc, 0.2))
 	# Kafa ve kulaklar
 	_e(17.5, 25, 3, 4, lo); _e(46.5, 25, 3, 4, lo)
 	_e(32, 23, 14.2, 15.5, skin); _e(32, 30, 11.0, 10.0 if fem else 10.6, skin)
@@ -544,7 +637,9 @@ static func _bust(l: Dictionary) -> void:
 	else: _r(24, 11, 8, 2, _up(skin, 0.5))
 	# Gözlük
 	var g := str(l.get("glasses", "none"))
-	if g != "none":
+	if g == "race":
+		_r(16, 23, 33, 3, Color("#22262e")); _r(20, 20, 25, 9, Color("#d3392d")); _r(20, 20, 25, 1, Color("#ff8a6a")); _r(22, 22, 21, 5, Color("#ffb84a")); _r(22, 22, 21, 2, Color("#ffe08a")); _r(24, 22, 5, 1, Color("#ffffff")); _r(31, 26, 4, 3, _dn(skin, 0.1))
+	elif g != "none":
 		for ex in [21, 35]:
 			if g == "shades": _r(ex, 21, 9, 7, Color("#1f212b")); _r(ex + 1, 22, 3, 1, Color("#7f8aa8")); _r(ex + 1, 23, 1, 2, Color("#7f8aa8"))
 			else: _r(ex, 21, 9, 1, INK); _r(ex, 28, 9, 1, INK); _r(ex, 21, 1, 8, INK); _r(ex + 8, 21, 1, 8, INK); _r(ex + 6, 22, 1, 3, Color("#cfeaf2"))
@@ -552,8 +647,8 @@ static func _bust(l: Dictionary) -> void:
 	# Şapka
 	var k2 := Color(str(l.get("hatc", "#cc392b"))); var kh := _up(k2, 0.28); var kl := _dn(k2, 0.28)
 	match hat:
-		"cap", "cap_back", "kasket", "beanie", "scarf", "bandana", "helmet":
-			var ry: float = {"beanie": 17.0, "bandana": 14.6, "kasket": 13.6, "scarf": 16.4, "helmet": 18.0}.get(hat, 15.6)
+		"cap", "cap_back", "kasket", "beanie", "scarf", "bandana", "helmet", "openhelmet":
+			var ry: float = {"beanie": 17.0, "bandana": 14.6, "kasket": 13.6, "scarf": 16.4, "helmet": 18.0, "openhelmet": 18.0}.get(hat, 15.6)
 			for y in range(0, 17 if hat != "helmet" else 40):
 				for x in range(12, 53):
 					var q := Vector2((x + 0.5 - 32.0) / (17.4 if hat != "helmet" else 18.6), (y + 0.5 - 18.0) / (ry if y < 18 else 22.0))
@@ -566,6 +661,9 @@ static func _bust(l: Dictionary) -> void:
 				"beanie": _r(14, 11, 37, 6, kl); for x in range(14, 51, 3): _r(x, 11, 1, 6, _dn(k2, 0.45))
 				"bandana": _r(15, 14, 35, 2, kl); for q in [[20, 11], [27, 8], [34, 11], [41, 9], [29, 13]]: _r(q[0], q[1], 2, 2, Color("#f4f0e6")); _r(48, 14, 6, 3, k2); _r(51, 17, 4, 5, kl)
 				"scarf": _r(14, 14, 4, 16, k2); _r(47, 14, 4, 16, kl); _r(16, 15, 33, 2, kl); for q in [[21, 10], [29, 6], [37, 10], [44, 12], [15, 20]]: _r(q[0], q[1], 2, 2, Color("#f6e0b0"))
+				"openhelmet":
+					_r(29, 1, 7, 13, Color("#f4f0e6")); _r(14, 13, 37, 2, kl); _e(32, 17, 17, 3, _dn(k2, 0.45))
+					_r(13, 15, 5, 17, k2); _r(47, 15, 5, 17, kl); _r(13, 15, 1, 16, kh); _r(14, 24, 3, 4, Color("#8d95a1")); _r(48, 24, 3, 4, Color("#6f7683")); for k in range(7): _r(18 + k, 34 + k, 2, 1, Color("#22262e")); _r(45 - k, 34 + k, 2, 1, Color("#22262e"))
 				"helmet": _r(18, 19, 29, 11, Color("#25465f")); _r(20, 20, 12, 2, Color("#8fd0e4")); _r(14, 13, 37, 3, Color("#f4f0e6"))
 		"headphones": _band(); _e(15, 26, 4, 7, k2); _e(50, 26, 4, 7, kl); _r(13, 21, 2, 5, kh)
 	_outline()

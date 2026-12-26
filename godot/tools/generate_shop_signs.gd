@@ -52,6 +52,10 @@ func t_clothes() -> void: # askı ve elbise, dantel kenar
 		var hw: int = 6 if y < 13 else (3 if y < 18 else 3 + (y - 17) / 2); R(15 - hw, y, hw * 2 + 1, 1, c); P(15 - hw, y, up(c, 0.4)); P(15 + hw, y, dn(c, 0.3))
 	R(13, 9, 5, 3, Color("#c23a72")); R(12, 17, 7, 2, GOLD); for q in [[11, 24], [16, 22], [19, 27], [13, 28]]: P(q[0], q[1], CR)
 	for q in [[50, 11], [50, 21]]: E(q[0], q[1], 2, 2, GOLD); P(q[0], q[1], Color("#8a2450"))
+func t_racewear() -> void: # siyah levha, damalı kuyruk, kask
+	slab(12, 7, 43, 19, Color("#22242e"), Color("#d3392d"), 2)
+	for y in range(9, 24): for x in range(45, 53): P(x, y, CR if (x / 2 + y / 2) % 2 == 0 else Color("#22242e"))
+	var c := Color("#d3392d"); E(14, 15, 11, 10, c); E(11, 11, 5, 4, up(c, 0.35)); R(4, 20, 21, 7, c); R(4, 26, 21, 2, dn(c, 0.4)); R(13, 5, 3, 7, CR); R(9, 14, 17, 7, Color("#1b2536")); R(10, 14, 15, 2, Color("#8fd0e4")); R(11, 16, 5, 1, Color("#4f8a9a")); R(5, 16, 3, 3, STEEL); R(20, 23, 5, 2, OUT)
 func t_shoes() -> void: # köseleden levha, dikişli kenar, deri bot
 	chains([24, 48]); slab(14, 7, 41, 20, Color("#a8683a"), Color("#6b3d22"), 3)
 	for x in range(16, 53): if x % 4 < 2: P(x, 9, Color("#f0d8a8")); P(x, 24, Color("#f0d8a8"))

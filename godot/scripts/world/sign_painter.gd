@@ -25,7 +25,7 @@ static func say(text: String) -> String: return Loc.t(text, "sign")
 # --- Dükkan tabelaları ------------------------------------------------------
 ## Her iş kolunun levhası: [yazının solu, sağdaki süs payı, yazı rengi, gölge rengi]
 const TRADES := {
-	"market": [28, 5, "#fff3d6", "#174a22"], "barber": [32, 9, "#1c4a7c", "#c9dcec"], "clothes": [27, 9, "#fff3f8", "#7a1f46"], "shoes": [30, 5, "#ffe9bd", "#4a2b1a"],
+	"market": [28, 5, "#fff3d6", "#174a22"], "barber": [32, 9, "#1c4a7c", "#c9dcec"], "clothes": [27, 9, "#fff3f8", "#7a1f46"], "racewear": [29, 13, "#ffe08a", "#7a1a14"], "shoes": [30, 5, "#ffe9bd", "#4a2b1a"],
 	"restaurant": [29, 9, "#ffe9bd", "#5c1f14"], "cafe": [30, 11, "#fff3d6", "#154a32"], "furniture": [29, 5, "#ffd98a", "#3b2012"], "appliances": [26, 4, "#ffffff", "#164a78"],
 	"workshop": [30, 12, "#ffe08a", "#0e2a46"], "rival": [29, 4, "#fff3d6", "#2f1c10"], "bolt": [30, 11, "#fff3d6", "#6a130f"], "parts": [27, 11, "#ffd98a", "#0c1c30"],
 	"electric": [31, 4, "#ffe08a", "#0a3834"], "paint": [32, 4, "#6a2a98", "#e4cdf0"], "body": [31, 5, "#ffb070", "#17141e"], "neon": [28, 16, "#ff8ae0", "#5a1450"],
@@ -33,7 +33,7 @@ const TRADES := {
 	"battery": [28, 4, "#2a2832", "#ffe08a"], "toast": [28, 4, "#ffe08a", "#40200e"], "kiosk": [30, 4, "#fff3d6", "#6a130f"], "vinyl": [28, 10, "#8af6ff", "#10405a"], "gallery": [30, 4, "#ffe08a", "#0e2a46"]
 }
 ## Gece ışıldayan tabelalar ve ışık renkleri
-const LIT := {"market": "#7be07b", "clothes": "#ff79b0", "appliances": "#7cc8ff", "bolt": "#ff6a4a", "electric": "#ffd24d", "paint": "#c88aff", "neon": "#ff3cc8", "turbo": "#ff4b3e", "fuel": "#ff6a4a", "wash": "#7cd8ff", "vinyl": "#36f5ff", "kiosk": "#ff8a5a"}
+const LIT := {"market": "#7be07b", "clothes": "#ff79b0", "racewear": "#ff6a4a", "appliances": "#7cc8ff", "bolt": "#ff6a4a", "electric": "#ffd24d", "paint": "#c88aff", "neon": "#ff3cc8", "turbo": "#ff4b3e", "fuel": "#ff6a4a", "wash": "#7cd8ff", "vinyl": "#36f5ff", "kiosk": "#ff8a5a"}
 const LEFT := 32        ## görselin simgeli sol parçası; orta 8, sağ 16 piksel
 const MID := 8
 const RIGHT := 16

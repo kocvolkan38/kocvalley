@@ -5,6 +5,7 @@ extends RefCounted
 ##  wall : duvarda asılı      flat : yerde yatan (halı, lift)      on : başka eşyanın üstünde duran
 ##  solid : katı alanın derinliği (px)      night : gece "_night" görseli      if / not : "home:x", "shop:x", "shelf:1-3" şartı
 ##  host : üstünde durduğu eşya (o taşınınca birlikte gider)      key : sabit ama etkileşim yerinin izlediği eşya
+##  rot : ilk duruşu (0 önden, 90 önü sola, 180 arkadan, 270 önü sağa); yan ve arka görseller <ad>_l ve <ad>_b
 ##  car : v_* görseli; "heritage" dededen kalan Doğan, "job" sıradaki müşteri aracı
 
 const T := 32.0
@@ -20,6 +21,7 @@ const GLOW := {
 	"i_cooler": [0.5, 0.5, 70, 74, "#bfe8ff", 0.22], "i_neoncorner": [0.5, 0.4, 96, 74, "#ff42e2", 0.34],
 	"i_djbooth": [0.5, 0.6, 120, 62, "#ff42e2", 0.30], "i_neontubes": [0.5, 0.45, 80, 78, "#8a6aff", 0.32],
 	"i_subs": [0.5, 0.4, 78, 60, "#5df4ff", 0.24], "i_oven": [0.5, 0.65, 44, 30, "#ff9a3c", 0.22],
+	"i_arcade": [0.5, 0.35, 70, 56, "#ff9a5a", 0.26], "i_stereo": [0.5, 0.35, 60, 40, "#7df0a8", 0.16], "i_modelcase": [0.5, 0.5, 60, 50, "#ffe6a8", 0.16],
 	"i_dynopc": [0.5, 0.3, 58, 44, "#5df4ff", 0.24], "i_doner": [0.25, 0.4, 52, 56, "#ff8a3c", 0.30], "i_benmari": [0.42, 0.35, 110, 44, "#ffc46a", 0.24],
 	"i_w_tvs": [0.45, 0.4, 96, 50, "#7ab4e8", 0.24], "i_w_vinyl": [0.5, 0.5, 84, 40, "#ff42e2", 0.30]
 }
@@ -29,6 +31,7 @@ var sid: String = ""
 var items: Array[Dictionary] = []
 var _walk_key: String = ""             ## yol denetimi yalnızca yerleşim değişince yapılır
 var _walk_ok: bool = true
+static var _facings: Dictionary = {}   ## data/room_facings.json: hangi eşyanın yan ve arka görünüşü var, tabanı ne kadar derin
 
 static func is_room(def: Dictionary) -> bool: return def.has("room")
 
@@ -57,22 +60,24 @@ func _shown(pr: Dictionary) -> bool:
 ## Sahiplik, yerleşim ya da sıradaki iş değişince çağrılır.
 func refresh() -> void:
 	if not is_room(scene): return
+	migrate()
 	items.clear()
 	for pr in scene.get("props", []):
 		if not _shown(pr): continue
-		var it: Dictionary = pr.duplicate(); it["rot"] = 0; it["tint"] = Color.WHITE
+		var it: Dictionary = pr.duplicate(); it["tint"] = Color.WHITE
 		if pr.has("car"):
 			if not _load_car(it): continue
-			it["size"] = CAR
+			it["base"] = CAR
 		else:
 			var tex: Texture2D = Catalog.get_sprite(str(pr["sprite"]))
 			if tex == null: continue
-			it["size"] = tex.get_size() * 2.0
+			it["base"] = tex.get_size() * 2.0
+		turn(it, int(pr.get("rot", 0)))
 		var at := Vector2(float(pr["x"]), float(pr["y"])) * T
 		if pr.has("id"):
 			var pp: Dictionary = GameState.s.get("placedPositions", {}).get(str(pr["id"]), {})
 			if str(pp.get("scene", "")) == sid:
-				at = clamp_pos(it, Vector2(float(pp["x"]), float(pp["y"])) * T); it["rot"] = int(pp.get("rot", 0)); it["moved"] = true
+				turn(it, int(pp.get("rot", 0))); at = clamp_pos(it, Vector2(float(pp["x"]), float(pp["y"])) * T); it["moved"] = true
 		it["pos"] = at
 		it["block"] = block_rect(it, at)
 		items.append(it)
@@ -105,16 +110,52 @@ func _load_car(it: Dictionary) -> bool:
 		_: it["sprite"] = PixelArt.side_of(str(it["sprite"])) # vitrindeki arabalar
 	return true
 
+# --- Yön ----------------------------------------------------------------------
+static func facings(sprite: String) -> Dictionary:
+	if _facings.is_empty(): _facings = JSON.parse_string(FileAccess.get_file_as_string("res://data/room_facings.json"))
+	return _facings.get(sprite, {})
+
+## Eşyayı verilen yöne çevirir: görseli, ölçüsü ve tabanı yönüne göre değişir.
+## Yan görünüşü olmayan yuvarlak eşya (saksı, varil) aynalanır, halı ve lift gerçekten döner.
+func turn(it: Dictionary, rot: int) -> void:
+	rot = posmod(rot, 360); it["rot"] = rot; it["flip"] = false; it["view"] = ""; it.erase("deep")
+	var s: Vector2 = it["base"]; var side: bool = rot in [90, 270]
+	if it.has("flat"): it["size"] = Vector2(s.y, s.x) if side else s; return
+	it["size"] = s
+	if it.has("wall") or it.has("car"): it["rot"] = 0; return
+	var f := facings(str(it["sprite"])); var kind: String = "l" if side else ("b" if rot == 180 else "")
+	if kind == "" : return
+	if not f.has(kind): it["flip"] = rot in [90, 180]; return
+	it["view"] = "_" + kind; it["flip"] = rot == 270
+	it["size"] = Catalog.get_sprite(str(it["sprite"]) + it["view"]).get_size() * 2.0
+	if int(f[kind]) > 0: it["deep"] = float(f[kind])
+
+func turned(it: Dictionary, rot: int) -> Dictionary:
+	var g := it.duplicate(); turn(g, rot); return g
+
+## Eski kayıtta "çevrilmiş" yalnızca aynalanmış demekti. Yatak ve komodin yeni yatak odasındaki yerlerine geçer.
+static func migrate() -> void:
+	if int(GameState.s.get("layoutV", 1)) >= 2: return
+	GameState.s["layoutV"] = 2
+	var pp: Dictionary = GameState.s.get("placedPositions", {})
+	for id in ["f_bed", "h_nightstand"]: pp.erase(id)
+	for id in pp: if not id in ["in_kilim_rug", "hydraulic_lift"]: pp[id]["rot"] = 0
+
 ## Eşyanın yürünemeyen tabanı. Duvardakiler, halılar ve masa üstündekiler yer kaplamaz.
 func block_rect(it: Dictionary, at: Vector2) -> Rect2:
 	if it.has("wall") or it.has("flat") or it.has("on"): return Rect2()
 	var s: Vector2 = it["size"]
 	if it.has("car"): return Rect2(at + Vector2(12, 40), Vector2(136, 28))
-	var d: float = float(it.get("solid", minf(28.0, s.y * 0.6)))
+	var d: float = float(it.get("deep", it.get("solid", minf(28.0, s.y * 0.6))))
 	return Rect2(at + Vector2(6, s.y - 4.0 - d), Vector2(s.x - 14.0, d))
 
 func clamp_pos(it: Dictionary, at: Vector2) -> Vector2:
 	var s: Vector2 = it["size"]; var w: float = float(scene["width"]) * T; var h: float = float(scene["height"]) * T
+	if it.has("wall"): at.y = clampf(at.y, 0.0, maxf(0.0, 56.0 - s.y))
+	for q in scene["room"].get("parts", []): # ara duvarın içinde durmaz, yakın olduğu odaya geçer
+		var x0: float = float(q[0]) * T
+		if at.x + s.x > x0 + 2.0 and at.x < x0 + T: at.x = x0 - s.x + 2.0 if at.x + s.x * 0.5 < x0 + T * 0.5 else x0 + T
+	if it.has("wall"): return Vector2(clampf(at.x, T + 2.0, w - T - s.x), at.y)
 	var low: float = 2.0 * T if it.has("flat") else minf(2.0 * T, 3.1 * T - s.y)
 	return Vector2(clampf(at.x, T, w - T - s.x + 2.0), clampf(at.y, low, h - T - s.y + 2.0))
 
@@ -136,13 +177,25 @@ func _in_keep(it: Dictionary, at: Vector2) -> bool:
 	var k: Array = scene["room"].get("keep", [])
 	return not k.is_empty() and Rect2(at, it["size"]).intersects(Rect2(k[0] * T, k[1] * T, k[2] * T, k[3] * T))
 
-## Masadaki bilgisayar, tezgahtaki tost makinesi: altındaki eşya nereye giderse onunla gider.
+## Masadaki bilgisayar, tezgahtaki tost makinesi: altındaki eşya nereye giderse ve nereye dönerse onunla gider.
 func _follow_hosts() -> void:
 	for it in items:
 		if not it.has("host") or it.get("moved", false): continue
 		for h in it["host"]:
 			var o := find(str(h))
-			if not o.is_empty(): it["pos"] += o["pos"] - Vector2(float(o["x"]), float(o["y"])) * T; break
+			if o.is_empty(): continue
+			var home := Vector2(float(o["x"]), float(o["y"])) * T; var rel: Vector2 = it["pos"] - home; var rot: int = o["rot"]; var os: Vector2 = o["size"]
+			if rot == 0: it["pos"] = o["pos"] + rel; break
+			var along: float = (rel.x + it["base"].x * 0.5) / o["base"].x
+			turn(it, rot); var s: Vector2 = it["size"]
+			if rot == 180: it["pos"] = o["pos"] + Vector2(os.x * (1.0 - along) - s.x * 0.5, rel.y)
+			else: it["pos"] = o["pos"] + Vector2((os.x - s.x) * 0.5, float(o.get("deep", os.y * 0.5)) * (along if rot == 90 else 1.0 - along) - s.y * 0.5).round()
+			break
+	for it in items: # üstünde durduğu eşyanın hep önünde çizilir
+		if not it.has("on"): continue
+		it.erase("lift"); var foot: Vector2 = it["pos"] + Vector2(it["size"].x * 0.5, it["size"].y - 6.0)
+		for o in items:
+			if not o.has("on") and not o.has("flat") and not o.has("wall") and rect(o).has_point(foot): it["lift"] = maxf(float(it.get("lift", 0.0)), _depth(o) + 1.0)
 
 func _clash(it: Dictionary, at: Vector2, only_moved: bool) -> bool:
 	var b := block_rect(it, at)
@@ -165,12 +218,14 @@ func _apply_solids(list: Array[Dictionary]) -> void:
 func _sync_zones() -> void:
 	for iz in scene.get("interactables", []):
 		if not iz.has("item"): continue
-		if not iz.has("x0"): iz["x0"] = iz["x"]; iz["y0"] = iz["y"]
-		iz["x"] = iz["x0"]; iz["y"] = iz["y0"]
+		if not iz.has("x0"): for k in ["x", "y", "w", "h"]: iz[k + "0"] = iz[k]
+		for k in ["x", "y", "w", "h"]: iz[k] = iz[k + "0"]
 		for it in items:
 			if str(it.get("id", it.get("key", ""))) in iz["item"]:
 				var home := Vector2(float(it["x"]), float(it["y"])); var d: Vector2 = it["pos"] / T - home
 				iz["x"] = float(iz["x0"]) + d.x; iz["y"] = float(iz["y0"]) + d.y
+				if it["rot"] != 0 and it["block"].has_area(): # dönen eşyaya her yanından yaklaşılır
+					var z: Rect2 = it["block"].grow(12.0); iz["x"] = z.position.x / T; iz["y"] = z.position.y / T; iz["w"] = z.size.x / T; iz["h"] = z.size.y / T
 
 func door() -> Vector2:
 	var pt: Dictionary = scene["portals"][0]
@@ -220,7 +275,8 @@ func pick(m: Vector2) -> Dictionary:
 	return best
 
 func _depth(it: Dictionary) -> float:
-	return (-9999.0 if it.has("flat") else 0.0) + it["pos"].y + it["size"].y + float(it.get("on", -4.0))
+	if it.has("lift"): return it["lift"]
+	return (-9999.0 if it.has("flat") else (-5000.0 if it.has("wall") else 0.0)) + it["pos"].y + it["size"].y + float(it.get("on", -4.0))
 
 ## Eşyanın fareyle gideceği yer: yarım karoya oturur, odadan taşmaz.
 func target(it: Dictionary, m: Vector2) -> Vector2:
@@ -230,39 +286,44 @@ func target(it: Dictionary, m: Vector2) -> Vector2:
 ## Boş metin: konabilir. Dolu metin: neden konamadığı.
 func problem(it: Dictionary, at: Vector2, player_pos: Vector2) -> String:
 	var b := block_rect(it, at)
+	if it.has("wall"):
+		for o in items: if o.has("wall") and o.get("id", o["sprite"]) != it["id"] and rect(o).grow(-3.0).intersects(Rect2(at, it["size"])): return "Duvarda orası dolu!"
 	if not b.has_area(): return ""
 	if b.grow(9.0).has_point(player_pos): return "Kendi üstüne koyamazsın, biraz kenara çekil!"
 	var d := door()
 	if b.intersects(Rect2(d.x - 24.0, d.y - DOOR_FREE * T + 24.0, 48.0, DOOR_FREE * T)): return "Kapının önü açık kalmalı!"
-	for o in items:
-		if o != it and b.grow(-3.0).intersects(o["block"]): return "Orada başka bir eşya var!"
-	var old_pos: Vector2 = it["pos"]; var old: Rect2 = it["block"]
-	it["pos"] = at; it["block"] = b; _sync_zones(); _apply_solids(items)
+	var i := -1
+	for k in range(items.size()):
+		if str(items[k].get("id", "")) == str(it["id"]): i = k
+		elif b.grow(-3.0).intersects(items[k]["block"]): return "Orada başka bir eşya var!"
+	var old: Dictionary = items[i]; var now := it.duplicate(); now["pos"] = at; now["block"] = b
+	items[i] = now; _sync_zones(); _apply_solids(items)
 	var ok := _all_reachable()
-	it["pos"] = old_pos; it["block"] = old; _sync_zones(); _apply_solids(items)
+	items[i] = old; _sync_zones(); _apply_solids(items)
 	return "" if ok else "Burası yolu kapatıyor!"
 
 # --- Çizim -------------------------------------------------------------------
 func _tex(it: Dictionary) -> Texture2D:
 	if it.has("car"): return PixelArt.paint(str(it["sprite"]), str(it.get("paint", "")))
-	return Catalog.get_sprite(str(it["sprite"]) + ("_night" if it.has("night") and GameState.is_night() else ""))
+	return Catalog.get_sprite(str(it["sprite"]) + str(it.get("view", "")) + ("_night" if it.has("night") and GameState.is_night() else ""))
 
-func draw_item(ci: CanvasItem, it: Dictionary, at: Vector2, rot: int, mod: Color = Color.WHITE) -> void:
+func draw_item(ci: CanvasItem, it: Dictionary, at: Vector2, mod: Color = Color.WHITE) -> void:
 	var tex := _tex(it)
 	if tex == null: return
 	var s: Vector2 = it["size"]; var col: Color = it["tint"] * mod
-	if it.has("flat") and rot != 0: # halı ve lift gerçekten döner
-		ci.draw_set_transform(at + s * 0.5, deg_to_rad(float(rot)), Vector2.ONE)
-		ci.draw_texture_rect(tex, Rect2(-s * 0.5, s), false, col)
+	if it.has("flat") and it["rot"] != 0: # halı ve lift gerçekten döner
+		var base: Vector2 = it["base"]
+		ci.draw_set_transform(at + s * 0.5, deg_to_rad(float(it["rot"])), Vector2.ONE)
+		ci.draw_texture_rect(tex, Rect2(-base * 0.5, base), false, col)
 		ci.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
-	else: ci.draw_texture_rect(tex, Rect2(at, Vector2(-s.x, s.y) if int(rot / 90) % 2 == 1 else s), false, col)
+	else: ci.draw_texture_rect(tex, Rect2(at, Vector2(-s.x, s.y) if it.get("flip", false) else s), false, col)
 
 ## Zemin katmanı: duvardakiler, yerde yatanlar, eşya gölgeleri.
 func draw_ground(ci: CanvasItem, clock: float, dyno: float) -> void:
-	for it in items: if it.has("wall"): draw_item(ci, it, it["pos"], 0)
+	for it in items: if it.has("wall"): draw_item(ci, it, it["pos"])
 	if sid == NEON: _draw_equalizer(ci, clock)
 	if sid == "tuner_engine_interior": _draw_rollers(ci, clock, dyno)
-	for it in items: if it.has("flat"): draw_item(ci, it, it["pos"], it["rot"])
+	for it in items: if it.has("flat"): draw_item(ci, it, it["pos"])
 	for it in items:
 		if it.has("wall") or it.has("flat") or it.has("on"): continue
 		var s: Vector2 = it["size"]; var p: Vector2 = it["pos"]
@@ -296,8 +357,8 @@ func add_entities(list: Array) -> void:
 func draw_entity(ci: CanvasItem, it: Dictionary, clock: float, dyno: float) -> void:
 	var at: Vector2 = it["pos"]
 	if it.has("car") and dyno > 0.0 and sid == "tuner_engine_interior": at += Vector2(roundf(sin(clock * 45.0)) * 2.0, 0)
-	draw_item(ci, it, at, it["rot"])
-	if str(it.get("id", "")) == "s_trophies": Trophies.draw(ci, at, 2.0)
+	draw_item(ci, it, at)
+	if str(it.get("id", "")) == "s_trophies" and it["rot"] == 0: Trophies.draw(ci, at, 2.0)
 	if it.has("name"):
 		var w: float = PixelFont.width(str(it["name"])) * 2.0 + 20.0; var r := Rect2(at.x + 80.0 - w * 0.5, at.y - 14.0, w, 22.0)
 		ci.draw_rect(r, Color("#23150e")); ci.draw_rect(r.grow(-2.0), Color("#4a2e1c"))
@@ -307,8 +368,9 @@ func draw_arrange(ci: CanvasItem, sel: String, rot: int, m: Vector2, player_pos:
 	for it in movable(): ci.draw_rect(rect(it).grow(2.0), Color("#36f5ff") if str(it["id"]) == sel else Color(1.0, 0.83, 0.23, 0.55), false, 2.0)
 	var it := find(sel)
 	if it.is_empty(): return
+	it = turned(it, rot)
 	var at := target(it, m); var ok := problem(it, at, player_pos) == ""
-	draw_item(ci, it, at, rot, Color(0.75, 1.0, 0.85, 0.75) if ok else Color(1.0, 0.5, 0.45, 0.65))
+	draw_item(ci, it, at, Color(0.75, 1.0, 0.85, 0.75) if ok else Color(1.0, 0.5, 0.45, 0.65))
 	ci.draw_rect(Rect2(at, it["size"]).grow(2.0), Color("#58ff8a") if ok else Color("#ff5a4a"), false, 2.0)
 
 ## Yandan görünen araçların gövde altı neonu: [sol üst köşe, renk]. Sergi aracında hep yanar, Doğan'da takılıysa.
@@ -343,5 +405,6 @@ func draw_lights(ci: CanvasItem, soft: Texture2D, clock: float) -> void:
 		if not GLOW.has(it["sprite"]): continue
 		var gl: Array = GLOW[it["sprite"]]; var c := Color(str(gl[4])); c.a = float(gl[5]) * (1.0 if night or sid == NEON else 0.45)
 		if it["sprite"] == "i_soba": c.a *= 0.85 + 0.15 * sin(clock * 7.0)
-		var half := Vector2(float(gl[2]), float(gl[3])); var at := p + s * Vector2(float(gl[0]), float(gl[1]))
+		var half := Vector2(float(gl[2]), float(gl[3])); var at := p + s * (Vector2(float(gl[0]), float(gl[1])) if it["rot"] == 0 else Vector2(0.5, 0.3))
+		if it["rot"] == 180: c.a *= 0.5
 		ci.draw_texture_rect(soft, Rect2(at - half, half * 2.0), false, c)

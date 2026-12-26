@@ -293,7 +293,7 @@ func _render_app(s: Dictionary) -> void:
 			for hi in Catalog.HOME_ITEMS:
 				var hid: String = hi["id"]
 				var owned: bool = s["ownedHomeItems"].has(hid)
-				_add_card(Loc.f("%s — %d TL", [hi["name"], int(hi["price"])]), hi["description"], "Kurulu" if owned else "Satın Al", func(): if Sim.buy_home_item(hid, "online"): refresh(), owned, "", Callable(), Catalog.get_sprite(hid))
+				_add_card(Loc.f("%s — %d TL", [hi["name"], int(hi["price"])]), hi["description"], "Kurulu" if owned else "Satın Al", func(): if Sim.buy_home_item(hid, "online"): refresh(), owned, "", Callable(), Catalog.get_sprite(str(hi["sprite"])))
 		"demand":
 			_add_app_header("Piyasa", "chart", Color("#d9c0ee"))
 			_add_card("Güncel Akaryakıt", Loc.f("Vadi Petrol: %d TL / Litre", [int(s.get("fuelPricePerLiter", 44))]), "", Callable())

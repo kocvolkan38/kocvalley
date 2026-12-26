@@ -1,0 +1,184 @@
+{
+ "i_aquarium": {
+  "l": 48
+ },
+ "i_arcade": {
+  "b": 0,
+  "l": 32
+ },
+ "i_armchair": {
+  "b": 0,
+  "l": 34
+ },
+ "i_balancer": {
+  "b": 0,
+  "l": 28
+ },
+ "i_bed": {
+  "b": 80,
+  "l": 60
+ },
+ "i_bigtv": {
+  "b": 0,
+  "l": 60
+ },
+ "i_bookshelf": {
+  "b": 0,
+  "l": 48
+ },
+ "i_cabinet": {
+  "b": 0,
+  "l": 46
+ },
+ "i_carbed": {
+  "b": 88,
+  "l": 60
+ },
+ "i_coffee": {
+  "l": 100
+ },
+ "i_coffeetable": {
+  "l": 48
+ },
+ "i_crane": {
+  "l": 36
+ },
+ "i_desk": {
+  "b": 0,
+  "l": 58
+ },
+ "i_desklux": {
+  "b": 0,
+  "l": 70
+ },
+ "i_dining": {
+  "l": 76
+ },
+ "i_dresser": {
+  "b": 0,
+  "l": 50
+ },
+ "i_espresso": {
+  "b": 0,
+  "l": 12
+ },
+ "i_foosball": {
+  "l": 68
+ },
+ "i_fridge": {
+  "b": 0,
+  "l": 28
+ },
+ "i_gaswelder": {
+  "l": 36
+ },
+ "i_grandclock": {
+  "b": 0,
+  "l": 22
+ },
+ "i_heater": {
+  "b": 0,
+  "l": 28
+ },
+ "i_kitchen": {
+  "b": 0,
+  "l": 80
+ },
+ "i_laptop": {
+  "b": 0,
+  "l": 12
+ },
+ "i_modelcase": {
+  "b": 0,
+  "l": 56
+ },
+ "i_neoncorner": {
+  "b": 0,
+  "l": 56
+ },
+ "i_nightstand": {
+  "b": 0,
+  "l": 20
+ },
+ "i_ottoman": {
+  "l": 40
+ },
+ "i_oven": {
+  "b": 0,
+  "l": 32
+ },
+ "i_partsrack": {
+  "b": 0,
+  "l": 56
+ },
+ "i_pc": {
+  "b": 0,
+  "l": 12
+ },
+ "i_press": {
+  "l": 28
+ },
+ "i_sofa": {
+  "b": 0,
+  "l": 56
+ },
+ "i_sofalux": {
+  "b": 0,
+  "l": 78
+ },
+ "i_standmirror": {
+  "b": 0,
+  "l": 20
+ },
+ "i_stereo": {
+  "b": 0,
+  "l": 68
+ },
+ "i_toaster": {
+  "b": 0,
+  "l": 12
+ },
+ "i_trophy1": {
+  "b": 0,
+  "l": 68
+ },
+ "i_trophy2": {
+  "b": 0,
+  "l": 88
+ },
+ "i_trophy3": {
+  "b": 0,
+  "l": 120
+ },
+ "i_turntable": {
+  "b": 0,
+  "l": 44
+ },
+ "i_tv": {
+  "b": 0,
+  "l": 42
+ },
+ "i_wardrobe": {
+  "b": 0,
+  "l": 52
+ },
+ "i_weights": {
+  "l": 52
+ },
+ "i_workbench": {
+  "l": 66
+ },
+ "ind_compressor": {
+  "l": 36
+ },
+ "ind_jack": {
+  "l": 36
+ },
+ "ind_toolcart": {
+  "b": 0,
+  "l": 30
+ },
+ "z_woodpile": {
+  "l": 56
+ }
+}

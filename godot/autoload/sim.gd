@@ -172,7 +172,8 @@ func check_milestones() -> void:
 			GameState.state_changed.emit()
 
 func grant_xp(amount: int) -> void:
-	var book_bonus: float = 1.1 if GameState.s.get("ownedHomeItems", []).has("home_bookshelf") else 1.0
+	var book_bonus: float = 1.0
+	for id in GameState.s.get("ownedHomeItems", []): book_bonus += float(Catalog.HOME_ITEM_MAP.get(id, {}).get("xpBonusPct", 0.0)) / 100.0
 	GameState.s["xp"] = int(GameState.s["xp"]) + int(round(float(amount) * book_bonus))
 	while int(GameState.s["xp"]) >= Catalog.xp_for_next_level(int(GameState.s["level"])):
 		GameState.s["xp"] = int(GameState.s["xp"]) - Catalog.xp_for_next_level(int(GameState.s["level"]))

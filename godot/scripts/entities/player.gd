@@ -133,10 +133,11 @@ func set_camera_limits(cols: int, rows: int, room: bool = false) -> void:
 	camera.zoom = Vector2(ROOM_ZOOM, ROOM_ZOOM)
 	var view: Vector2 = get_viewport_rect().size / ROOM_ZOOM
 	var gx: int = maxi(32, ceili((view.x - cols * 32.0) * 0.5)); var gy: int = maxi(32, ceili((view.y - rows * 32.0) * 0.5))
+	var low: int = mini(gy - 14, 34) if cols * 32.0 > view.x * 0.7 else 0   # geniş oda biraz aşağı iner, üst köşedeki paneller duvarı örtmez
 	camera.limit_left = -gx
 	camera.limit_right = cols * 32 + gx
-	camera.limit_top = -gy
-	camera.limit_bottom = rows * 32 + gy
+	camera.limit_top = -gy - low
+	camera.limit_bottom = rows * 32 + gy - low
 	_limit_bottom = camera.limit_bottom
 
 func _lift_camera(delta: float) -> void:

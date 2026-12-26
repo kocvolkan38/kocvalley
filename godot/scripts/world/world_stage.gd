@@ -358,6 +358,7 @@ func _process(delta: float) -> void:
 	_sync_road_closure()
 	_update_living_world(delta)
 	_update_living_npcs(delta)
+	_move_arrange_cursor(delta)
 	_update_ambient_particles(delta)
 	_check_portals_and_proximity()
 	_redraw_all()
@@ -661,7 +662,8 @@ func trigger_dyno_animation() -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if player.input_blocked: return
-	if event.is_action_pressed("interact"): trigger_interact()
+	if arrange_mode and Binds.pad and event.is_action_pressed("interact"): arrange_click(arrange_point())
+	elif event.is_action_pressed("interact"): trigger_interact()
 	elif event.is_action_pressed("toggle_vehicle"): trigger_toggle_vehicle()
 	elif race_session.is_running(): return
 	elif event.is_action_pressed("quick_save"): GameState.save_game(); GameState.notify("Oyun kaydedildi!", "good")
@@ -673,11 +675,11 @@ func _unhandled_input(event: InputEvent) -> void:
 		if event.button_index == MOUSE_BUTTON_LEFT:
 			arrange_click(get_global_mouse_position())
 
+## Her basışta çeyrek tur: önden, önü sola, arkadan, önü sağa.
 func rotate_selected() -> void:
-	var turning := room.find(selected_arrange_id)
-	selected_arrange_rot = (selected_arrange_rot + 90) % 360 if turning.has("flat") else (0 if selected_arrange_rot != 0 else 90)
+	if room.find(selected_arrange_id).has("wall"): GameState.notify("Duvardaki eşya dönmez.", "info"); return
+	selected_arrange_rot = (selected_arrange_rot + 90) % 360
 	RetroAudio.click()
-	GameState.notify("Eşya çevrildi. Yerleştirmek için tıkla.", "info")
 
 func arrange_click(mpos: Vector2) -> void:
 	var it := room.find(selected_arrange_id)
@@ -688,6 +690,7 @@ func arrange_click(mpos: Vector2) -> void:
 		RetroAudio.click()
 		GameState.notify(Loc.f("Seçildi: %s — %s Çevir | %s Yerleştir", [Loc.t(it["label"]), Binds.word("rotate_item"), Loc.t("Sol tık") if not Binds.pad else Binds.word("interact")]), "info")
 		return
+	it = room.turned(it, selected_arrange_rot)
 	var at := room.target(it, mpos); var why := room.problem(it, at, player.world_pos)
 	if why != "": GameState.notify(why, "warn"); return
 	GameState.s["placedPositions"][selected_arrange_id] = {"scene": str(scene_def["id"]), "x": at.x / T, "y": at.y / T, "rot": selected_arrange_rot}
@@ -695,12 +698,23 @@ func arrange_click(mpos: Vector2) -> void:
 	RetroAudio.click(); GameState.notify("Eşya yerleştirildi!", "good")
 	_refresh_room(); GameState.save_game()
 
+## Yerleştirme imleci: farede fare, gamepad'de sağ çubukla gezen el.
+var arrange_cursor: Vector2 = Vector2.ZERO
+func arrange_point() -> Vector2: return arrange_cursor if Binds.pad else get_global_mouse_position()
+
+func _move_arrange_cursor(delta: float) -> void:
+	if not arrange_mode or not Binds.pad: return
+	var v := Vector2(Input.get_joy_axis(Binds.device, JOY_AXIS_RIGHT_X), Input.get_joy_axis(Binds.device, JOY_AXIS_RIGHT_Y))
+	if v.length() < 0.22: return
+	arrange_cursor += v * v.length() * 420.0 * delta
+	arrange_cursor = arrange_cursor.clamp(Vector2(T, 0), Vector2(float(scene_def["width"]) - 1.0, float(scene_def["height"]) - 1.0) * T).clamp(player.world_pos - Vector2(560, 320), player.world_pos + Vector2(560, 320))
+
 func can_arrange() -> bool: return str(scene_def.get("id", "")) in ["home_interior", "home_garage", "repair_shop"]
 
 func toggle_arrange_mode() -> void:
 	if not can_arrange():
 		GameState.notify("Yerleştirme modu (B) sadece Ev, Garaj veya Dükkan içinde çalışır!", "info"); return
-	arrange_mode = not arrange_mode; selected_arrange_id = ""
+	arrange_mode = not arrange_mode; selected_arrange_id = ""; arrange_cursor = player.world_pos - Vector2(0, 40)
 	GameState.notify(Loc.f("Yerleştirme Modu AÇIK — Eşyayı seç, %s çevir, %s çık", [Binds.word("rotate_item"), Binds.word("arrange_mode")]) if arrange_mode else "Yerleştirme Modu kapatıldı.", "info")
 
 func _update_living_npcs(delta: float) -> void:
@@ -1498,7 +1512,9 @@ func _draw_entities() -> void:
 			for wp in weather_particles:
 				ci.draw_rect(Rect2(float(wp["x"]), float(wp["y"]), float(wp["size"]), float(wp["size"])), pcol)
 
-	if arrange_mode: room.draw_arrange(ci, selected_arrange_id, selected_arrange_rot, get_global_mouse_position(), player.world_pos)
+	if arrange_mode:
+		room.draw_arrange(ci, selected_arrange_id, selected_arrange_rot, arrange_point(), player.world_pos)
+		if Binds.pad: ci.draw_texture_rect(UiKit.icon_tex("hand"), Rect2(arrange_cursor.round() - Vector2(8, 6), Vector2(32, 32)), false)
 
 	for pop in Juice.popups:
 		var a: float = clampf(float(pop["life"]) / 0.35, 0.0, 1.0)

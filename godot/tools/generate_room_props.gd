@@ -55,6 +55,7 @@ func goods(x: int, yb: int, w: int, h: int, kind: String, s: int) -> void:
 				var cw: int = mini(9, x + w - k)
 				for q in range(3): R(k, yb - 2 - q * 2, cw, 2, g(i * 3 + q, s)); R(k, yb - 2 - q * 2, cw, 1, up(g(i * 3 + q, s), 0.3))
 				k += cw + 2
+			_: return # boş raf
 func cushion(x: int, y: int, w: int, h: int, c: Color) -> void:
 	R(x, y, w, h, c); R(x + 1, y, w - 2, 1, up(c, 0.35)); R(x, y + 1, 1, h - 2, up(c, 0.2)); R(x, y + h - 1, w, 1, dn(c, 0.35)); R(x + w - 1, y + 1, 1, h - 1, dn(c, 0.25))
 func _register(x: int, y: int) -> void:
@@ -205,7 +206,7 @@ func s_w_fabric() -> void:
 func s_w_guitar() -> void:
 	new_im(16, 27); E(7, 18, 5, 5.6, Color("#b3522a")); E(7, 12, 3.6, 3.6, Color("#b3522a")); E(6, 16, 3, 3, Color("#d8803c")); E(7, 15, 1.6, 1.6, OUT); R(6, 2, 2, 12, WALNUT); R(5, 1, 4, 3, Color("#4a2e1a")); R(5, 20, 4, 1, OUT); R(7, 4, 1, 16, CREAM)
 func s_w_hubcaps() -> void:
-	new_im(50, 25); for k in range(5): var cx: int = 7 + k * 9; var cy: int = 7 + (k % 2) * 9; var c := up(STEEL, 0.15 + 0.1 * (k % 3)); E(cx, cy, 5.4, 5.4, c); E(cx, cy, 3.4, 3.4, dn(c, 0.3)); E(cx, cy, 1.4, 1.4, up(c, 0.5)); P(cx - 3, cy - 3, Color("#ffffff"))
+	new_im(41, 25); for k in range(4): var cx: int = 7 + k * 9; var cy: int = 7 + (k % 2) * 9; var c := up(STEEL, 0.15 + 0.1 * (k % 3)); E(cx, cy, 5.4, 5.4, c); E(cx, cy, 3.4, 3.4, dn(c, 0.3)); E(cx, cy, 1.4, 1.4, up(c, 0.5)); P(cx - 3, cy - 3, Color("#ffffff"))
 func s_w_plates() -> void:
 	# eski plakalar
 	new_im(48, 24)
@@ -559,3 +560,92 @@ func s_crt() -> void:
 func s_cargo() -> void: # kargo kutusu
 	new_im(26, 25)
 	box(2, 4, 21, 6, 13, Color("#c08a4e")); R(11, 4, 3, 19, Color("#e8d0a0")); R(5, 14, 5, 4, CREAM); R(6, 15, 3, 1, Color("#8a7f74")); P(18, 18, Color("#b3341d")); R(17, 15, 3, 2, Color("#b3341d"))
+
+# --- Eve alınan yeni eşyalar ---------------------------------------------------
+func s_coffeetable() -> void:
+	new_im(38, 24); R(2, 4, 33, 9, WOOD); R(2, 4, 33, 1, up(WOOD, 0.45)); R(2, 12, 33, 3, dn(WOOD, 0.35)); for y in [7, 10]: R(3, y, 31, 1, dn(WOOD, 0.12))
+	legs(3, 15, 31, 6, WALNUT); R(6, 18, 25, 1, dn(WALNUT, 0.2)); R(6, 6, 9, 5, Color("#d0452f")); R(6, 6, 9, 1, up(Color("#d0452f"), 0.4)); R(8, 8, 5, 1, CREAM); R(7, 5, 9, 1, Color("#3f86c4"))
+	E(24, 8, 3.6, 2.2, Color("#ffffff")); E(24, 8, 2.2, 1.2, Color("#b3441d")); R(29, 5, 3, 4, Color("#5a9a48")); P(30, 3, Color("#ff8ab0")); P(29, 4, Color("#ffd24d")); P(31, 4, Color("#ff8ab0"))
+func s_stereo() -> void: # müzik seti ve iki kule hoparlör
+	new_im(52, 36); box(15, 17, 21, 3, 13, WALNUT); R(17, 22, 17, 1, dn(WALNUT, 0.4)); P(25, 25, Color("#e6b83c"))
+	R(16, 6, 19, 12, Color("#3a3d45")); R(16, 6, 19, 1, up(STEEL, 0.4)); R(18, 8, 15, 3, Color("#123a4a")); for k in range(7): R(18 + k * 2, 11 - [1, 3, 2, 3, 1, 2, 3][k], 1, [1, 3, 2, 3, 1, 2, 3][k], Color("#7df0a8") if k % 3 else Color("#ffd24d"))
+	R(18, 13, 7, 3, Color("#22242b")); R(19, 14, 1, 1, CREAM); R(23, 14, 1, 1, CREAM); E(29, 14, 1.8, 1.8, STEEL); P(29, 13, CREAM); P(33, 14, Color("#d0452f"))
+	for x in [2, 38]:
+		R(x, 4, 11, 27, Color("#4a2f22")); R(x, 4, 11, 1, up(Color("#4a2f22"), 0.5)); R(x + 10, 5, 1, 26, dn(Color("#4a2f22"), 0.4)); R(x + 1, 6, 9, 23, Color("#26242c"))
+		for q in [[10, 2.4], [18, 3.4], [25, 2.8]]: E(x + 5, q[0], q[1], q[1], Color("#55525e")); E(x + 5, q[0], q[1] - 1.2, q[1] - 1.2, Color("#17161b")); P(x + 4, q[0] - 1, Color("#8a8794"))
+func s_arcade() -> void: # atari salonu makinesi
+	new_im(28, 50); var c := Color("#2f5fa8")
+	R(3, 3, 21, 43, c); R(3, 3, 2, 43, up(c, 0.3)); R(22, 3, 2, 43, dn(c, 0.35)); R(4, 3, 19, 7, Color("#ffd24d")); R(4, 3, 19, 1, Color("#fff0b8")); R(6, 5, 15, 3, Color("#d0452f")); for k in range(4): P(7 + k * 4, 6, CREAM)
+	R(5, 11, 17, 14, OUT); R(6, 12, 15, 12, Color("#3a3a46")); R(6, 12, 15, 4, Color("#e07a3a")); R(6, 16, 15, 2, Color("#7a3a5a")); L(13, 17, 8, 23, CREAM); L(13, 17, 18, 23, CREAM); R(11, 19, 5, 3, Color("#e0463a")); R(12, 18, 3, 1, Color("#8fd0e4")); P(11, 22, OUT); P(15, 22, OUT)
+	R(3, 26, 21, 5, up(c, 0.24)); R(3, 26, 21, 1, up(c, 0.5)); R(3, 31, 21, 1, dn(c, 0.55)); R(7, 25, 1, 3, STEEL); R(6, 23, 3, 2, Color("#d0452f")); for q in [[13, "#ffd24d"], [16, "#58c06a"], [19, "#d0452f"]]: R(q[0], 28, 2, 2, Color(q[1]))
+	R(9, 35, 9, 6, DARK); R(11, 37, 2, 1, Color("#e6b83c")); R(15, 37, 1, 2, Color("#e6b83c")); R(3, 44, 21, 2, dn(c, 0.55)); for k in range(3): L(5 + k, 42, 7 + k, 33, Color("#ef4fb0") if k == 1 else c)
+func s_foosball() -> void: # langırt
+	new_im(52, 32); R(4, 5, 43, 14, WALNUT); R(4, 5, 43, 1, up(WALNUT, 0.45)); R(6, 7, 39, 10, Color("#3f8a4a")); R(25, 7, 1, 10, CREAM); E(25.5, 12, 3, 2.4, CREAM); E(25.5, 12, 2, 1.4, Color("#3f8a4a")); R(6, 10, 1, 4, CREAM); R(44, 10, 1, 4, CREAM)
+	for k in range(6): R(10 + k * 6, 4, 1, 15, Color("#dfe3e6")); for y in [9, 13]: R(9 + k * 6, y, 3, 2, Color("#d0452f") if k % 2 == 0 else Color("#3f86c4"))
+	for k in range(6): R(10 + k * 6, 19 if k % 2 == 0 else 2, 1, 2, STEEL); R(9 + k * 6, 21 if k % 2 == 0 else 1, 3, 2, OUT)
+	R(4, 19, 43, 5, dn(WALNUT, 0.2)); R(4, 23, 43, 1, dn(WALNUT, 0.5)); for k in [0, 2, 4]: R(10 + k * 6, 19, 1, 3, STEEL); R(9 + k * 6, 21, 3, 2, Color("#e6b83c"))
+	legs(6, 24, 39, 6, WALNUT); E(33, 11, 1, 1, Color("#ffffff"))
+func s_turntable() -> void: # pikap ve plak dolabı
+	new_im(34, 34); box(2, 11, 29, 6, 14, Color("#a5683a")); legs(4, 30, 25, 2, WALNUT)
+	R(4, 8, 16, 7, Color("#5a3222")); R(4, 8, 16, 1, up(Color("#5a3222"), 0.4)); E(10.5, 11, 5.2, 2.6, Color("#1d1c22")); E(10.5, 11, 2, 1, Color("#d0452f")); L(18, 8, 14, 11, Color("#dfe3e6")); R(18, 7, 2, 2, STEEL)
+	R(4, 19, 25, 10, dn(Color("#a5683a"), 0.55)); for k in range(22): R(5 + k, 20 + int(hsh(k, 3, 9) * 2), 1, 9 - int(hsh(k, 3, 9) * 2), g(k / 2, 14)); R(16, 19, 1, 10, Color("#a5683a"))
+	R(23, 6, 7, 8, Color("#e07a3a")); R(23, 6, 7, 1, CREAM); E(26, 10, 2, 2, Color("#7a3a5a"))
+func s_carbed() -> void: # yarış arabası biçimli yatak
+	new_im(42, 56); var c := Color("#d3392d")
+	for q in [[1, 12], [36, 12], [1, 38], [36, 38]]: R(q[0], q[1], 5, 11, Color("#2b2a31")); R(q[0] + 1, q[1] + 1, 3, 1, Color("#565560"))
+	R(4, 6, 33, 44, c); R(4, 6, 2, 44, up(c, 0.35)); R(35, 6, 2, 44, dn(c, 0.35)); R(2, 2, 37, 5, dn(c, 0.15)); R(2, 2, 37, 1, up(c, 0.45)); R(2, 6, 37, 1, dn(c, 0.55)); R(9, 7, 3, 2, DARK); R(29, 7, 3, 2, DARK) # spoyler
+	R(8, 9, 25, 27, Color("#f4ecd8")); cushion(12, 10, 17, 7, Color("#ffffff")); R(8, 19, 25, 17, Color("#2f5fa8")); R(8, 19, 25, 2, CREAM)
+	for y in range(23, 36): for x in range(8, 33): if ((x - 8) / 4 + (y - 23) / 4) % 2 == 0 and y >= 27 and y < 35: P(x, y, Color("#f4f0e6"))
+	R(17, 37, 3, 12, CREAM); R(21, 37, 3, 12, CREAM); R(4, 49, 33, 3, dn(c, 0.3)); R(6, 44, 7, 4, Color("#ffe08a")); R(28, 44, 7, 4, Color("#ffe08a")); R(6, 44, 7, 1, CREAM); R(28, 44, 7, 1, CREAM); R(13, 49, 15, 2, OUT); E(20.5, 43, 4.4, 4.4, Color("#ffffff")); R(20, 41, 1, 5, OUT); P(19, 42, OUT)
+func s_dresser() -> void: # aynalı şifonyer
+	new_im(38, 44); var c := Color("#b98350"); R(9, 2, 18, 18, dn(c, 0.3)); R(9, 2, 18, 1, up(c, 0.4)); R(11, 4, 14, 15, Color("#a9d8e4")); L(13, 14, 20, 5, Color("#e4f6fa")); L(14, 16, 23, 6, Color("#e4f6fa"))
+	box(2, 19, 33, 5, 17, c); for y in [27, 33]: R(4, y, 14, 4, dn(c, 0.14)); R(19, y, 14, 4, dn(c, 0.14)); R(4, y, 14, 1, dn(c, 0.4)); R(19, y, 14, 1, dn(c, 0.4)); P(11, y + 2, Color("#e6b83c")); P(26, y + 2, Color("#e6b83c"))
+	R(5, 18, 3, 4, Color("#d8637a")); P(6, 17, Color("#e6b83c")); R(29, 17, 2, 5, Color("#58b6a8")); R(29, 16, 2, 1, CREAM); E(26, 21, 2.4, 1.2, Color("#ffffff")); legs(3, 41, 31, 2, WALNUT)
+func s_modelcase() -> void: # maket araba vitrini
+	new_im(42, 44); shelf(2, 2, 37, 39, 4, Color("#5a3222"), [""], 5)
+	for r in range(4):
+		var yb: int = 2 + 9 * (r + 1)
+		R(4, yb - 6, 33, 1, Color(1.0, 0.92, 0.7, 0.35))
+		for k in range(3):
+			var x: int = 6 + k * 11; var c := g(r * 3 + k, 21); R(x, yb - 3, 9, 2, c); R(x + 2, yb - 5, 5, 2, up(c, 0.12)); R(x + 3, yb - 5, 3, 1, Color("#bfe6f2")); R(x, yb - 3, 9, 1, up(c, 0.4)); P(x + 1, yb - 1, OUT); P(x + 2, yb - 1, OUT); P(x + 6, yb - 1, OUT); P(x + 7, yb - 1, OUT)
+	L(6, 30, 18, 6, Color(1, 1, 1, 0.22)); L(8, 32, 20, 8, Color(1, 1, 1, 0.16)); R(2, 1, 37, 2, Color("#c89a3c"))
+func s_weights() -> void: # ağırlık sehpası
+	new_im(48, 36); for x in [11, 34]: R(x, 6, 2, 22, STEEL); R(x, 6, 1, 22, up(STEEL, 0.4)); R(x - 2, 28, 6, 2, DARK)
+	R(4, 9, 39, 2, Color("#dfe3e6")); R(4, 10, 39, 1, STEEL); for q in [[4, 3, 8], [7, 2, 10], [38, 2, 10], [41, 3, 8]]: R(q[0], 10 - q[2] / 2, q[1], q[2], Color("#2b2a31")); R(q[0], 10 - q[2] / 2, 1, q[2], Color("#565560"))
+	R(7, 7, 2, 1, Color("#d0452f")); R(38, 7, 2, 1, Color("#d0452f")); cushion(17, 13, 13, 17, Color("#b3301f")); R(17, 21, 13, 1, dn(Color("#b3301f"), 0.4)); R(18, 30, 2, 4, STEEL); R(27, 30, 2, 4, STEEL); R(36, 31, 8, 1, STEEL); R(35, 29, 3, 5, DARK); R(43, 29, 3, 5, DARK)
+func s_grandclock() -> void: # sarkaçlı saat
+	new_im(22, 54); var c := Color("#6f3f26"); E(10, 7, 7.4, 5.4, c); R(3, 7, 15, 13, c); R(3, 7, 1, 13, up(c, 0.35)); R(2, 19, 17, 2, up(c, 0.2)); R(4, 21, 13, 21, c); R(4, 21, 1, 21, up(c, 0.3)); R(16, 21, 1, 21, dn(c, 0.35)); R(2, 42, 17, 9, c); R(2, 42, 17, 1, up(c, 0.35)); R(4, 44, 13, 5, dn(c, 0.18)); R(2, 50, 17, 1, dn(c, 0.5))
+	E(10, 12, 5.4, 5.4, Color("#c89a3c")); E(10, 12, 4.4, 4.4, CREAM); L(10, 12, 10, 9, OUT); L(10, 12, 12, 13, OUT); R(6, 23, 9, 17, Color("#2a1a14")); R(10, 23, 1, 11, Color("#e6b83c")); E(10, 35, 2.4, 2.4, Color("#e6b83c")); P(9, 34, Color("#fff0b8")); R(7, 24, 1, 8, Color(1, 1, 1, 0.2)); P(10, 1, Color("#e6b83c"))
+func s_samovar() -> void: # semaver köşesi
+	new_im(30, 38); _cloth_table(2, 18, 25); var b := Color("#d8a03c"); R(9, 5, 9, 12, b); E(13, 9, 5.6, 5, b); R(8, 7, 2, 5, up(b, 0.5)); R(17, 7, 1, 7, dn(b, 0.35)); R(10, 16, 7, 2, dn(b, 0.3)); R(8, 18, 11, 2, b); R(11, 2, 5, 3, Color("#c9ced6")); R(15, 2, 3, 1, Color("#c9ced6")); R(12, 1, 3, 1, OUT); R(18, 12, 3, 1, b); R(20, 12, 1, 2, dn(b, 0.3))
+	for x in [22, 5]: R(x, 17, 3, 4, Color("#b3441d")); R(x, 17, 3, 1, Color("#ffffff")); R(x - 1, 21, 5, 1, CREAM)
+func _cloth_table(x: int, y: int, w: int) -> void: # örtülü küçük sehpa
+	R(x, y, w, 7, Color("#f4ecd8")); R(x, y, w, 1, Color("#ffffff")); R(x, y + 7, w, 4, Color("#e0d2b4")); for k in range(0, w, 4): R(x + k, y + 11, 2, 1, Color("#e0d2b4")); R(x + k + 1, y + 8, 1, 2, Color("#c8402f"))
+	legs(x + 2, y + 12, w - 4, 6, WALNUT)
+func s_cactusstand() -> void: # basamaklı çiçeklik
+	new_im(38, 40); for q in [[2, 26, 33], [8, 17, 21]]: R(q[0], q[1], q[2], 4, WOOD); R(q[0], q[1], q[2], 1, up(WOOD, 0.45)); R(q[0], q[1] + 4, q[2], 2, dn(WOOD, 0.35))
+	legs(4, 31, 29, 7, WALNUT); R(10, 23, 2, 4, WALNUT); R(25, 23, 2, 4, WALNUT)
+	for q in [[10, 14, "#c26a3e"], [21, 14, "#3f86c4"], [4, 23, "#e6b83c"], [15, 23, "#c26a3e"], [27, 23, "#d8637a"]]: R(q[0], q[1], 7, 5, Color(q[2])); R(q[0] - 1, q[1], 9, 1, up(Color(q[2]), 0.3)); R(q[0] + 6, q[1] + 1, 1, 4, dn(Color(q[2]), 0.3))
+	R(12, 4, 3, 10, Color("#4c8a42")); R(12, 4, 1, 10, Color("#76b558")); R(10, 7, 1, 3, Color("#4c8a42")); R(10, 9, 2, 1, Color("#4c8a42")); R(16, 6, 1, 4, Color("#4c8a42")); R(15, 9, 2, 1, Color("#4c8a42")); P(13, 3, Color("#ff8ab0"))
+	_plant(24, 14, 11, 9, 5, ["#5a9a48", "#76b558"]); E(7, 20, 3, 3, Color("#4c8a42")); P(6, 18, Color("#cfe8a0")); P(8, 20, Color("#cfe8a0")); P(7, 17, Color("#ffd24d")); _plant(18, 23, 12, 6, 8, ["#3f7a3a", "#5a9a48"]); for q in [[28, 19], [31, 18], [33, 21]]: R(30, 19, 1, 5, Color("#4c8a42")); R(q[0], q[1], 2, 2, Color("#ff5a7a"))
+func s_ottoman() -> void: # yatak ucu pufu
+	new_im(34, 20); var c := Color("#4f6f9a"); cushion(3, 3, 27, 9, up(c, 0.16)); R(3, 12, 27, 4, dn(c, 0.18)); for x in [9, 16, 23]: P(x, 7, dn(c, 0.4)); R(4, 16, 3, 2, WALNUT); R(26, 16, 3, 2, WALNUT)
+func s_racksuits() -> void: # askıda yarış tulumları
+	new_im(52, 42); R(3, 5, 45, 2, STEEL); R(3, 5, 45, 1, up(STEEL, 0.5)); for x in [3, 46]: R(x, 5, 2, 33, STEEL); R(x - 1, 37, 5, 2, DARK)
+	for k in range(5):
+		var x: int = 6 + k * 8; var c := Color(["#d3392d", "#2f5fa8", "#22262e", "#f0a030", "#3f8f5a"][k]); R(x + 3, 6, 1, 3, DARK); R(x, 9, 7, 13, c); R(x, 9, 7, 1, up(c, 0.4)); R(x, 14, 7, 1, Color("#f4f0e6")); R(x + 3, 9, 1, 13, dn(c, 0.4)); R(x, 22, 3, 11, c); R(x + 4, 22, 3, 11, dn(c, 0.15)); R(x + 6, 10, 1, 12, dn(c, 0.3)); R(x + 1, 11, 2, 2, Color("#ffd24d"))
+func s_helmetshelf() -> void: # kask rafı
+	new_im(46, 44); shelf(2, 2, 41, 39, 3, Color("#3a4150"), [""], 5)
+	for r in range(3):
+		for k in range(3):
+			var x: int = 10 + k * 13; var yb: int = 2 + 12 * (r + 1); var c := Color(["#d3392d", "#f4f0e6", "#2f7bbd", "#f0a030", "#22262e", "#3f8f5a", "#7a4c9c", "#e0463a", "#36a0b0"][r * 3 + k])
+			E(x, yb - 5, 5, 4.4, c); R(x - 5, yb - 4, 11, 3, c); R(x - 4, yb - 6, 9, 3, Color("#25364a")); R(x - 3, yb - 6, 4, 1, Color("#8fd0e4")); R(x - 1, yb - 9, 2, 2, Color("#f4f0e6") if k != 1 else Color("#d3392d")); R(x - 2, yb - 9, 1, 1, up(c, 0.6)); R(x + 5, yb - 4, 1, 3, dn(c, 0.35))
+func s_mannequin_r() -> void: # tulumlu, kasklı manken
+	new_im(24, 44); var c := Color("#d3392d"); R(6, 15, 11, 14, c); R(6, 15, 1, 14, up(c, 0.3)); R(16, 15, 1, 14, dn(c, 0.3)); R(3, 16, 3, 11, c); R(17, 16, 3, 11, dn(c, 0.15)); R(3, 27, 3, 2, OUT); R(17, 27, 3, 2, OUT); R(6, 20, 11, 2, Color("#f4f0e6")); R(11, 15, 1, 14, dn(c, 0.4)); R(7, 29, 4, 9, c); R(12, 29, 4, 9, dn(c, 0.15)); R(6, 38, 5, 2, OUT); R(12, 38, 5, 2, OUT)
+	E(11, 8, 6, 6, Color("#f4f0e6")); R(6, 6, 11, 4, Color("#25364a")); R(7, 6, 5, 1, Color("#8fd0e4")); R(10, 2, 3, 3, c); R(3, 40, 17, 2, STEEL)
+func s_w_flags() -> void: # damalı flama ve eldivenler
+	new_im(60, 26); R(2, 3, 55, 1, WALNUT); for k in range(6): for y in range(8): R(4 + k * 9 + y / 2, 4 + y, 7 - (y / 2) * 2, 1, Color(["#f4f0e6", "#d3392d", "#f5d138"][k % 3]) if y != 3 else dn(Color(["#f4f0e6", "#d3392d", "#f5d138"][k % 3]), 0.2))
+	for q in [[8, "#22262e"], [24, "#d3392d"], [42, "#2f7bbd"]]: var c := Color(q[1]); R(q[0], 15, 6, 6, c); for f in range(3): R(q[0] + f * 2, 13, 1, 3, c); R(q[0], 20, 6, 2, Color("#f4f0e6")); R(q[0] + 6, 16, 2, 3, c); R(q[0], 15, 1, 5, up(c, 0.4))
+func s_w_bedframe() -> void: # çerçeveli yarış fotoğrafları
+	new_im(38, 20); for q in [[2, 3, 15, 13, "#5aa6e0", "#d3392d"], [20, 2, 15, 15, "#e8a04a", "#2f5fa8"]]:
+		R(q[0], q[1], q[2], q[3], WALNUT); R(q[0], q[1], q[2], 1, up(WALNUT, 0.45)); R(q[0] + 2, q[1] + 2, q[2] - 4, q[3] - 4, Color(q[4])); R(q[0] + 2, q[1] + q[3] - 5, q[2] - 4, 3, Color("#4a4a55")); R(q[0] + 4, q[1] + q[3] - 7, 7, 2, Color(q[5])); R(q[0] + 5, q[1] + q[3] - 8, 4, 1, Color("#cfe8f4"))

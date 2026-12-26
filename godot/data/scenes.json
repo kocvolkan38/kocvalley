@@ -34327,8 +34327,8 @@
       "id": "home_interior",
       "name": "Ev İçi",
       "isExterior": false,
-      "width": 14,
-      "height": 11,
+      "width": 25,
+      "height": 12,
       "tiles": [
         [
           "wall_wood",
@@ -34344,6 +34344,17 @@
           "wall_wood",
           "wall_wood",
           "wall_wood",
+          "wall_wood",
+          "wall_wood",
+          "wall_wood",
+          "wall_wood",
+          "wall_wood",
+          "wall_wood",
+          "wall_wood",
+          "wall_wood",
+          "wall_wood",
+          "wall_wood",
+          "wall_wood",
           "wall_wood"
         ],
         [
@@ -34360,6 +34371,17 @@
           "wall_wood",
           "wall_wood",
           "wall_wood",
+          "wall_wood",
+          "wall_wood",
+          "wall_wood",
+          "wall_wood",
+          "wall_wood",
+          "wall_wood",
+          "wall_wood",
+          "wall_wood",
+          "wall_wood",
+          "wall_wood",
+          "wall_wood",
           "wall_wood"
         ],
         [
@@ -34376,46 +34398,9 @@
           "wood_floor",
           "wood_floor",
           "wood_floor",
-          "wall_wood"
-        ],
-        [
+          "wood_floor",
+          "wood_floor",
           "wall_wood",
-          "wood_floor",
-          "wood_floor",
-          "wood_floor",
-          "wood_floor",
-          "wood_floor",
-          "wood_floor",
-          "wood_floor",
-          "wood_floor",
-          "wood_floor",
-          "wood_floor",
-          "wood_floor",
-          "wood_floor",
-          "wall_wood"
-        ],
-        [
-          "wall_wood",
-          "wood_floor",
-          "wood_floor",
-          "wood_floor",
-          "wood_floor",
-          "wood_floor",
-          "wood_floor",
-          "wood_floor",
-          "wood_floor",
-          "wood_floor",
-          "wood_floor",
-          "wood_floor",
-          "wood_floor",
-          "wall_wood"
-        ],
-        [
-          "wall_wood",
-          "wood_floor",
-          "wood_floor",
-          "wood_floor",
-          "wood_floor",
           "wood_floor",
           "wood_floor",
           "wood_floor",
@@ -34440,6 +34425,17 @@
           "wood_floor",
           "wood_floor",
           "wood_floor",
+          "wood_floor",
+          "wood_floor",
+          "wall_wood",
+          "wood_floor",
+          "wood_floor",
+          "wood_floor",
+          "wood_floor",
+          "wood_floor",
+          "wood_floor",
+          "wood_floor",
+          "wood_floor",
           "wall_wood"
         ],
         [
@@ -34456,6 +34452,17 @@
           "wood_floor",
           "wood_floor",
           "wood_floor",
+          "wood_floor",
+          "wood_floor",
+          "wall_wood",
+          "wood_floor",
+          "wood_floor",
+          "wood_floor",
+          "wood_floor",
+          "wood_floor",
+          "wood_floor",
+          "wood_floor",
+          "wood_floor",
           "wall_wood"
         ],
         [
@@ -34464,6 +34471,125 @@
           "wood_floor",
           "wood_floor",
           "wood_floor",
+          "wood_floor",
+          "wood_floor",
+          "wood_floor",
+          "wood_floor",
+          "wood_floor",
+          "wood_floor",
+          "wood_floor",
+          "wood_floor",
+          "wood_floor",
+          "wood_floor",
+          "wall_wood",
+          "wood_floor",
+          "wood_floor",
+          "wood_floor",
+          "wood_floor",
+          "wood_floor",
+          "wood_floor",
+          "wood_floor",
+          "wood_floor",
+          "wall_wood"
+        ],
+        [
+          "wall_wood",
+          "wood_floor",
+          "wood_floor",
+          "wood_floor",
+          "wood_floor",
+          "wood_floor",
+          "wood_floor",
+          "wood_floor",
+          "wood_floor",
+          "wood_floor",
+          "wood_floor",
+          "wood_floor",
+          "wood_floor",
+          "wood_floor",
+          "wood_floor",
+          "wood_floor",
+          "wood_floor",
+          "wood_floor",
+          "wood_floor",
+          "wood_floor",
+          "wood_floor",
+          "wood_floor",
+          "wood_floor",
+          "wood_floor",
+          "wall_wood"
+        ],
+        [
+          "wall_wood",
+          "wood_floor",
+          "wood_floor",
+          "wood_floor",
+          "wood_floor",
+          "wood_floor",
+          "wood_floor",
+          "wood_floor",
+          "wood_floor",
+          "wood_floor",
+          "wood_floor",
+          "wood_floor",
+          "wood_floor",
+          "wood_floor",
+          "wood_floor",
+          "wood_floor",
+          "wood_floor",
+          "wood_floor",
+          "wood_floor",
+          "wood_floor",
+          "wood_floor",
+          "wood_floor",
+          "wood_floor",
+          "wood_floor",
+          "wall_wood"
+        ],
+        [
+          "wall_wood",
+          "wood_floor",
+          "wood_floor",
+          "wood_floor",
+          "wood_floor",
+          "wood_floor",
+          "wood_floor",
+          "wood_floor",
+          "wood_floor",
+          "wood_floor",
+          "wood_floor",
+          "wood_floor",
+          "wood_floor",
+          "wood_floor",
+          "wood_floor",
+          "wall_wood",
+          "wood_floor",
+          "wood_floor",
+          "wood_floor",
+          "wood_floor",
+          "wood_floor",
+          "wood_floor",
+          "wood_floor",
+          "wood_floor",
+          "wall_wood"
+        ],
+        [
+          "wall_wood",
+          "wood_floor",
+          "wood_floor",
+          "wood_floor",
+          "wood_floor",
+          "wood_floor",
+          "wood_floor",
+          "wood_floor",
+          "wood_floor",
+          "wood_floor",
+          "wood_floor",
+          "wood_floor",
+          "wood_floor",
+          "wood_floor",
+          "wood_floor",
+          "wall_wood",
           "wood_floor",
           "wood_floor",
           "wood_floor",
@@ -34488,9 +34614,31 @@
           "wood_floor",
           "wood_floor",
           "wood_floor",
+          "wood_floor",
+          "wood_floor",
+          "wall_wood",
+          "wood_floor",
+          "wood_floor",
+          "wood_floor",
+          "wood_floor",
+          "wood_floor",
+          "wood_floor",
+          "wood_floor",
+          "wood_floor",
           "wall_wood"
         ],
         [
+          "wall_wood",
+          "wall_wood",
+          "wall_wood",
+          "wall_wood",
+          "wall_wood",
+          "wall_wood",
+          "wall_wood",
+          "wall_wood",
+          "wall_wood",
+          "wall_wood",
+          "wall_wood",
           "wall_wood",
           "wall_wood",
           "wall_wood",
@@ -34522,6 +34670,17 @@
           true,
           true,
           true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
           true
         ],
         [
@@ -34538,6 +34697,17 @@
           true,
           true,
           true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
           true
         ],
         [
@@ -34554,46 +34724,9 @@
           false,
           false,
           false,
-          true
-        ],
-        [
+          false,
+          false,
           true,
-          false,
-          false,
-          false,
-          false,
-          false,
-          false,
-          false,
-          false,
-          false,
-          false,
-          false,
-          false,
-          true
-        ],
-        [
-          true,
-          false,
-          false,
-          false,
-          false,
-          false,
-          false,
-          false,
-          false,
-          false,
-          false,
-          false,
-          false,
-          true
-        ],
-        [
-          true,
-          false,
-          false,
-          false,
-          false,
           false,
           false,
           false,
@@ -34618,30 +34751,9 @@
           false,
           false,
           false,
-          true
-        ],
-        [
+          false,
+          false,
           true,
-          false,
-          false,
-          false,
-          false,
-          false,
-          false,
-          false,
-          false,
-          false,
-          false,
-          false,
-          false,
-          true
-        ],
-        [
-          true,
-          false,
-          false,
-          false,
-          false,
           false,
           false,
           false,
@@ -34666,6 +34778,179 @@
           false,
           false,
           false,
+          false,
+          false,
+          true,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          true
+        ],
+        [
+          true,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          true,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          true
+        ],
+        [
+          true,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          true
+        ],
+        [
+          true,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          true
+        ],
+        [
+          true,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          true,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          true
+        ],
+        [
+          true,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          true,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          true
+        ],
+        [
+          true,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          true,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
           true
         ],
         [
@@ -34677,6 +34962,17 @@
           true,
           true,
           false,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
           true,
           true,
           true,
@@ -34692,67 +34988,238 @@
       "props": [
         {
           "sprite": "i_w_window",
-          "x": 1.5,
+          "x": 5.0,
           "y": 0.12,
           "wall": true,
           "night": true
         },
         {
-          "sprite": "i_w_dressmirror",
-          "x": 3.95,
-          "y": 0.1,
-          "wall": 1
-        },
-        {
-          "sprite": "i_w_landscape",
-          "x": 4.9,
-          "y": 0.3,
-          "wall": true
+          "sprite": "i_w_window",
+          "x": 18.6,
+          "y": 0.12,
+          "wall": true,
+          "night": true
         },
         {
           "sprite": "i_w_clock",
-          "x": 6.9,
+          "x": 8.75,
           "y": 0.4,
-          "wall": true
+          "wall": true,
+          "not": [
+            "home:home_soba"
+          ]
         },
         {
           "sprite": "i_w_shelf",
-          "x": 8.0,
+          "x": 10.1,
           "y": 0.02,
           "wall": true
         },
         {
           "sprite": "i_w_calendar",
-          "x": 11.6,
+          "x": 13.75,
           "y": 0.3,
           "wall": true
         },
         {
+          "sprite": "i_w_landscape",
+          "x": 1.5,
+          "y": 0.3,
+          "id": "h_landscape",
+          "label": "Manzara Resmi",
+          "wall": true
+        },
+        {
+          "sprite": "i_w_bedframe",
+          "x": 16.02,
+          "y": 0.2,
+          "id": "h_photos",
+          "label": "Çerçeveli Fotoğraflar",
+          "wall": true,
+          "not": [
+            "home:home_hubcaps"
+          ]
+        },
+        {
+          "sprite": "i_w_poster_race",
+          "x": 7.3,
+          "y": 0.1,
+          "id": "home_poster",
+          "label": "Yarış Afişi",
+          "wall": true,
+          "if": [
+            "home:home_poster"
+          ]
+        },
+        {
+          "sprite": "i_w_guitar",
+          "x": 3.45,
+          "y": 0.05,
+          "id": "home_guitar",
+          "label": "Duvar Gitarı",
+          "wall": true,
+          "if": [
+            "home:home_guitar"
+          ]
+        },
+        {
+          "sprite": "i_w_hubcaps",
+          "x": 15.98,
+          "y": 0.12,
+          "id": "home_hubcaps",
+          "label": "Jant Kapakları",
+          "wall": true,
+          "if": [
+            "home:home_hubcaps"
+          ]
+        },
+        {
           "sprite": "i_kilim",
-          "x": 4.5,
-          "y": 5.1,
-          "flat": true,
+          "x": 2.6,
+          "y": 4.2,
           "id": "in_kilim_rug",
-          "label": "Kilim Halı"
+          "label": "Kilim Halı",
+          "flat": true
+        },
+        {
+          "sprite": "i_rug_round",
+          "x": 17.3,
+          "y": 6.6,
+          "id": "home_roundrug",
+          "label": "Yuvarlak Halı",
+          "flat": true,
+          "if": [
+            "home:home_roundrug"
+          ]
         },
         {
           "sprite": "i_bed",
-          "x": 1.15,
+          "x": 17.6,
           "y": 2.175,
-          "solid": 80,
           "id": "f_bed",
-          "label": "Yatak"
+          "label": "Yatak",
+          "solid": 80,
+          "not": [
+            "home:home_carbed"
+          ]
+        },
+        {
+          "sprite": "i_carbed",
+          "x": 17.4,
+          "y": 1.9,
+          "id": "home_carbed",
+          "label": "Yarış Arabası Yatak",
+          "solid": 88,
+          "if": [
+            "home:home_carbed"
+          ]
         },
         {
           "sprite": "i_nightstand",
-          "x": 3.6,
+          "x": 16.3,
           "y": 1.65,
           "id": "h_nightstand",
           "label": "Komodin"
         },
         {
+          "sprite": "i_wardrobe",
+          "x": 20.2,
+          "y": 0.9,
+          "id": "h_wardrobe",
+          "label": "Gardırop"
+        },
+        {
+          "sprite": "i_standmirror",
+          "x": 22.7,
+          "y": 3.9,
+          "id": "h_mirror",
+          "label": "Boy Aynası"
+        },
+        {
+          "sprite": "i_ottoman",
+          "x": 17.7,
+          "y": 5.35,
+          "id": "home_ottoman",
+          "label": "Yatak Ucu Pufu",
+          "if": [
+            "home:home_ottoman"
+          ]
+        },
+        {
+          "sprite": "i_grandclock",
+          "x": 22.6,
+          "y": -0.25,
+          "id": "home_clock",
+          "label": "Sarkaçlı Saat",
+          "if": [
+            "home:home_clock"
+          ]
+        },
+        {
+          "sprite": "i_dresser",
+          "x": 22.7,
+          "y": 6.9,
+          "id": "home_dresser",
+          "label": "Aynalı Şifonyer",
+          "rot": 90,
+          "if": [
+            "home:home_dresser"
+          ]
+        },
+        {
+          "sprite": "i_turntable",
+          "x": 16.05,
+          "y": 3.4,
+          "id": "home_turntable",
+          "label": "Pikap",
+          "rot": 270,
+          "if": [
+            "home:home_turntable"
+          ]
+        },
+        {
+          "sprite": "i_modelcase",
+          "x": 16.2,
+          "y": 8.2,
+          "id": "home_modelcase",
+          "label": "Maket Vitrini",
+          "if": [
+            "home:home_modelcase"
+          ]
+        },
+        {
+          "sprite": "i_weights",
+          "x": 19.6,
+          "y": 8.6,
+          "id": "home_weights",
+          "label": "Ağırlık Sehpası",
+          "if": [
+            "home:home_weights"
+          ]
+        },
+        {
+          "sprite": "i_bookshelf",
+          "x": 1.15,
+          "y": 1.05,
+          "id": "home_bookshelf",
+          "label": "Kitaplık",
+          "if": [
+            "home:home_bookshelf"
+          ]
+        },
+        {
+          "sprite": "i_floorlamp",
+          "x": 3.3,
+          "y": 0.9,
+          "id": "home_floorlamp",
+          "label": "Ayaklı Lamba",
+          "if": [
+            "home:home_floorlamp"
+          ]
+        },
+        {
           "sprite": "i_sofa",
-          "x": 4.8,
+          "x": 4.7,
           "y": 1.85,
           "id": "in_sofa",
           "label": "Koltuk",
@@ -34762,8 +35229,8 @@
         },
         {
           "sprite": "i_sofalux",
-          "x": 4.3,
-          "y": 3.25,
+          "x": 4.4,
+          "y": 1.85,
           "id": "home_luxury_sofa",
           "label": "Köşe Koltuk",
           "if": [
@@ -34771,70 +35238,130 @@
           ]
         },
         {
+          "sprite": "i_soba",
+          "x": 8.3,
+          "y": 0.4,
+          "id": "home_soba",
+          "label": "Kuzine Soba",
+          "if": [
+            "home:home_soba"
+          ]
+        },
+        {
           "sprite": "i_tv",
-          "x": 1.3,
-          "y": 5.6,
+          "x": 1.1,
+          "y": 3.8,
           "id": "in_tv",
           "label": "Televizyon",
+          "rot": 270,
           "not": [
             "home:home_big_tv"
           ]
         },
         {
           "sprite": "i_bigtv",
-          "x": 1.2,
-          "y": 5.575,
+          "x": 1.1,
+          "y": 3.55,
           "id": "home_big_tv",
           "label": "Büyük Televizyon",
+          "rot": 270,
           "if": [
             "home:home_big_tv"
           ]
         },
         {
+          "sprite": "i_coffeetable",
+          "x": 3.2,
+          "y": 4.6,
+          "id": "home_coffeetable",
+          "label": "Orta Sehpa",
+          "if": [
+            "home:home_coffeetable"
+          ]
+        },
+        {
+          "sprite": "i_armchair",
+          "x": 6.1,
+          "y": 4.3,
+          "id": "home_armchair",
+          "label": "Berjer",
+          "rot": 90,
+          "if": [
+            "home:home_armchair"
+          ]
+        },
+        {
+          "sprite": "i_stereo",
+          "x": 1.2,
+          "y": 6.55,
+          "id": "home_stereo",
+          "label": "Müzik Seti",
+          "if": [
+            "home:home_stereo"
+          ]
+        },
+        {
+          "sprite": "i_aquarium",
+          "x": 1.2,
+          "y": 8.8,
+          "id": "home_aquarium",
+          "label": "Akvaryum",
+          "if": [
+            "home:home_aquarium"
+          ]
+        },
+        {
+          "sprite": "z_woodpile",
+          "x": 3.75,
+          "y": 9.05,
+          "id": "h_woodpile",
+          "label": "Odunluk"
+        },
+        {
           "sprite": "i_kitchen",
-          "x": 7.8,
+          "x": 9.9,
           "y": 1.1,
           "id": "in_kitchen",
           "label": "Mutfak Tezgahı"
         },
         {
           "sprite": "i_fridge",
-          "x": 11.45,
+          "x": 13.5,
           "y": 0.9,
           "id": "in_fridge",
           "label": "Buzdolabı"
         },
         {
           "sprite": "i_toaster",
-          "x": 9.9,
+          "x": 12.0,
           "y": 1.538,
+          "id": "home_toaster",
+          "label": "Tost Makinesi",
           "on": 50,
           "host": [
             "in_kitchen"
           ],
-          "id": "home_toaster",
-          "label": "Tost Makinesi",
           "if": [
             "home:home_toaster"
           ]
         },
         {
           "sprite": "i_espresso",
-          "x": 10.55,
+          "x": 12.65,
           "y": 1.275,
+          "id": "home_espresso",
+          "label": "Kahve Makinesi",
           "on": 50,
           "host": [
             "in_kitchen"
           ],
-          "id": "home_espresso",
-          "label": "Kahve Makinesi",
           "if": [
             "home:home_espresso"
           ]
         },
         {
           "sprite": "i_oven",
-          "x": 11.35,
+          "x": 13.35,
           "y": 3.525,
           "id": "home_oven",
           "label": "Fırın",
@@ -34844,61 +35371,71 @@
         },
         {
           "sprite": "i_dining",
-          "x": 9.3,
-          "y": 5.35,
-          "solid": 46,
+          "x": 10.1,
+          "y": 5.2,
           "id": "in_dining_table",
-          "label": "Yemek Masası"
+          "label": "Yemek Masası",
+          "solid": 46
+        },
+        {
+          "sprite": "i_samovar",
+          "x": 8.1,
+          "y": 3.9,
+          "id": "home_samovar",
+          "label": "Semaver Köşesi",
+          "if": [
+            "home:home_samovar"
+          ]
         },
         {
           "sprite": "i_plant",
-          "x": 1.2,
-          "y": 7.9,
+          "x": 8.75,
+          "y": 8.9,
           "id": "h_plant_l",
-          "label": "Saksı (Sol)"
+          "label": "Saksı"
         },
         {
           "sprite": "i_ficus",
-          "x": 11.2,
-          "y": 7.15,
+          "x": 13.2,
+          "y": 5.45,
           "id": "h_plant_r",
-          "label": "Saksı (Sağ)"
+          "label": "Salon Bitkisi"
         },
         {
-          "sprite": "i_bookshelf",
-          "x": 8.9,
-          "y": 7.4,
-          "id": "home_bookshelf",
-          "label": "Kitaplık",
+          "sprite": "i_cactusstand",
+          "x": 4.3,
+          "y": 6.5,
+          "id": "home_flowers",
+          "label": "Çiçeklik",
           "if": [
-            "home:home_bookshelf"
+            "home:home_flowers"
           ]
         },
         {
-          "sprite": "i_aquarium",
-          "x": 3.2,
-          "y": 7.775,
-          "id": "home_aquarium",
-          "label": "Akvaryum",
+          "sprite": "i_foosball",
+          "x": 10.15,
+          "y": 8.7,
+          "id": "home_foosball",
+          "label": "Langırt Masası",
           "if": [
-            "home:home_aquarium"
+            "home:home_foosball"
           ]
         },
         {
-          "sprite": "z_woodpile",
-          "x": 3.2,
-          "y": 8.025,
-          "id": "h_woodpile",
-          "label": "Odunluk",
-          "not": [
-            "home:home_aquarium"
+          "sprite": "i_arcade",
+          "x": 13.2,
+          "y": 7.9,
+          "id": "home_arcade",
+          "label": "Atari Makinesi",
+          "if": [
+            "home:home_arcade"
           ]
         }
       ],
       "portals": [
         {
           "x": 7,
-          "y": 9,
+          "y": 10,
           "w": 1,
           "h": 2,
           "targetScene": "home_yard",
@@ -34910,19 +35447,32 @@
       "interactables": [
         {
           "id": "home_bed",
-          "x": 1.2,
+          "x": 17.6,
           "y": 2.6,
           "w": 2.6,
           "h": 2.9,
           "label": "Yatak — Uyu & Günü Bitir",
           "action": "sleep",
           "item": [
-            "f_bed"
+            "f_bed",
+            "home_carbed"
+          ]
+        },
+        {
+          "id": "home_wardrobe",
+          "x": 20.2,
+          "y": 2.7,
+          "w": 2.3,
+          "h": 1.4,
+          "label": "Gardırop — Kıyafet değiştir",
+          "action": "wardrobe",
+          "item": [
+            "h_wardrobe"
           ]
         },
         {
           "id": "home_kitchen",
-          "x": 7.8,
+          "x": 9.9,
           "y": 2.6,
           "w": 3.5,
           "h": 1.2,
@@ -34934,7 +35484,7 @@
         },
         {
           "id": "home_fridge",
-          "x": 11.6,
+          "x": 13.65,
           "y": 2.4,
           "w": 1.3,
           "h": 1.2,
@@ -34946,12 +35496,15 @@
         },
         {
           "id": "home_mirror",
-          "x": 3.7,
-          "y": 2.9,
-          "w": 1.1,
-          "h": 1.0,
+          "x": 22.6,
+          "y": 5.6,
+          "w": 1.3,
+          "h": 1.2,
           "label": "Ayna: Görünümünü değiştir",
-          "action": "mirror"
+          "action": "mirror",
+          "item": [
+            "h_mirror"
+          ]
         }
       ],
       "room": {
@@ -34963,16 +35516,41 @@
         "mat": "#a8432f",
         "lamps": [
           [
-            4,
+            4.5,
             5
           ],
           [
-            10,
+            11,
+            6
+          ],
+          [
+            20,
             6
           ]
+        ],
+        "parts": [
+          [
+            15,
+            6,
+            2
+          ]
+        ],
+        "areas": [
+          {
+            "x": 15.5,
+            "floor": "parquet",
+            "floor_color": "#a9764a",
+            "wall": "stripe",
+            "wall_color": "#7d93b5",
+            "wall_color2": "#8a5a35"
+          }
         ]
       },
-      "groundArt": "room_home_interior"
+      "groundArt": "room_home_interior",
+      "wakeSpot": {
+        "x": 20.4,
+        "y": 6.2
+      }
     },
     "home_garage": {
       "id": "home_garage",
@@ -39661,6 +40239,397 @@
         ]
       },
       "groundArt": "room_clothes_interior"
+    },
+    "race_wear_interior": {
+      "id": "race_wear_interior",
+      "name": "Pole Yarış Giyim",
+      "isExterior": false,
+      "width": 12,
+      "height": 10,
+      "tiles": [
+        [
+          "wall_wood",
+          "wall_wood",
+          "wall_wood",
+          "wall_wood",
+          "wall_wood",
+          "wall_wood",
+          "wall_wood",
+          "wall_wood",
+          "wall_wood",
+          "wall_wood",
+          "wall_wood",
+          "wall_wood"
+        ],
+        [
+          "wall_wood",
+          "wall_wood",
+          "wall_wood",
+          "wall_wood",
+          "wall_wood",
+          "wall_wood",
+          "wall_wood",
+          "wall_wood",
+          "wall_wood",
+          "wall_wood",
+          "wall_wood",
+          "wall_wood"
+        ],
+        [
+          "wall_wood",
+          "wood_floor",
+          "wood_floor",
+          "wood_floor",
+          "wood_floor",
+          "wood_floor",
+          "wood_floor",
+          "wood_floor",
+          "wood_floor",
+          "wood_floor",
+          "wood_floor",
+          "wall_wood"
+        ],
+        [
+          "wall_wood",
+          "wood_floor",
+          "wood_floor",
+          "wood_floor",
+          "wood_floor",
+          "wood_floor",
+          "wood_floor",
+          "wood_floor",
+          "wood_floor",
+          "wood_floor",
+          "wood_floor",
+          "wall_wood"
+        ],
+        [
+          "wall_wood",
+          "wood_floor",
+          "wood_floor",
+          "wood_floor",
+          "wood_floor",
+          "wood_floor",
+          "wood_floor",
+          "wood_floor",
+          "wood_floor",
+          "wood_floor",
+          "wood_floor",
+          "wall_wood"
+        ],
+        [
+          "wall_wood",
+          "wood_floor",
+          "wood_floor",
+          "wood_floor",
+          "wood_floor",
+          "wood_floor",
+          "wood_floor",
+          "wood_floor",
+          "wood_floor",
+          "wood_floor",
+          "wood_floor",
+          "wall_wood"
+        ],
+        [
+          "wall_wood",
+          "wood_floor",
+          "wood_floor",
+          "wood_floor",
+          "wood_floor",
+          "wood_floor",
+          "wood_floor",
+          "wood_floor",
+          "wood_floor",
+          "wood_floor",
+          "wood_floor",
+          "wall_wood"
+        ],
+        [
+          "wall_wood",
+          "wood_floor",
+          "wood_floor",
+          "wood_floor",
+          "wood_floor",
+          "wood_floor",
+          "wood_floor",
+          "wood_floor",
+          "wood_floor",
+          "wood_floor",
+          "wood_floor",
+          "wall_wood"
+        ],
+        [
+          "wall_wood",
+          "wood_floor",
+          "wood_floor",
+          "wood_floor",
+          "wood_floor",
+          "wood_floor",
+          "door_mat",
+          "wood_floor",
+          "wood_floor",
+          "wood_floor",
+          "wood_floor",
+          "wall_wood"
+        ],
+        [
+          "wall_wood",
+          "wall_wood",
+          "wall_wood",
+          "wall_wood",
+          "wall_wood",
+          "wall_wood",
+          "wall_wood",
+          "wall_wood",
+          "wall_wood",
+          "wall_wood",
+          "wall_wood",
+          "wall_wood"
+        ]
+      ],
+      "solid": [
+        [
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true
+        ],
+        [
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true
+        ],
+        [
+          true,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          true
+        ],
+        [
+          true,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          true
+        ],
+        [
+          true,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          true
+        ],
+        [
+          true,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          true
+        ],
+        [
+          true,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          true
+        ],
+        [
+          true,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          true
+        ],
+        [
+          true,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          true
+        ],
+        [
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          false,
+          true,
+          true,
+          true,
+          true,
+          true
+        ]
+      ],
+      "solidRects": [],
+      "buildings": [],
+      "trees": [],
+      "lamps": [],
+      "props": [
+        {
+          "sprite": "i_w_flags",
+          "x": 4.1,
+          "y": 0.1,
+          "wall": true
+        },
+        {
+          "sprite": "i_w_poster_race",
+          "x": 1.4,
+          "y": 0.1,
+          "wall": true
+        },
+        {
+          "sprite": "i_racksuits",
+          "x": 1.15,
+          "y": 1.7
+        },
+        {
+          "sprite": "i_checkout",
+          "x": 4.6,
+          "y": 2.775,
+          "solid": 38
+        },
+        {
+          "sprite": "i_helmetshelf",
+          "x": 8.1,
+          "y": 1.0
+        },
+        {
+          "sprite": "i_mannequin_r",
+          "x": 1.2,
+          "y": 4.6
+        },
+        {
+          "sprite": "i_mannequin_r",
+          "x": 2.6,
+          "y": 4.6
+        },
+        {
+          "sprite": "i_shoeshelf",
+          "x": 1.2,
+          "y": 6.9
+        },
+        {
+          "sprite": "i_cabin",
+          "x": 8.8,
+          "y": 5.675
+        },
+        {
+          "sprite": "i_standmirror",
+          "x": 7.6,
+          "y": 6.0
+        }
+      ],
+      "portals": [
+        {
+          "x": 6,
+          "y": 8,
+          "w": 1,
+          "h": 2,
+          "targetScene": "koc_pist",
+          "targetX": 11.35,
+          "targetY": 21.3,
+          "label": "Piste Çık"
+        }
+      ],
+      "interactables": [
+        {
+          "id": "race_rack",
+          "x": 5.4,
+          "y": 4.6,
+          "w": 2.2,
+          "h": 0.8,
+          "label": "Yarış Kıyafetleri — Dene & Satın Al",
+          "action": "race_wear_shop"
+        }
+      ],
+      "room": {
+        "floor": "checker",
+        "floor_color": "#d8d2c4",
+        "floor_color2": "#3a3c46",
+        "wall": "panel",
+        "wall_color": "#8a2b26",
+        "wall_color2": "#f4f0e6",
+        "base": "#2a2832",
+        "cap": "#33363f",
+        "mat": "#b3301f",
+        "lamps": [
+          [
+            6,
+            5
+          ]
+        ]
+      },
+      "groundArt": "room_race_wear_interior"
     },
     "shoes_interior": {
       "id": "shoes_interior",
@@ -59474,14 +60443,14 @@
           "h": 8
         },
         {
-          "x": 406.8,
-          "y": 574.4,
+          "x": 259.6,
+          "y": 670.4,
           "w": 12.0,
           "h": 8
         },
         {
-          "x": 406.8,
-          "y": 708.8,
+          "x": 440.40000000000003,
+          "y": 689.5999999999999,
           "w": 12.0,
           "h": 8
         },
@@ -61400,8 +62369,8 @@
           "h": 14
         },
         {
-          "x": 400.4,
-          "y": 660.4,
+          "x": 432.4,
+          "y": 820.4,
           "w": 12,
           "h": 14
         },
@@ -61452,9 +62421,31 @@
           "y": 1466.8,
           "w": 12,
           "h": 14
+        },
+        {
+          "x": 294.4,
+          "y": 556.8,
+          "w": 137.6,
+          "h": 89.6
         }
       ],
-      "buildings": [],
+      "buildings": [
+        {
+          "x": 9.1,
+          "y": 16.3,
+          "w": 4.5,
+          "h": 4,
+          "roofColor": "#d3392d",
+          "wallColor": "#e9e2cf",
+          "doorTileX": 2,
+          "sprite": "tr_racewear",
+          "sign": {
+            "trade": "racewear",
+            "text": "POLE",
+            "sub": "YARIŞ GİYİM"
+          }
+        }
+      ],
       "trees": [
         {
           "x": 77.81,
@@ -62259,8 +63250,8 @@
           "y": 7.2
         },
         {
-          "x": 12.2,
-          "y": 20.2
+          "x": 13.2,
+          "y": 25.2
         },
         {
           "x": 11.6,
@@ -62595,21 +63586,21 @@
         },
         {
           "sprite": "tr_feather_c",
-          "x": 12.275,
-          "y": 14.325,
+          "x": 7.675000000000001,
+          "y": 17.325,
           "w": 40,
           "h": 124,
-          "sortY": 580.4,
+          "sortY": 676.4,
           "sway": true,
           "solid": true
         },
         {
           "sprite": "tr_feather_a",
-          "x": 12.275,
-          "y": 18.525,
+          "x": 13.325000000000001,
+          "y": 17.924999999999997,
           "w": 40,
           "h": 124,
-          "sortY": 714.8,
+          "sortY": 695.5999999999999,
           "sway": true,
           "solid": true
         },
@@ -63989,6 +64980,16 @@
           "label": "Eski Havaalanı →",
           "autoTrigger": true,
           "allowVehicle": true
+        },
+        {
+          "x": 11,
+          "y": 20.2,
+          "w": 1,
+          "h": 1,
+          "targetScene": "race_wear_interior",
+          "targetX": 6,
+          "targetY": 7,
+          "label": "Pole Yarış Giyim’e Gir"
         }
       ],
       "interactables": [

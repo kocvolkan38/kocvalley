@@ -1,18 +1,19 @@
 class_name LookStudio
 extends HBoxContainer
-## Görünüm ekranı: solda canlı önizleme, sağda parçalar. Berber, giyim, ayakkabı, ev aynası ve kariyer başlangıcı aynı ekrandır.
+## Görünüm ekranı: solda canlı önizleme, sağda parçalar. Berber, giyim, ayakkabı, yarış mağazası, evdeki gardırop ile ayna ve kariyer başlangıcı aynı ekrandır.
+## Kıyafet bölmeleri Wardrobe.CATS içindedir. Gardırop ve ayna yalnızca alınmış parçaları gösterir.
 
 signal closed
 signal bought(message: String)
 
-const TABS := {
-	"body": ["Ten", "face"], "style": ["Saç", "scissors"], "beard": ["Sakal", "face"],
-	"top": ["Üst", "shirt"], "bottom": ["Alt", "shirt"], "hat": ["Şapka", "star"], "glasses": ["Gözlük", "mag"], "shoe": ["Ayakkabı", "shoe"]
-}
+const TABS := {"body": ["Ten", "face"], "style": ["Saç", "scissors"], "beard": ["Sakal", "face"]}
+const CLOSET := ["tee", "shirt", "knit", "work", "coat", "pants", "hat", "helmet", "gloves", "neck", "glasses", "shoe"]
 const MODES := {
-	"barber": ["style", "beard"], "clothes": ["top", "bottom", "hat", "glasses"], "shoes": ["shoe"],
-	"mirror": ["body", "top", "bottom", "hat", "glasses", "shoe"], "create": ["body", "style", "beard", "top", "hat"]
+	"barber": ["style", "beard"], "clothes": ["tee", "shirt", "knit", "work", "coat", "pants", "hat", "gloves", "neck", "glasses"], "shoes": ["shoe"],
+	"race": ["helmet", "work", "tee", "shirt", "coat", "pants", "gloves", "glasses", "shoe"], "wardrobe": CLOSET,
+	"mirror": ["body"] + CLOSET, "create": ["body", "style", "beard", "tee", "work", "hat"]
 }
+const OWN_ONLY := ["mirror", "wardrobe", "create"]
 const DIRS := ["s", "se", "e", "ne", "n", "nw", "w", "sw"]
 
 var mode: String = "mirror"
@@ -78,7 +79,10 @@ func _build() -> void:
 		var bar := UiKit.flow(4)
 		_right.add_child(bar)
 		for t in MODES[mode]:
-			bar.add_child(UiKit.button(TABS[t][0], "tab_on" if t == tab else "tab", func(): tab = t; _build(), TABS[t][1]))
+			var q: Array = TABS.get(t, Wardrobe.CATS.get(t))
+			var b := UiKit.button(q[0], "tab_on" if t == tab else "tab", func(): tab = t; _build(), q[1])
+			if t == tab: b.set_meta("tab", true)
+			bar.add_child(b)
 	var grid := UiKit.flow(8)
 	grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	match tab:
@@ -94,26 +98,33 @@ func _build() -> void:
 		"beard":
 			_right.add_child(grid)
 			for h in Catalog.BARBER_BEARD_STYLES: _card(grid, PersonArt.portrait(_look_with("beardStyle", h["id"])), str(h["name"]), _price(int(h["price"]), str(GameState.s["appearance"]["beardStyle"]) == h["id"]), str(draft["beardStyle"]) == h["id"], func(): draft["beardStyle"] = h["id"]; _build())
-		"shoe":
-			_right.add_child(grid)
-			for h in Wardrobe.items("shoe"):
-				if mode in ["mirror", "create"] and not Wardrobe.owns(h["id"]): continue
-				var d := draft.duplicate(); d["shoeColor"] = h["color"]
-				_card(grid, PersonArt.tex(PersonArt.from_appearance(d), "se"), str(h["name"]), _tag_of(h), str(draft["shoeId"]) == h["id"], func(): draft["shoeId"] = h["id"]; draft["shoeColor"] = h["color"]; _build())
-			_swatches("Renk", "shoeColor", Wardrobe.DYES + ["#693d22"])
-		_:
-			_right.add_child(grid)
-			var key: String = Wardrobe.SLOTS[tab]
-			for h in Wardrobe.items(tab):
-				if mode in ["mirror", "create"] and not Wardrobe.owns(h["id"]): continue
-				var look := _look_with(key, h["value"])
-				_card(grid, PersonArt.tex(look, "se") if tab in ["top", "bottom"] else PersonArt.portrait(look), str(h["name"]), _tag_of(h), str(draft[key]) == str(h["value"]), func(): draft[key] = h["value"]; _build())
-			if tab == "top": _swatches("Kumaş", "shirtColor", Wardrobe.DYES); _swatches("Detay", "accentColor", Wardrobe.DYES)
-			if tab == "bottom": _swatches("Kumaş", "pantsColor", Wardrobe.DYES)
-			if tab == "hat" and str(draft["hatStyle"]) != "none": _swatches("Renk", "hatColor", Wardrobe.DYES)
-	if mode in ["mirror", "create"] and tab in ["top", "bottom", "hat", "glasses", "shoe"]: _right.add_child(UiKit.body("Yeni parçalar Seda Moda ve Taban Kundura’da satılır. Aldıkların burada birikir."))
+		_: _build_cat(grid)
 	_build_pay()
 	_view.queue_redraw()
+
+## Bir kıyafet bölmesi: çıkarma kartı, parçalar ve boya kutuları.
+func _build_cat(grid: Control) -> void:
+	var slot: String = Wardrobe.CATS[tab][2]; var key: String = Wardrobe.SLOTS.get(slot, "shoeId")
+	var list: Array = Wardrobe.in_cat(tab, -1 if mode in OWN_ONLY else (1 if mode == "race" else 0))
+	if mode in OWN_ONLY: list = list.filter(func(h: Dictionary) -> bool: return Wardrobe.owns(h["id"]))
+	var off := Wardrobe.item(slot + "_none")
+	if not off.is_empty() and off not in list: list.push_front(off)
+	_right.add_child(grid)
+	for h in list:
+		var d := draft.duplicate(); var val: String = str(h.get("value", h["id"])); d[key] = val
+		if slot == "shoe": d["shoeColor"] = h["color"]
+		if slot == "top": d["coatStyle"] = "none"; d["neckStyle"] = "none"   # altta kalan parça kartta açıkça görünsün
+		var look := PersonArt.from_appearance(d)
+		_card(grid, PersonArt.portrait(look) if slot in ["hat", "glasses", "neck"] else PersonArt.tex(look, "se"), str(h["name"]), "" if val == "none" else _tag_of(h), str(draft[key]) == val,
+			func():
+				draft[key] = val
+				if slot == "shoe": draft["shoeColor"] = h["color"]
+				_build())
+	if list.is_empty() or (list.size() == 1 and list[0] == off): _right.add_child(UiKit.body("Bu bölme henüz boş."))
+	if str(draft[key]) != "none":
+		for q in Wardrobe.TINTS.get(slot, []): _swatches(q[0], q[1], Wardrobe.DYES + (["#693d22"] if slot == "shoe" else []))
+	if mode in OWN_ONLY: _right.add_child(UiKit.body("Yeni parçalar Seda Moda, Taban Kundura ve pistteki Pole Yarış Giyim’de satılır. Aldıkların burada birikir."))
+	if slot == "top" and str(draft["coatStyle"]) != "none": _right.add_child(UiKit.body("Üstünde mont var. İçindekini görmek için Mont bölmesinden çıkar."))
 
 func _price(n: int, on: bool) -> String:
 	if mode == "create": return ""
@@ -148,7 +159,7 @@ func _card(into: Control, tex: Texture2D, title: String, sub: String, on: bool, 
 
 func _swatches(title: String, key: String, colors: Array) -> void:
 	_right.add_child(UiKit.label(title, UiKit.F, UiKit.SOFT))
-	var f := UiKit.flow(4)
+	var f := UiKit.flow(2)
 	_right.add_child(f)
 	for c in colors:
 		var hex: String = str(c)
@@ -181,6 +192,6 @@ func _confirm() -> void:
 	var n := Wardrobe.total(Wardrobe.bill(draft, mode))
 	if not Wardrobe.apply(draft, mode): return
 	if n > 0: RetroAudio.cash()
-	bought.emit({"barber": "Sıhhatler olsun!", "clothes": "Güle güle giy!", "shoes": "Güle güle giy!"}.get(mode, "Görünümün hazır."))
+	bought.emit({"barber": "Sıhhatler olsun!", "clothes": "Güle güle giy!", "shoes": "Güle güle giy!", "race": "Güle güle giy!"}.get(mode, "Görünümün hazır."))
 	if mode == "create": closed.emit()
 	else: draft = GameState.s["appearance"].duplicate(); _build()
