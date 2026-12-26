@@ -41,4 +41,4 @@ Godot sürümü bu dosyaları kullanmaz. Yeni özellikler yalnızca `godot/` iç
 
 ## Platform durumu
 
-Oyun macOS'ta geliştirildi ve denendi. Dokunmatik arayüz hazırdır ama gerçek bir telefonda denenmedi. Godot için dışa aktarma ayarı (`export_presets.cfg`) henüz yoktur.
+Oyun macOS'ta geliştirildi ve denendi. Dokunmatik arayüz hazırdır. Android için dışa aktarma ayarı (`godot/export_presets.cfg`, `arm64-v8a`, GL Compatibility, sürüm imzalı APK) eklenmiştir; yerel anahtar deposu (`*.keystore`) ve `godot/export_credentials.cfg` Git dışında tutulur.
