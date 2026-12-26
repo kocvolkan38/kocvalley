@@ -111,7 +111,7 @@ func _bar(preset: int) -> ColorRect:
 	return r
 
 func _framed(pic: TextureRect) -> Control:
-	var f := UiKit.panel("inset", [6, 6])
+	var f := UiKit.panel("portrait")
 	f.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	f.add_child(pic)
 	return f

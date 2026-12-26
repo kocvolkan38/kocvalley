@@ -9,7 +9,6 @@ class_name GameHUD
 const APPLIANCES := {"stove": "Ocak", "oven": "Fırın", "toaster": "Tost makinesi", "espresso": "Kahve makinesi"}
 const PART_KINDS := {"maintenance": "Bakım", "mechanical": "Mekanik", "restoration": "Restorasyon", "tuning": "Modifiye"}
 const SLOT_STATES := {"vacant": "Boş", "ai_open": "Kiracılı", "player_rented": "Kiraladın", "player_owned": "Senin"}
-const MAP_SIZE := Vector2(792, 400)
 
 var world_stage: WorldStage
 var minigame: RepairMinigame
@@ -939,7 +938,9 @@ func _add_row_card(title: String, subtitle: String, btn_text: String, cb: Callab
 	var h := UiKit.row(12)
 	p.add_child(h)
 	var room: float = 800.0
-	if icon_tex != null:
+	if UiKit.is_portrait(icon_tex):
+		h.add_child(UiKit.portrait(icon_tex, 1, _dark)); room -= 100.0
+	elif icon_tex != null:
 		var frame := UiKit.panel("inset_dark" if _dark else "inset", [4, 4])
 		frame.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		frame.add_child(UiKit.picture(icon_tex, Vector2(160, 72) if icon_tex.get_size() == Vector2(80, 36) else Vector2(76, 48), icon_tint))
@@ -1095,43 +1096,14 @@ func _restore_dogan(st: int, title: String) -> void:
 
 func _open_world_map() -> void:
 	_open_modal("KoçVadisi — Gitmek istediğin bölgeyi seç", "board", "map")
-	var frame := UiKit.panel("inset", [4, 4])
-	frame.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	modal_body.add_child(frame)
-	var wrap := Control.new()
-	wrap.custom_minimum_size = MAP_SIZE
-	frame.add_child(wrap)
-	var img := UiKit.picture(Catalog.get_sprite("world_map"), MAP_SIZE)
-	wrap.add_child(img)
-
-	var nr: Dictionary = GameState.s.get("nightRace", {})
-	var race_scene: String = str(nr.get("scene", ""))
-	var race_live: bool = Underground.is_meetup_live()
-	for node in Catalog.WORLD_MAP_NODES:
-		var nscene: String = str(node.get("scene", "home_yard"))
-		var spawn := Vector2(float(node.get("spawnX", 14)), float(node.get("spawnY", 14))) * 32.0
-		var shut: bool = nscene == DesertMile.SCENE and not DesertMile.road_open()
-		var is_here: bool = str(GameState.s["currentScene"]) == nscene
-		var pin := UiKit.button(str(node["name"]), "gold" if is_here else "cream", func():
-			if shut: GameState.notify(DesertMile.closed_text(), "info"); return
-			_from_title = false
-			_close_modal()
-			SceneRouter.go_to(nscene, spawn, str(GameState.s.get("drivingVehicleUid", "")) != "")
-			GameState.notify(Loc.f("%s bölgesine gidildi.", [node["name"]]), "info")
-		, "flag" if race_live and race_scene == nscene else str(node.get("icon", "pin")))
-		pin.tooltip_text = Loc.t(str(node.get("desc", "")))
-		wrap.add_child(pin)
-		var sz: Vector2 = pin.get_combined_minimum_size()
-		pin.position = (Vector2(float(node["rx"]), float(node["ry"])) * MAP_SIZE - Vector2(sz.x * 0.5, 0.0)).clamp(Vector2(4, 4), MAP_SIZE - sz - Vector2(4, 4)).floor()
-		if is_here:
-			var here := UiKit.tag("BURADASIN", "red")
-			wrap.add_child(here)
-			here.position = pin.position + Vector2((sz.x - here.get_combined_minimum_size().x) * 0.5, -24.0).floor()
-
-	if not nr.is_empty():
-		_add_row_card(Loc.f("%s — %s", [StreetLeague.race_title(nr), nr.get("routeName", "")]),
-			Loc.f("Bölge: %s | Saat: 21:00–01:15 | Giriş: %d TL | 1. ödül: %d TL", [Catalog.get_district_name(race_scene), int(nr.get("entryFee", 0)), int(nr.get("prizeMoney", 0))]),
-			"Ayrıntılar", _open_race_info_modal, false, "", Callable(), UiKit.icon_tex("flag"))
+	var view := WorldMapView.new().setup()
+	view.travel.connect(func(node: Dictionary):
+		_from_title = false
+		_close_modal()
+		SceneRouter.go_to(str(node["scene"]), Vector2(float(node.get("spawnX", 14)), float(node.get("spawnY", 14))) * 32.0, str(GameState.s.get("drivingVehicleUid", "")) != "")
+		GameState.notify(Loc.f("%s bölgesine gidildi.", [Loc.t(node["name"])]), "info"))
+	view.race_info.connect(_go.bind(_open_world_map, _open_race_info_modal))
+	modal_body.add_child(view)
 
 ## Pencereden pencereye geçiş: Geri düğmesi `back` ile önceki yere döner.
 func _go(back: Callable, open: Callable) -> void:

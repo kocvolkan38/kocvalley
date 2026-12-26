@@ -64,8 +64,8 @@ func _draw_view() -> void:
 	_view.draw_style_box(UiKit.box("inset"), Rect2(Vector2.ZERO, _view.size))
 	_view.draw_rect(Rect2(10, 206, w - 20, 44), Color("#c9a877")); _view.draw_rect(Rect2(10, 206, w - 20, 2), Color("#9a7448"))
 	var look := PersonArt.from_appearance(draft)
-	_view.draw_texture_rect(PersonArt.portrait(look), Rect2(12, 12, 64, 58), false)
-	_view.draw_texture_rect(PersonArt.tex(look, DIRS[_dir], _frame, _walk), Rect2(w * 0.5 - 60, 48, 120, 180), false)
+	_view.draw_texture_rect(PersonArt.tex(look, DIRS[_dir], _frame, _walk), Rect2(w * 0.5 - 44, 48, 120, 180), false)
+	UiKit.draw_portrait(_view, PersonArt.portrait(look), Rect2(18, 18, 64, 58))
 
 func _look_with(key: String, val: Variant) -> Dictionary:
 	var d := draft.duplicate(); d[key] = val
@@ -130,10 +130,12 @@ func _card(into: Control, tex: Texture2D, title: String, sub: String, on: bool, 
 	v.set_anchors_preset(Control.PRESET_FULL_RECT); v.offset_top = 8; v.offset_left = 4; v.offset_right = -4; v.offset_bottom = -6
 	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	b.add_child(v)
-	var pic := UiKit.picture(tex, Vector2(120, 90))
-	pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED; pic.clip_contents = true
-	pic.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	v.add_child(pic)
+	if UiKit.is_portrait(tex): v.add_child(UiKit.portrait(tex))
+	else:
+		var pic := UiKit.picture(tex, Vector2(120, 90))
+		pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED; pic.clip_contents = true
+		pic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		v.add_child(pic)
 	for q in [[title, UiKit.CREAM if on else UiKit.INK], [sub, UiKit.CREAM if on else UiKit.MONEY]]:
 		if str(q[0]) == "": continue
 		var l := UiKit.fit(UiKit.label(str(q[0]), UiKit.F, q[1]), 124)
@@ -169,7 +171,7 @@ func _build_pay() -> void:
 		l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		h.add_child(l); h.add_child(UiKit.label(Loc.money(int(q["price"])), UiKit.F, UiKit.MONEY))
 	var changed: bool = draft.hash() != GameState.s["appearance"].hash()
-	var ok := UiKit.button(Loc.f("Al ve giy: %s", [Loc.money(n)]) if n > 0 else ("Hazırım" if mode == "create" else "Uygula"), "green", _confirm, "check")
+	var ok := UiKit.button(Loc.f("Tıraş ol: %s" if mode == "barber" else "Al ve giy: %s", [Loc.money(n)]) if n > 0 else ("Hazırım" if mode == "create" else ("Tıraş ol" if mode == "barber" else "Giy")), "green", _confirm, "check")
 	ok.disabled = (not changed and mode != "create") or int(GameState.s["money"]) < n
 	_pay.add_child(ok)
 	if int(GameState.s["money"]) < n: _pay.add_child(UiKit.body("Paran yetmiyor.", Color("#b8322a")))

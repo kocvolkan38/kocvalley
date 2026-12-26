@@ -42,7 +42,7 @@ func _build_ui() -> void:
 	left.custom_minimum_size = Vector2(170, 0)
 	left.alignment = BoxContainer.ALIGNMENT_CENTER
 	h.add_child(left)
-	var frame := UiKit.panel("inset", [6, 6])
+	var frame := UiKit.panel("portrait")
 	frame.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	left.add_child(frame)
 	_portrait_rect = UiKit.picture(null, Vector2(128, 116))

@@ -12,6 +12,7 @@ const CYAN := Color("#5fe9f5")
 const PINK := Color("#ff79c6")
 const NIGHT_SOFT := Color("#b9b9cc")
 
+const PORTRAIT := Vector2i(64, 58)
 const F := 16    ## ana yazı (piksel yazı tipinin 2 katı)
 const F_BIG := 24
 const F_HUGE := 32
@@ -19,6 +20,7 @@ const F_HUGE := 32
 ## parça: [sol, üst, sağ, alt] sabit kenar, [yatay, dikey] iç boşluk
 const PARTS := {
 	"board": [[26, 26, 26, 26], [18, 18]], "board_dark": [[12, 12, 12, 12], [16, 16]], "header": [[14, 8, 14, 8], [20, 7]], "header_dark": [[14, 8, 14, 8], [28, 7]],
+	"portrait": [[12, 12, 12, 12], [12, 12]], "portrait_dark": [[12, 12, 12, 12], [12, 12]],
 	"card": [[6, 6, 6, 6], [10, 8]], "card_done": [[6, 6, 6, 6], [10, 8]], "card_hot": [[6, 6, 6, 6], [10, 8]], "card_off": [[6, 6, 6, 6], [10, 8]], "card_dark": [[6, 6, 6, 6], [10, 8]],
 	"inset": [[4, 4, 4, 4], [7, 2]], "inset_dark": [[4, 4, 4, 4], [7, 2]], "hud": [[10, 10, 10, 10], [12, 10]], "hud_dark": [[8, 8, 8, 8], [12, 8]], "plate": [[14, 8, 14, 8], [18, 6]],
 	"dock": [[14, 12, 14, 14], [12, 10]], "prompt": [[6, 6, 6, 6], [12, 6]], "rule": [[2, 2, 2, 2], [0, 0]], "phone": [[16, 16, 16, 16], [8, 8]], "tile": [[10, 10, 10, 10], [6, 4]],
@@ -152,6 +154,17 @@ static func picture(tex: Texture2D, size: Vector2, tint: Color = Color.WHITE) ->
 	r.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; r.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	r.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST; r.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	return r
+
+## Çerçeveli insan portresi (64×58 çizim). k: kaç kat büyük. Bütün portreler buradan geçer.
+static func portrait(tex: Texture2D, k: int = 1, dark: bool = false) -> PanelContainer:
+	var p := panel("portrait_dark" if dark else "portrait"); p.size_flags_vertical = Control.SIZE_SHRINK_CENTER; p.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	p.add_child(picture(tex, Vector2(PORTRAIT * k)))
+	return p
+static func is_portrait(tex: Texture2D) -> bool: return tex != null and Vector2i(tex.get_size()) == PORTRAIT
+## Elle çizilen yüzeylerde aynı çerçeve; r portrenin kendi alanıdır.
+static func draw_portrait(ci: CanvasItem, tex: Texture2D, r: Rect2, dark: bool = false) -> void:
+	ci.draw_style_box(box("portrait_dark" if dark else "portrait"), r.grow(12.0)); ci.draw_texture_rect(tex, r, false)
 
 ## Yandan araba resmi: kendi boyunda, küçültülmeden; satır alçaksa üstünden kırpılır.
 static func car(tex: Texture2D, h: float = 32.0) -> TextureRect:

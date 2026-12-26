@@ -14,7 +14,10 @@ class Served extends MiniScene:
 	func _next() -> void: at += 1; hop = 1.0; mood = "calm"
 	func _face(x: float, y: float) -> void:
 		var t: Texture2D = PersonArt.portrait_mood(PersonArt.LOOKS[faces[mini(at, faces.size() - 1)]], mood)
-		frame(x - 2, y - 2, t.get_width() + 4, t.get_height() + 4, OUT, Color("#8a5a35")); ci.draw_texture(t, Vector2(x, y))
+		var w: float = t.get_width(); var h: float = t.get_height()
+		frame(x - 6, y - 6, w + 12, h + 12, OUT, Color("#7a4a2b")); rect(x - 5, y - 5, w + 10, 1, Color("#b9784a")); rect(x - 2, y - 2, w + 4, h + 4, Color("#f2b83a")); rect(x - 1, y - 1, w + 2, h + 2, OUT)
+		for q in [Vector2(x - 6, y - 6), Vector2(x + w + 2, y - 6), Vector2(x - 6, y + h + 2), Vector2(x + w + 2, y + h + 2)]: rect(q.x, q.y, 4, 4, OUT); rect(q.x + 1, q.y + 1, 2, 2, Color("#f2b83a"))
+		ci.draw_texture(t, Vector2(x, y))
 	func _count(n: int) -> void: for i in range(n): rect(300 - 12 * (n - i), 4, 9, 6, OUT); rect(301 - 12 * (n - i), 5, 7, 4, GREEN if i < at else Color("#6a5a4c"))
 
 ## Tost: dört göz ayrı hızda pişer. Kızarınca al, yanmadan yenisini koy.

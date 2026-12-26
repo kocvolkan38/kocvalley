@@ -102465,89 +102465,65 @@
     {
       "scene": "home_yard",
       "name": "Ev Mahallesi",
-      "desc": "Evin, Mutfak, Bahçe ve Doğan SLX Garajı",
-      "rx": 0.18,
-      "ry": 0.42,
+      "desc": "Evin, mutfağın, bahçen ve garajın.",
       "spawnX": 14,
       "spawnY": 13,
-      "color": "#c4543e",
       "icon": "home"
     },
     {
       "scene": "town_center",
       "name": "Kasaba Merkezi",
-      "desc": "Market, berber, giyim, mobilya, beyaz eşya ve lokanta",
-      "rx": 0.46,
-      "ry": 0.25,
+      "desc": "Market, berber, giyim, mobilya, beyaz eşya ve lokanta.",
       "spawnX": 30,
       "spawnY": 22,
-      "color": "#4f9c54",
       "icon": "shop"
     },
     {
       "scene": "industrial_zone",
       "name": "Sanayi & Modifiye",
-      "desc": "Koç Oto, Tarık Yedek Parça, Oto Pazarı ve 4 modifiye atölyesi",
-      "rx": 0.74,
-      "ry": 0.4,
+      "desc": "Koç Oto, Tarık Yedek Parça, oto pazarı, çay ocağı ve 4 modifiye atölyesi.",
       "spawnX": 12,
       "spawnY": 14,
-      "color": "#3b73ad",
       "icon": "wrench"
     },
     {
       "scene": "valley_highway",
       "name": "Vadi Yolu & Benzinlik",
-      "desc": "Vadi Petrol, Nehir ve Gece Yarış Otoyolu",
-      "rx": 0.46,
-      "ry": 0.73,
+      "desc": "Vadi Petrol, nehir kıyısı ve gece yarışı otoyolu.",
       "spawnX": 26,
       "spawnY": 17,
-      "color": "#d99829",
       "icon": "fuel"
     },
     {
       "scene": "hurdalik",
       "name": "Hurdalık Bölgesi",
-      "desc": "Günlük 3 Rastgele Çıkma Parça & Hurdacı Rıza",
-      "rx": 0.84,
-      "ry": 0.72,
+      "desc": "Rıza Hurda. Her gün 3 yeni çıkma parça.",
       "spawnX": 12,
       "spawnY": 15,
-      "color": "#8c5933",
       "icon": "scrap"
     },
     {
       "scene": "koc_pist",
       "name": "KoçVadisi Pisti",
-      "desc": "Pist günü, rallikros, karting ve düzlük dragı",
-      "rx": 0.323,
-      "ry": 0.55,
+      "desc": "Pist günü, rallikros, karting, düzlük dragı ve yarış mağazası.",
       "spawnX": 3,
       "spawnY": 20,
-      "color": "#e0463a",
       "icon": "track"
     },
     {
       "scene": "drag_strip",
       "name": "Eski Havaalanı",
-      "desc": "Pro drag ligi ve drag atölyesi",
-      "rx": 0.165,
-      "ry": 0.76,
+      "desc": "Pro drag ligi ve drag atölyesi.",
       "spawnX": 4,
       "spawnY": 22,
-      "color": "#8a5ac2",
       "icon": "prodrag"
     },
     {
       "scene": "sarikum",
       "name": "Sarıkum Çölü",
       "desc": "1 millik çöl asfaltı. İlkbahar ve yazın 13. günü büyük eleme.",
-      "rx": 0.905,
-      "ry": 0.5,
       "spawnX": 4,
       "spawnY": 28,
-      "color": "#d9a441",
       "icon": "desert"
     }
   ]

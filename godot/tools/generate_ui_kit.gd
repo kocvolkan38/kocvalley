@@ -54,6 +54,18 @@ func _panels() -> void:
 	for y in range(3, 17, 2):
 		for x in range(2, 6): R(x, y + (x % 2), 1, 1, CREAM); R(28 - x + 1, y + (x % 2), 1, 1, CREAM)
 	cut(1); save2("header_dark")
+	# Portre çerçevesi: oyma ahşap, pirinç köşeler, içte altın çizgi; koyu olanı yeraltı ekranlarına
+	for q in [["portrait", WOODM, GOLD, WOODD], ["portrait_dark", Color("#2a2a35"), CYAN, Color("#17171d")]]:
+		var c: Color = q[1]; var g: Color = q[2]
+		new_im(24, 24); R(0, 0, 24, 24, OUT); R(1, 1, 22, 22, c); R(1, 1, 22, 1, up(c, 0.45)); R(1, 1, 1, 22, up(c, 0.28)); R(1, 22, 22, 1, dn(c, 0.45)); R(22, 1, 1, 22, dn(c, 0.32))
+		R(3, 3, 18, 18, q[3]); R(4, 4, 16, 16, g); R(4, 19, 16, 1, dn(g, 0.35)); R(19, 4, 1, 16, dn(g, 0.25)); R(5, 5, 14, 14, OUT)
+		for a in [[0, 0, 1, 1], [23, 0, -1, 1], [0, 23, 1, -1], [23, 23, -1, -1]]:
+			for k in range(6): for z in range(6 - k):
+				var pc: Color = OUT if k + z == 5 or k == 0 or z == 0 else (up(g, 0.35) if k + z < 3 else g)
+				P(a[0] + a[2] * k, a[1] + a[3] * z, pc)
+			P(a[0] + a[2] * 2, a[1] + a[3] * 2, dn(g, 0.55))
+		R(6, 6, 12, 12, Color(0, 0, 0, 0)); for yy in range(6, 18): for xx in range(6, 18): im.set_pixel(xx, yy, OUT)
+		cut(1); save2(q[0])
 	# Kart (satır) zeminleri
 	for q in [["card", PAPERL, Color("#b98d58")], ["card_done", Color("#dfe8c4"), Color("#7d9a5a")], ["card_hot", Color("#ffe9a8"), Color("#d08a26")], ["card_off", Color("#e2d3b4"), Color("#b7a07a")], ["card_dark", ASPHL, Color("#111116")]]:
 		new_im(16, 16); R(0, 0, 16, 16, q[2]); R(1, 1, 14, 13, q[1]); R(1, 1, 14, 1, up(q[1], 0.55)); R(1, 14, 14, 1, dn(q[2], 0.25)); cut(1); save2(q[0])

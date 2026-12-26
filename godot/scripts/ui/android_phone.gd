@@ -237,7 +237,8 @@ func _add_card(title: String, sub: String, btn_txt: String, cb: Callable, disabl
 	_screen_vbox.add_child(p)
 	var h := UiKit.row(8)
 	p.add_child(h)
-	if icon_tex != null: h.add_child(UiKit.picture(icon_tex, Vector2(80, 48) if icon_tex.get_width() == 80 else Vector2(64, 48), icon_tint))
+	if UiKit.is_portrait(icon_tex): h.add_child(UiKit.portrait(icon_tex, 1, _night))
+	elif icon_tex != null: h.add_child(UiKit.picture(icon_tex, Vector2(80, 48) if icon_tex.get_width() == 80 else Vector2(64, 48), icon_tint))
 	var v := UiKit.col(4)
 	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	h.add_child(v)
