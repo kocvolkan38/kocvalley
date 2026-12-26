@@ -448,6 +448,9 @@ func _build_ui() -> void:
 
 	pad_nav = PadNav.new()
 	pad_nav.game = minigame
+	var ts := TouchScroll.new()
+	ts.root_node = root
+	root.add_child(ts)
 	pad_nav.windows = func() -> Array: return [minigame, dialogue_box, story_scene, android_phone, pause_overlay, modal_overlay, title_overlay] if not intro_player.visible else []
 	root.add_child(pad_nav)
 
@@ -609,6 +612,7 @@ func _build_modal(root: Control) -> void:
 	_modal_scroll = ScrollContainer.new()
 	_modal_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_modal_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_modal_scroll.scroll_deadzone = 10
 	v.add_child(_modal_scroll)
 	var pad := MarginContainer.new()
 	pad.add_theme_constant_override("margin_right", 8)

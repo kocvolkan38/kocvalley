@@ -175,6 +175,8 @@ static func car(tex: Texture2D, h: float = 32.0) -> TextureRect:
 static func panel(part: String, pad: Variant = null) -> PanelContainer:
 	var p := PanelContainer.new()
 	p.add_theme_stylebox_override("panel", box(part, pad))
+	if part in ["card", "card_dark", "inset", "inset_dark", "bar"] or part.begins_with("tag_"):
+		p.mouse_filter = Control.MOUSE_FILTER_PASS
 	return p
 
 static func row(sep: int = 6) -> HBoxContainer:
@@ -186,7 +188,7 @@ static func col(sep: int = 6) -> VBoxContainer:
 	return v
 
 static func flow(sep: int = 6) -> HFlowContainer:
-	var h := HFlowContainer.new(); h.add_theme_constant_override("h_separation", sep); h.add_theme_constant_override("v_separation", 4); h.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var h := HFlowContainer.new(); h.add_theme_constant_override("h_separation", sep); h.add_theme_constant_override("v_separation", 4); h.size_flags_horizontal = Control.SIZE_EXPAND_FILL; h.mouse_filter = Control.MOUSE_FILTER_PASS
 	return h
 
 static func bar(fill: String, height: int = 16) -> ProgressBar:
