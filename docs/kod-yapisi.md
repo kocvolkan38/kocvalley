@@ -103,6 +103,6 @@ Main
 
 ## 9. Bilinen yükler
 
-- `hud.gd` (yaklaşık 2.080 satır) ve `world_stage.gd` (yaklaşık 1.600 satır) büyüktür. Yeni ekranlar ayrı `*_board.gd` dosyalarına yazılmalı, eskiler elden geçtikçe taşınmalıdır.
+- `hud.gd` (yaklaşık 2.250 satır) ve `world_stage.gd` (yaklaşık 1.650 satır) büyüktür. Yeni ekranlar ayrı `*_board.gd` dosyalarına yazılmalı, eskiler elden geçtikçe taşınmalıdır.
 - Kökteki eski web kodu artık kullanılmaz ama silinmemiştir.
 - Otomatik testler projede değildir (bkz. [teknikler.md](teknikler.md), 11. bölüm).

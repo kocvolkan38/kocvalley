@@ -72,7 +72,7 @@ Oyunun nasıl çizildiği, sürüldüğü ve hızlı tutulduğu.
 ## 9. Çeviri
 
 - Koddaki Türkçe metin aynı zamanda çeviri anahtarıdır. Metinler `Loc.t` ve `Loc.f` ile yazılır.
-- `tools/generate_locale.gd` kodu ve verileri tarar, şablonu üretir. Şu an 2.693 metin vardır.
+- `tools/generate_locale.gd` kodu ve verileri tarar, şablonu üretir. Şu an 2.928 metin vardır.
 - Tabelalar da seçili dilde basılır (`sign_painter.gd`).
 - Uzun diller için ekranlar yapay olarak uzatılmış metinlerle denenir.
 
@@ -81,7 +81,8 @@ Oyunun nasıl çizildiği, sürüldüğü ve hızlı tutulduğu.
 - Doku, portre ve tabela bir kez üretilir, sonra bellekten kullanılır.
 - Küçük harita bölge başına bir kez pişirilir.
 - Zemin karoları tek ağda toplanır.
-- Son ölçüm (geliştirme bilgisayarı, 1280×720): gece yarışında 68, yarış dışında 86 kare.
+- Yansıma ve arkası görünme yalnızca ekranda su, birikinti ya da öndeki eşya varken çalışır.
+- Son ölçüm (geliştirme bilgisayarı, 1280×720, kare sınırı kapalı): kasabada kuru gündüz 93, en ağır durum olan yağmurlu gecede 62 kare.
 
 ## 11. Denge ve deneme
 
