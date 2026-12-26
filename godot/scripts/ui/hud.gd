@@ -1809,14 +1809,17 @@ func _open_settings_modal() -> void:
 		if not bool(_update_info.get("ok", false)):
 			u_sub = Loc.f("Mevcut sürüm: v%s • %s", [cur_v, str(_update_info.get("error", "Hata"))])
 		elif bool(_update_info.get("has_update", false)):
-			var is_pck: bool = str(_update_info.get("mode", "apk")) == "pck"
-			var sz_mb: float = float(_update_info.get("pck_size", 0) if is_pck else _update_info.get("apk_size", 0)) / 1048576.0
-			var mode_txt: String = "Oyunu kapatmadan anında uygulanır" if is_pck else "APK indirilir ve kurulum açılır"
-			u_sub = Loc.f("Yeni sürüm: %s (%.1f MB) — %s.", [str(_update_info.get("latest", "")), sz_mb, mode_txt])
+			var sz_mb: float = float(_update_info.get("apk_size", 0)) / 1048576.0
+			u_sub = Loc.f("Yeni sürüm: %s (%.1f MB) — APK indirilir ve kurulum açılır.", [str(_update_info.get("latest", "")), sz_mb])
 			u_btn = "Güncelle"
 			u_cb = _start_update_download
-			u_btn2 = "Tekrar Denetle"
-			u_cb2 = _check_for_updates
+			var apk_dl: String = str(_update_info.get("apk_url", ""))
+			if apk_dl != "":
+				u_btn2 = "Tarayıcıdan İndir"
+				u_cb2 = func(): OS.shell_open(apk_dl)
+			else:
+				u_btn2 = "Tekrar Denetle"
+				u_cb2 = _check_for_updates
 		else:
 			u_sub = Loc.f("Oyun güncel! (v%s — en son sürüm %s)", [cur_v, str(_update_info.get("latest", "v" + cur_v))])
 	_add_row_card("Oyun Güncellemesi", u_sub, u_btn, u_cb, u_dis, u_btn2, u_cb2, UiKit.icon_tex("globe"))

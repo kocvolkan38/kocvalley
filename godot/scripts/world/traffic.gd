@@ -17,9 +17,9 @@ const LANES := {
 }
 const PER_LANE := {"home_yard": 1, "town_center": 2, "industrial_zone": 2, "valley_highway": 2}
 const BODY := 22.0          ## araba gövdesi: ön ve arkada birer daire (80x48 araç ölçüsü)
-const CLEAR := 42.0         ## yolumdaki bir gövdeye bundan yakınsa dururum
-const SEP_LEN := 34.0       ## çarpışma kapsülü yarı uzunluğu
-const SEP_WID := 18.0       ## çarpışma kapsülü yarı genişliği
+const CLEAR := 32.0         ## yolumdaki bir gövdeye bundan yakınsa dururum (karşı şerit 54 px olduğundan çakışmaz)
+const SEP_LEN := 32.0       ## çarpışma kapsülü yarı uzunluğu
+const SEP_WID := 16.0       ## çarpışma kapsülü yarı genişliği
 const TURN_R := 44.0        ## köşe yumuşatma payı
 
 var cars: Array[Dictionary] = []
@@ -120,52 +120,84 @@ func step(delta: float) -> void:
 		if near < 130.0 and float(c["speed"]) > 30.0: RetroAudio.play_traffic_pass(1.0 - near / 130.0)
 		var stop: bool = near < (82.0 if driving else 56.0) and ((me - at).normalized().dot(fwd) > 0.25 or near < 48.0)
 		c["pass"] = maxf(0.0, float(c["pass"]) - delta)
-		# Önündeki araca asla çarpma (pass bile bunu delmez!); yalnızca kesişen kavşak kilitlenmesi çözülebilir
+		# Önündeki aynı şerit aracına çarpma; karşı şerit veya kesişen kavşak kilitlenmesi öncelik sırasıyla çözülür
 		var front_block: bool = _car_in_front(i, paths)
 		var cross_wait: bool = false
 		if not stop and not front_block and float(c["pass"]) <= 0.0:
 			cross_wait = _crossing_wait(i, paths)
 		var by_car: bool = front_block or cross_wait
-		c["wait"] = float(c["wait"]) + delta if cross_wait else 0.0
-		if float(c["wait"]) > 2.2 and not stop and not front_block:
-			c["pass"] = 1.6; c["wait"] = 0.0
+		c["wait"] = float(c["wait"]) + delta if by_car else 0.0
+		if float(c["wait"]) > 2.0 and not stop:
+			# İki araç kavşakta ya da karşı karşıya takılı kaldıysa küçük id öncelik alır, diğeri bekler
+			if not front_block or _is_headon_stuck(i):
+				c["pass"] = 2.0; c["wait"] = 0.0
+				front_block = false; cross_wait = false; by_car = false
 		var bend: float = 1.0
 		if paths[i].size() > 2: bend = clampf(1.0 - absf(fwd.angle_to(paths[i][-1] - paths[i][-2])) * 0.35, 0.5, 1.0)
 		var brake_rate: float = 520.0 if front_block else 320.0
 		c["speed"] = move_toward(float(c["speed"]), 0.0 if stop or by_car else float(c["maxSpeed"]) * bend * wet, delta * (brake_rate if stop or by_car else 130.0))
 		var nx: float = at.x + fwd.x * float(c["speed"]) * delta
 		var ny: float = at.y + fwd.y * float(c["speed"]) * delta
-		# Sert çakışma koruması: ileri adım başka bir aracın gövdesine giriyorsa anında dur
-		if _overlaps_any(i, Vector2(nx, ny), float(c["angle"])):
+		# Sert çakışma koruması: ileri adım başka bir aracın gövdesine giriyorsa dur (kilitlenmeyi aşma anı hariç)
+		if float(c["pass"]) <= 0.0 and _overlaps_any(i, Vector2(nx, ny), float(c["angle"])):
 			c["speed"] = 0.0
 		else:
 			c["x"] = nx; c["y"] = ny
 
-## Doğrudan önümdeki şeritte veya burnumun dibinde başka bir araç var mı? (Hiçbir zaman aşılmaz.)
+## Aynı şeritte önümde giden veya doğrudan yolumu kapatan bir araç var mı?
+## Paralel karşı şeritteki araçlar (yan mesafe >= 34 px) birbirini asla durdurmaz.
 func _car_in_front(i: int, paths: Array[PackedVector2Array]) -> bool:
-	var c: Dictionary = cars[i]; var at := Vector2(c["x"], c["y"]); var f := Vector2.RIGHT.rotated(c["angle"])
+	var c: Dictionary = cars[i]; var at := Vector2(c["x"], c["y"]); var f := Vector2.RIGHT.rotated(float(c["angle"]))
 	for j in range(cars.size()):
 		if j == i: continue
 		var o: Dictionary = cars[j]; var opos := Vector2(o["x"], o["y"])
 		var d_center: float = at.distance_to(opos)
-		if d_center > 260.0: continue
+		if d_center > 220.0: continue
 		var to_o := opos - at
-		# Burnumun hemen önünde çok yakın bir araç varsa kesin dur
-		if d_center < 82.0 and to_o.normalized().dot(f) > 0.35:
+		var ofwd := Vector2.RIGHT.rotated(float(o["angle"]))
+		var dir_dot: float = f.dot(ofwd)
+		var ahead: float = to_o.dot(f)
+		var side: float = absf(to_o.cross(f))
+		# Karşı yönden kendi paralel şeridinde gelen araç (şerit aralığı ~54 px) beni ilgilendirmez
+		if dir_dot < -0.45 and side >= 34.0:
+			continue
+		# Aynı yönde hemen önümdeki araç
+		if dir_dot > 0.45 and ahead > 4.0 and side < 30.0 and d_center < 96.0:
 			return true
-		for k in range(paths[i].size()):
-			if _body_gap(o, paths[i][k]) < CLEAR:
-				return true
+		# Kafa kafaya tam aynı çizgide çakışma (yan mesafe < 34 px)
+		if dir_dot <= -0.45 and ahead > 4.0 and side < 34.0 and d_center < 86.0:
+			return true
+		# Aynı yön veya dar dönüşte önümdeki yol çizgisi diğer gövdeye çok yaklaşıyorsa
+		if dir_dot > 0.25:
+			for k in range(paths[i].size()):
+				if _body_gap(o, paths[i][k]) < CLEAR:
+					return true
+	return false
+
+## İki araç karşılıklı/çapraz takılıp kaldıysa küçük id'li olana geçiş izni verir.
+func _is_headon_stuck(i: int) -> bool:
+	var c: Dictionary = cars[i]; var at := Vector2(c["x"], c["y"]); var f := Vector2.RIGHT.rotated(float(c["angle"]))
+	for j in range(cars.size()):
+		if j == i: continue
+		var o: Dictionary = cars[j]; var opos := Vector2(o["x"], o["y"])
+		if at.distance_to(opos) > 120.0: continue
+		var dir_dot: float = f.dot(Vector2.RIGHT.rotated(float(o["angle"])))
+		if dir_dot <= 0.25 and float(o["speed"]) < 15.0 and int(c["id"]) < int(o["id"]):
+			return true
 	return false
 
 ## Kesişen kavşakta başka bir araca öncelik vermem gerekiyor mu?
 func _crossing_wait(i: int, paths: Array[PackedVector2Array]) -> bool:
-	var c: Dictionary = cars[i]; var at := Vector2(c["x"], c["y"]); var f := Vector2.RIGHT.rotated(c["angle"])
+	var c: Dictionary = cars[i]; var at := Vector2(c["x"], c["y"]); var f := Vector2.RIGHT.rotated(float(c["angle"]))
 	for j in range(cars.size()):
 		if j == i: continue
 		var o: Dictionary = cars[j]; var opos := Vector2(o["x"], o["y"])
-		if at.distance_to(opos) > 260.0: continue
-		if f.dot(Vector2.RIGHT.rotated(o["angle"])) > 0.8: continue
+		if at.distance_to(opos) > 220.0: continue
+		var ofwd := Vector2.RIGHT.rotated(float(o["angle"]))
+		var dir_dot: float = f.dot(ofwd)
+		# Aynı yöndeki veya paralel karşı şeritteki araçlar kavşak beklemesine girmez
+		if dir_dot > 0.75: continue
+		if dir_dot < -0.45 and absf((opos - at).cross(f)) >= 34.0: continue
 		if float(o["pass"]) <= 0.0 and int(o["id"]) > int(c["id"]): continue
 		for k in range(paths[i].size()):
 			for m in range(paths[j].size()):

@@ -177,7 +177,8 @@ func _setup_arrival_and_parking(scene_id: String, route_id: String) -> void:
 
 	for i in range(_meetup.size()):
 		var c := _meetup[i]
-		var park_s: float = fposmod(_start_s - 52.0 - float(i) * 96.0, _path.length)
+		# Düz start çizgisi çevresinde yol kenarına düzenli tek sıra dizil (viraja taşmaz)
+		var park_s: float = fposmod(_start_s + 40.0 - float(i) * 92.0, _path.length)
 		var park_pos: Vector2 = _path.point_at(park_s) + _path.normal_at(park_s) * park_lat
 		var park_ang: float = _path.tangent_at(park_s).angle()
 
@@ -195,26 +196,35 @@ func _setup_arrival_and_parking(scene_id: String, route_id: String) -> void:
 			})
 			continue
 
-		# Harita dışı komşu sahne girişinden asfaltı izleyerek park yerine kadar tam güzergah kur
-		var raw: Array[Vector2] = []
+		# 1) Komşu sahne girişini yumuşak yayla ana yola bağla (_round_poly SADECE seyrek giriş köşelerine uygulanır!)
+		var ent_raw: Array[Vector2] = []
 		var ent: Array = entries[i % entries.size()]
 		for q in ent:
-			raw.append(Vector2(float(q[0]), float(q[1])) * T)
-		var join_s: float = _path.nearest_s(raw[-1])
+			ent_raw.append(Vector2(float(q[0]), float(q[1])) * T)
+		var join_pt: Vector2 = ent_raw[-1]
+		var join_s: float = _path.nearest_s(join_pt)
 		var arc: float = fposmod(park_s - join_s, _path.length)
-		var d: float = 48.0
+		if arc < 140.0:
+			arc += _path.length
+		# Girişin son noktası ile yola birleşim köşesini tek hamlede yumuşat
+		var merge_s: float = join_s + 64.0
+		var merge_pt: Vector2 = _path.point_at(merge_s)
+		ent_raw.append(merge_pt)
+		var pts: Array[Vector2] = _round_poly(ent_raw)
+
+		# 2) Ana yolun kendisi zaten yumuşak yaylıdır; doğrudan örnekle (asla yeniden _round_poly yapma!)
+		var d: float = 96.0
 		while d < arc - 28.0:
 			var s_cur: float = join_s + d
 			var rem: float = arc - d
-			# Son 220 px'te şeritten yol kenarına yumuşakça yanaş
-			var lat_u: float = clampf(1.0 - rem / 220.0, 0.0, 1.0)
+			# Son 240 px'te şerit ortasından yol kenarına yumuşak S eğrisiyle yanaş
+			var lat_u: float = clampf(1.0 - rem / 240.0, 0.0, 1.0)
 			lat_u = lat_u * lat_u * (3.0 - 2.0 * lat_u)
 			var p_on: Vector2 = _path.point_at(s_cur) + _path.normal_at(s_cur) * (park_lat * lat_u)
-			if raw.is_empty() or raw[-1].distance_to(p_on) > 20.0:
-				raw.append(p_on)
-			d += 48.0
-		raw.append(park_pos)
-		var pts: Array[Vector2] = _round_poly(raw)
+			if pts.is_empty() or pts[-1].distance_to(p_on) > 22.0:
+				pts.append(p_on)
+			d += 40.0
+		pts.append(park_pos)
 
 		c.pos = pts[0]
 		c.ang = (pts[1] - pts[0]).angle() if pts.size() > 1 else park_ang
@@ -224,10 +234,10 @@ func _setup_arrival_and_parking(scene_id: String, route_id: String) -> void:
 		c.finished = false
 		_convoy.append({
 			"car": c, "pts": pts, "seg": 1,
-			"delay": 0.8 + float(i) * 2.6,
+			"delay": 0.8 + float(i) * 2.8,
 			"active": false, "done": false,
 			"is_transit": false, "park_ang": park_ang,
-			"speed": 148.0 + float(i % 2) * 10.0
+			"speed": 146.0 + float(i % 2) * 8.0
 		})
 
 func _remaining_dist(pts: Array[Vector2], seg: int, pos: Vector2) -> float:
@@ -236,6 +246,19 @@ func _remaining_dist(pts: Array[Vector2], seg: int, pos: Vector2) -> float:
 	for k in range(seg, pts.size() - 1):
 		total += pts[k].distance_to(pts[k + 1])
 	return total
+
+## İleri bakış noktası: araç burnunu yolun ~56 px ilerisine çevirerek gerçekçi ve sarsıntısız döner.
+func _lookahead_point(pts: Array[Vector2], seg: int, pos: Vector2, look: float) -> Vector2:
+	if seg >= pts.size(): return pts[-1]
+	var cur := pos
+	var left: float = look
+	for k in range(seg, pts.size()):
+		var d: float = cur.distance_to(pts[k])
+		if d >= left and d > 0.01:
+			return cur.lerp(pts[k], left / d)
+		left -= d
+		cur = pts[k]
+	return pts[-1]
 
 func step_ambient(delta: float) -> void:
 	if _convoy.is_empty() or _track or _ses != null: return
@@ -255,10 +278,11 @@ func step_ambient(delta: float) -> void:
 
 		var pts: Array[Vector2] = st["pts"]
 		var seg: int = int(st["seg"])
-		while seg < pts.size() and c.pos.distance_to(pts[seg]) < 12.0:
+		while seg < pts.size() - 1 and c.pos.distance_to(pts[seg]) < 26.0:
 			seg += 1
 		st["seg"] = seg
-		if seg >= pts.size():
+		var rem: float = _remaining_dist(pts, seg, c.pos)
+		if seg >= pts.size() or rem < 10.0:
 			st["done"] = true
 			c.vel = Vector2.ZERO
 			c.braking = false
@@ -268,16 +292,20 @@ func step_ambient(delta: float) -> void:
 				c.ang = float(st["park_ang"])
 			continue
 
-		var target_pt: Vector2 = pts[seg]
-		var to_pt: Vector2 = target_pt - c.pos
-		var fwd: Vector2 = to_pt.normalized() if to_pt.length_squared() > 0.01 else Vector2.RIGHT.rotated(c.ang)
-		var cruise: float = float(st["speed"])
-		var want_spd: float = cruise
+		var aim_pt: Vector2 = _lookahead_point(pts, seg, c.pos, 52.0 if rem > 70.0 else maxf(16.0, rem))
+		var to_aim: Vector2 = aim_pt - c.pos
+		var want_ang: float = to_aim.angle() if to_aim.length_squared() > 1.0 else c.ang
+		var turn_err: float = absf(wrapf(want_ang - c.ang, -PI, PI))
 
-		# Öndeki başka bir konvoy aracına yaklaşırken takip mesafesini koru
-		# (yalnızca aynı şeritte, önde ve hareket eden araçlar; kenara park etmiş olanlar engel sayılmaz)
+		var cruise: float = float(st["speed"])
+		# Keskin dönüşte gerçek araba gibi yavaşla
+		var corner_mul: float = clampf(1.0 - turn_err * 0.45, 0.48, 1.0)
+		var want_spd: float = cruise * corner_mul
+
+		var fwd: Vector2 = Vector2.RIGHT.rotated(c.ang)
+		# Öndeki başka bir hareketli konvoy aracına yaklaşırken takip mesafesini koru
 		var stuck_t: float = float(st.get("stuck", 0.0))
-		if stuck_t < 2.5:
+		if stuck_t < 2.2:
 			for other in _convoy:
 				if other == st or not bool(other["active"]) or bool(other["done"]): continue
 				var oc: RaceCar = other["car"]
@@ -285,33 +313,28 @@ func step_ambient(delta: float) -> void:
 				var dist: float = rel.length()
 				var ahead: float = rel.dot(fwd)
 				var side: float = absf(rel.cross(fwd))
-				if dist < 110.0 and ahead > 20.0 and side < 30.0:
-					# Karşılıklı bekleme kilidini önle: kafa kafaya gelen araç yolu kapatmaz
+				if dist < 105.0 and ahead > 20.0 and side < 28.0:
 					if Vector2.RIGHT.rotated(oc.ang).dot(fwd) < -0.3: continue
 					var ahead_spd: float = oc.vel.length()
-					want_spd = minf(want_spd, maxf(0.0, ahead_spd if dist > 78.0 else 0.0))
+					want_spd = minf(want_spd, maxf(0.0, ahead_spd if dist > 76.0 else 0.0))
 		st["stuck"] = (stuck_t + dt) if c.vel.length() < 6.0 else 0.0
-		if stuck_t > 4.0: st["stuck"] = 0.0
+		if stuck_t > 3.5: st["stuck"] = 0.0
 
-		if not bool(st["is_transit"]):
-			var rem: float = _remaining_dist(pts, seg, c.pos)
-			if rem < 210.0:
-				want_spd = minf(want_spd, clampf(rem * 0.72, 22.0, cruise))
-			if rem < 8.0:
-				st["done"] = true
-				c.pos = pts[-1]
-				c.ang = float(st["park_ang"])
-				c.vel = Vector2.ZERO
-				c.braking = false
-				c.finished = true
-				continue
+		if not bool(st["is_transit"]) and rem < 220.0:
+			want_spd = minf(want_spd, clampf(rem * 0.72, 24.0, cruise))
 
 		var cur_spd: float = c.vel.length()
 		var accel_rate: float = 210.0 if want_spd < cur_spd else 145.0
 		var new_spd: float = move_toward(cur_spd, want_spd, accel_rate * dt)
 		c.braking = (want_spd + 12.0 < cur_spd) and cur_spd > 18.0
-		c.ang = lerp_angle(c.ang, fwd.angle(), minf(1.0, dt * 6.5))
-		c.vel = fwd * new_spd
+		# Araç yalnızca direksiyonun döndüğü hızla döner ve hep burnunun baktığı yöne gider (asla yan/ters kaymaz!)
+		var max_turn: float = clampf(new_spd / 32.0, 1.8, 5.2) * dt
+		var ang_diff: float = wrapf(want_ang - c.ang, -PI, PI)
+		c.ang += clampf(ang_diff, -max_turn, max_turn)
+		if not bool(st["is_transit"]) and rem < 45.0:
+			c.ang = lerp_angle(c.ang, float(st["park_ang"]), minf(1.0, dt * 4.0))
+		var move_dir: Vector2 = Vector2.RIGHT.rotated(c.ang)
+		c.vel = move_dir * new_spd
 		c.pos += c.vel * dt
 
 func organizer_pos() -> Vector2:

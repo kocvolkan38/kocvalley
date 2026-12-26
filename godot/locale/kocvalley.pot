@@ -595,7 +595,7 @@ msgid "VIP Paralı"
 msgstr ""
 
 #: autoload/sim.gd:269
-#: scripts/ui/hud.gd:1968
+#: scripts/ui/hud.gd:1971
 msgid "Standart"
 msgstr ""
 
@@ -1284,93 +1284,69 @@ msgstr ""
 msgid "Şamandıra batınca bas. Sonra basılı tutup bırakarak yeşil kancayı balığın üstünde tut."
 msgstr ""
 
-#: scripts/net/update_checker.gd:101
+#: scripts/net/update_checker.gd:84
 msgid "Sunucuya ulaşılamadı (kod %d)."
 msgstr ""
 
-#: scripts/net/update_checker.gd:101
+#: scripts/net/update_checker.gd:84
 msgid "İnternet bağlantısı kurulamadı."
 msgstr ""
 
-#: scripts/net/update_checker.gd:105
+#: scripts/net/update_checker.gd:88
 msgid "Sürüm bilgisi okunamadı."
 msgstr ""
 
-#: scripts/net/update_checker.gd:124
-msgid "[APK-REQUIRED]"
-msgstr ""
-
-#: scripts/net/update_checker.gd:142
-#: scripts/net/update_checker.gd:222
+#: scripts/net/update_checker.gd:119
+#: scripts/net/update_checker.gd:185
 msgid "User-Agent: KocValley-Updater"
 msgstr ""
 
-#: scripts/net/update_checker.gd:142
+#: scripts/net/update_checker.gd:119
 msgid "Accept: application/vnd.github+json"
 msgstr ""
 
-#: scripts/net/update_checker.gd:145
+#: scripts/net/update_checker.gd:122
 msgid "İstek başlatılamadı."
 msgstr ""
 
-#: scripts/net/update_checker.gd:159
-msgid "İndirme dosyası bulunamadı."
+#: scripts/net/update_checker.gd:132
+msgid "APK indirme dosyası bulunamadı."
 msgstr ""
 
-#: scripts/net/update_checker.gd:168
-#: scripts/ui/hud.gd:1878
+#: scripts/net/update_checker.gd:141
+#: scripts/ui/hud.gd:1881
 msgid "Bağlantı kuruluyor..."
 msgstr ""
 
-#: scripts/net/update_checker.gd:175
+#: scripts/net/update_checker.gd:148
 msgid "İndirme başarısız (kod %d)."
 msgstr ""
 
-#: scripts/net/update_checker.gd:175
+#: scripts/net/update_checker.gd:148
 msgid "Bağlantı koptu."
 msgstr ""
 
-#: scripts/net/update_checker.gd:178
-msgid "Dosyalar doğrulanıyor..."
+#: scripts/net/update_checker.gd:151
+msgid "APK dosyası doğrulanıyor..."
 msgstr ""
 
-#: scripts/net/update_checker.gd:183
-msgid "İndirilen yama paketi bozuk."
-msgstr ""
-
-#: scripts/net/update_checker.gd:185
-msgid "Paket açılıyor ve uygulanıyor..."
-msgstr ""
-
-#: scripts/net/update_checker.gd:190
-msgid "Yama dosyası kaydedilemedi."
-msgstr ""
-
-#: scripts/net/update_checker.gd:198
-msgid "Paket oyuna yüklenemedi."
-msgstr ""
-
-#: scripts/net/update_checker.gd:201
-msgid "Güncelleme tamamlandı! Oyun yenileniyor..."
-msgstr ""
-
-#: scripts/net/update_checker.gd:206
+#: scripts/net/update_checker.gd:155
 msgid "İndirilen APK dosyası bozuk."
 msgstr ""
 
-#: scripts/net/update_checker.gd:208
-msgid "APK kuruluma hazırlanıyor..."
+#: scripts/net/update_checker.gd:158
+msgid "Kurulum hazırlanıyor..."
 msgstr ""
 
-#: scripts/net/update_checker.gd:213
-msgid "APK kaydedilemedi."
+#: scripts/net/update_checker.gd:173
+msgid "APK dosyası kaydedilemedi."
 msgstr ""
 
-#: scripts/net/update_checker.gd:215
-msgid "Kurulum penceresi açılıyor..."
+#: scripts/net/update_checker.gd:178
+msgid "Kurulum başlatılıyor... (Açılmazsa alttaki Tarayıcıdan İndir düğmesini kullan)"
 msgstr ""
 
-#: scripts/net/update_checker.gd:225
+#: scripts/net/update_checker.gd:188
 msgid "İndirme başlatılamadı."
 msgstr ""
 
@@ -1566,7 +1542,7 @@ msgid "Nitro"
 msgstr ""
 
 #: scripts/race/desert_mile.gd:138
-#: scripts/ui/hud.gd:2379
+#: scripts/ui/hud.gd:2382
 msgid "Takılı"
 msgstr ""
 
@@ -2223,7 +2199,7 @@ msgstr ""
 msgid "SÜRE DOLDU"
 msgstr ""
 
-#: scripts/race/race_view.gd:471
+#: scripts/race/race_view.gd:502
 msgid "Yarış Organizatörü"
 msgstr ""
 
@@ -2935,7 +2911,7 @@ msgid "Sokak Ligi"
 msgstr ""
 
 #: scripts/ui/android_phone.gd:184
-#: scripts/ui/hud.gd:2352
+#: scripts/ui/hud.gd:2355
 msgid "Ekipler"
 msgstr ""
 
@@ -2974,7 +2950,7 @@ msgid "Ayarlar"
 msgstr ""
 
 #: scripts/ui/android_phone.gd:271
-#: scripts/ui/hud.gd:2021
+#: scripts/ui/hud.gd:2024
 msgid "%s — Stok: %d"
 msgstr ""
 
@@ -2984,7 +2960,7 @@ msgstr ""
 
 #: scripts/ui/android_phone.gd:271
 #: scripts/ui/dialogue_box.gd:176
-#: scripts/ui/hud.gd:2023
+#: scripts/ui/hud.gd:2026
 msgid "Al: %d TL"
 msgstr ""
 
@@ -3036,13 +3012,13 @@ msgid "Test (2 dk)"
 msgstr ""
 
 #: scripts/ui/android_phone.gd:297
-#: scripts/ui/hud.gd:2080
+#: scripts/ui/hud.gd:2083
 msgid "Kurulu"
 msgstr ""
 
 #: scripts/ui/android_phone.gd:297
 #: scripts/ui/business_board.gd:52
-#: scripts/ui/hud.gd:2064
+#: scripts/ui/hud.gd:2067
 msgid "Satın Al"
 msgstr ""
 
@@ -3055,17 +3031,17 @@ msgid "Vadi Petrol: %d TL / Litre"
 msgstr ""
 
 #: scripts/ui/android_phone.gd:303
-#: scripts/ui/hud.gd:2154
+#: scripts/ui/hud.gd:2157
 msgid "PATLAMA!"
 msgstr ""
 
 #: scripts/ui/android_phone.gd:303
-#: scripts/ui/hud.gd:2154
+#: scripts/ui/hud.gd:2157
 msgid "Düşük"
 msgstr ""
 
 #: scripts/ui/android_phone.gd:303
-#: scripts/ui/hud.gd:2154
+#: scripts/ui/hud.gd:2157
 #: scripts/ui/ui_prefs.gd:6
 msgid "Normal"
 msgstr ""
@@ -3085,7 +3061,7 @@ msgstr ""
 
 #: scripts/ui/android_phone.gd:310
 #: scripts/ui/hud.gd:1360
-#: scripts/ui/hud.gd:2392
+#: scripts/ui/hud.gd:2395
 msgid "KoçVadisi Pisti"
 msgstr ""
 
@@ -3116,7 +3092,7 @@ msgid "Sv.%d | Moral: %%%d | Günlük: %d TL"
 msgstr ""
 
 #: scripts/ui/android_phone.gd:322
-#: scripts/ui/hud.gd:2102
+#: scripts/ui/hud.gd:2105
 msgid "Ekipte"
 msgstr ""
 
@@ -3125,7 +3101,7 @@ msgid "%s | Günlük: %d TL"
 msgstr ""
 
 #: scripts/ui/android_phone.gd:330
-#: scripts/ui/hud.gd:2110
+#: scripts/ui/hud.gd:2113
 msgid "İşe Al"
 msgstr ""
 
@@ -3530,8 +3506,8 @@ msgid "Kira biter, kurulum parası geri gelmez."
 msgstr ""
 
 #: scripts/ui/business_board.gd:104
-#: scripts/ui/hud.gd:2032
-#: scripts/ui/hud.gd:2278
+#: scripts/ui/hud.gd:2035
+#: scripts/ui/hud.gd:2281
 msgid "Sat"
 msgstr ""
 
@@ -3628,7 +3604,7 @@ msgid "%d Nm"
 msgstr ""
 
 #: scripts/ui/hud.gd:9
-#: scripts/ui/hud.gd:2057
+#: scripts/ui/hud.gd:2060
 msgid "Ocak"
 msgstr ""
 
@@ -3779,7 +3755,7 @@ msgid "KoçVadisi’ne hoş geldin!"
 msgstr ""
 
 #: scripts/ui/hud.gd:776
-#: scripts/ui/hud.gd:1816
+#: scripts/ui/hud.gd:1814
 msgid "Güncelle"
 msgstr ""
 
@@ -4648,7 +4624,7 @@ msgid "Güncelleniyor: %s — oyunu kapatma..."
 msgstr ""
 
 #: scripts/ui/hud.gd:1801
-#: scripts/ui/hud.gd:1829
+#: scripts/ui/hud.gd:1832
 msgid "Güncelleniyor..."
 msgstr ""
 
@@ -4672,766 +4648,762 @@ msgstr ""
 msgid "Hata"
 msgstr ""
 
-#: scripts/ui/hud.gd:1814
-msgid "Oyunu kapatmadan anında uygulanır"
-msgstr ""
-
-#: scripts/ui/hud.gd:1814
-msgid "APK indirilir ve kurulum açılır"
-msgstr ""
-
-#: scripts/ui/hud.gd:1815
-msgid "Yeni sürüm: %s (%.1f MB) — %s."
+#: scripts/ui/hud.gd:1813
+msgid "Yeni sürüm: %s (%.1f MB) — APK indirilir ve kurulum açılır."
 msgstr ""
 
 #: scripts/ui/hud.gd:1818
-msgid "Tekrar Denetle"
+msgid "Tarayıcıdan İndir"
 msgstr ""
 
 #: scripts/ui/hud.gd:1821
+msgid "Tekrar Denetle"
+msgstr ""
+
+#: scripts/ui/hud.gd:1824
 msgid "Oyun güncel! (v%s — en son sürüm %s)"
 msgstr ""
 
-#: scripts/ui/hud.gd:1822
+#: scripts/ui/hud.gd:1825
 msgid "Oyun Güncellemesi"
 msgstr ""
 
-#: scripts/ui/hud.gd:1836
+#: scripts/ui/hud.gd:1839
 msgid "Güncelleme Notları"
 msgstr ""
 
-#: scripts/ui/hud.gd:1836
+#: scripts/ui/hud.gd:1839
 msgid "GitHub üzerindeki ilgili sürüm sayfasını ve değişiklik notlarını açar."
 msgstr ""
 
-#: scripts/ui/hud.gd:1849
-#: scripts/ui/hud.gd:1870
+#: scripts/ui/hud.gd:1852
+#: scripts/ui/hud.gd:1873
 msgid "Yeni sürüm mevcut: %s"
 msgstr ""
 
-#: scripts/ui/hud.gd:1887
+#: scripts/ui/hud.gd:1890
 msgid "Hata: %s"
 msgstr ""
 
-#: scripts/ui/hud.gd:1887
+#: scripts/ui/hud.gd:1890
 msgid "Bilinmeyen hata"
 msgstr ""
 
-#: scripts/ui/hud.gd:1897
+#: scripts/ui/hud.gd:1900
 msgid "KocValley v%s yüklendi! Yenileniyor..."
 msgstr ""
 
-#: scripts/ui/hud.gd:1901
+#: scripts/ui/hud.gd:1904
 msgid "APK indirildi, kurulum penceresi açıldı."
 msgstr ""
 
-#: scripts/ui/hud.gd:1912
+#: scripts/ui/hud.gd:1915
 msgid "Güncelleme iptal edildi."
 msgstr ""
 
-#: scripts/ui/hud.gd:1925
+#: scripts/ui/hud.gd:1928
 msgid "İndiriliyor... %%%d (%.1f / %.1f MB)"
 msgstr ""
 
-#: scripts/ui/hud.gd:1928
+#: scripts/ui/hud.gd:1931
 msgid "İndiriliyor... (%.1f MB)"
 msgstr ""
 
-#: scripts/ui/hud.gd:1953
+#: scripts/ui/hud.gd:1956
 msgid "Koç Oto Tamir — Müşteri akışı %%%d"
 msgstr ""
 
-#: scripts/ui/hud.gd:1956
+#: scripts/ui/hud.gd:1959
 msgid "Dükkan mesai saatlerinde (09:00–18:00) açıkken ününe ve fiyatlarına göre Ekonomik / Standart / VIP müşteriler gelir."
 msgstr ""
 
-#: scripts/ui/hud.gd:1956
+#: scripts/ui/hud.gd:1959
 msgid "Mesai saatleri dışındasın. Müşteriler yalnızca 09:00–18:00 arasında gelir."
 msgstr ""
 
-#: scripts/ui/hud.gd:1957
+#: scripts/ui/hud.gd:1960
 msgid "Şu an bekleyen müşteri yok"
 msgstr ""
 
-#: scripts/ui/hud.gd:1977
+#: scripts/ui/hud.gd:1980
 msgid "Ücret: %d TL | Sabır: %%%d | Süre: %d dk | Enerji: %d | Parça: %s%s"
 msgstr ""
 
-#: scripts/ui/hud.gd:1978
+#: scripts/ui/hud.gd:1981
 msgid "Tamir Et!"
 msgstr ""
 
-#: scripts/ui/hud.gd:1978
+#: scripts/ui/hud.gd:1981
 msgid "Eksik Var"
 msgstr ""
 
-#: scripts/ui/hud.gd:1991
+#: scripts/ui/hud.gd:1994
 msgid "Fiyat Tahtası — Dükkan yönetimi"
 msgstr ""
 
-#: scripts/ui/hud.gd:1993
+#: scripts/ui/hud.gd:1996
 msgid "Dükkan açık"
 msgstr ""
 
-#: scripts/ui/hud.gd:1993
+#: scripts/ui/hud.gd:1996
 msgid "Kapalıyken yeni müşteri sıraya girmez."
 msgstr ""
 
-#: scripts/ui/hud.gd:2004
+#: scripts/ui/hud.gd:2007
 msgid "Gereken alet: %s"
 msgstr ""
 
-#: scripts/ui/hud.gd:2004
+#: scripts/ui/hud.gd:2007
 msgid "Seviye %d olunca açılır."
 msgstr ""
 
-#: scripts/ui/hud.gd:2005
+#: scripts/ui/hud.gd:2008
 msgid "Henüz yapamıyorsun"
 msgstr ""
 
-#: scripts/ui/hud.gd:2005
+#: scripts/ui/hud.gd:2008
 #: scripts/ui/workshop_board.gd:101
 msgid "Aletlere Bak"
 msgstr ""
 
-#: scripts/ui/hud.gd:2008
+#: scripts/ui/hud.gd:2011
 msgid "%s — Fiyatın: %d TL"
 msgstr ""
 
-#: scripts/ui/hud.gd:2009
+#: scripts/ui/hud.gd:2012
 msgid "Piyasa: %d TL | Hasan Usta: %d TL | Şimşek Servis: %d TL | Seviye: %d"
 msgstr ""
 
-#: scripts/ui/hud.gd:2010
+#: scripts/ui/hud.gd:2013
 msgid "-50 TL"
 msgstr ""
 
-#: scripts/ui/hud.gd:2011
+#: scripts/ui/hud.gd:2014
 msgid "+50 TL"
 msgstr ""
 
-#: scripts/ui/hud.gd:2022
+#: scripts/ui/hud.gd:2025
 msgid "Fiyat: %d TL | Tür: %s"
 msgstr ""
 
-#: scripts/ui/hud.gd:2025
+#: scripts/ui/hud.gd:2028
 msgid "Çırak Gönder (15dk)"
 msgstr ""
 
-#: scripts/ui/hud.gd:2032
+#: scripts/ui/hud.gd:2035
 msgid "Çıkma Sat: %s (%%%d)"
 msgstr ""
 
-#: scripts/ui/hud.gd:2032
+#: scripts/ui/hud.gd:2035
 msgid "Parçacı Tarık çıkma parçaları iyi fiyata alır!"
 msgstr ""
 
-#: scripts/ui/hud.gd:2037
+#: scripts/ui/hud.gd:2040
 msgid "Dede Mirası — Aşama %d/6"
 msgstr ""
 
-#: scripts/ui/hud.gd:2039
+#: scripts/ui/hud.gd:2042
 msgid "1994 Tofaş Doğan SLX — Güncel Durum"
 msgstr ""
 
-#: scripts/ui/hud.gd:2039
+#: scripts/ui/hud.gd:2042
 msgid "Restorasyon Aşaması: %d/6 | Kondisyon: %%%d | %s"
 msgstr ""
 
-#: scripts/ui/hud.gd:2039
+#: scripts/ui/hud.gd:2042
 msgid "Sürülebilir!"
 msgstr ""
 
-#: scripts/ui/hud.gd:2039
+#: scripts/ui/hud.gd:2042
 msgid "Aşama 5 tamamlanınca yola çıkar!"
 msgstr ""
 
-#: scripts/ui/hud.gd:2047
+#: scripts/ui/hud.gd:2050
 msgid "[TAMAMLANDI]"
 msgstr ""
 
-#: scripts/ui/hud.gd:2047
+#: scripts/ui/hud.gd:2050
 msgid "Sv.%d | Enerji: %d | Parçalar: %s"
 msgstr ""
 
-#: scripts/ui/hud.gd:2047
+#: scripts/ui/hud.gd:2050
 msgid "Restore Et!"
 msgstr ""
 
-#: scripts/ui/hud.gd:2047
+#: scripts/ui/hud.gd:2050
 msgid "Bitti"
 msgstr ""
 
-#: scripts/ui/hud.gd:2047
-#: scripts/ui/hud.gd:2413
+#: scripts/ui/hud.gd:2050
+#: scripts/ui/hud.gd:2416
 #: scripts/ui/league_board.gd:46
 msgid "Kilitli"
 msgstr ""
 
-#: scripts/ui/hud.gd:2050
+#: scripts/ui/hud.gd:2053
 msgid "Ev Mutfağı"
 msgstr ""
 
-#: scripts/ui/hud.gd:2057
-#: scripts/ui/hud.gd:2064
+#: scripts/ui/hud.gd:2060
+#: scripts/ui/hud.gd:2067
 msgid "%s (+%d Enerji, +%d Tokluk)"
 msgstr ""
 
-#: scripts/ui/hud.gd:2057
+#: scripts/ui/hud.gd:2060
 msgid "Cihaz: %s | Malzemeler: %s"
 msgstr ""
 
-#: scripts/ui/hud.gd:2057
+#: scripts/ui/hud.gd:2060
 msgid "Pişir & Ye"
 msgstr ""
 
-#: scripts/ui/hud.gd:2068
+#: scripts/ui/hud.gd:2071
 msgid "Dükkan Ekipmanı"
 msgstr ""
 
-#: scripts/ui/hud.gd:2069
+#: scripts/ui/hud.gd:2072
 msgid "Alet ve Makineler"
 msgstr ""
 
-#: scripts/ui/hud.gd:2069
+#: scripts/ui/hud.gd:2072
 msgid "İş Listesi"
 msgstr ""
 
-#: scripts/ui/hud.gd:2069
+#: scripts/ui/hud.gd:2072
 msgid "Mobilya"
 msgstr ""
 
-#: scripts/ui/hud.gd:2080
+#: scripts/ui/hud.gd:2083
 msgid "Kargoda"
 msgstr ""
 
-#: scripts/ui/hud.gd:2080
+#: scripts/ui/hud.gd:2083
 #: scripts/ui/workshop_board.gd:36
 msgid "Seviye %d"
 msgstr ""
 
-#: scripts/ui/hud.gd:2086
+#: scripts/ui/hud.gd:2089
 msgid "Salon"
 msgstr ""
 
-#: scripts/ui/hud.gd:2086
+#: scripts/ui/hud.gd:2089
 msgid "Yatak odası"
 msgstr ""
 
-#: scripts/ui/hud.gd:2086
+#: scripts/ui/hud.gd:2089
 msgid "Mutfak"
 msgstr ""
 
-#: scripts/ui/hud.gd:2086
+#: scripts/ui/hud.gd:2089
 msgid "Eğlence"
 msgstr ""
 
-#: scripts/ui/hud.gd:2086
+#: scripts/ui/hud.gd:2089
 msgid "Duvar"
 msgstr ""
 
-#: scripts/ui/hud.gd:2088
+#: scripts/ui/hud.gd:2091
 msgid "Ceviz Mobilya & Kutup Beyaz Eşya"
 msgstr ""
 
-#: scripts/ui/hud.gd:2088
+#: scripts/ui/hud.gd:2091
 msgid "2 gün kargo"
 msgstr ""
 
-#: scripts/ui/hud.gd:2088
+#: scripts/ui/hud.gd:2091
 msgid "Mağazadan teslim"
 msgstr ""
 
-#: scripts/ui/hud.gd:2094
+#: scripts/ui/hud.gd:2097
 msgid "Sahipsin"
 msgstr ""
 
-#: scripts/ui/hud.gd:2097
+#: scripts/ui/hud.gd:2100
 msgid "Çırak Panosu"
 msgstr ""
 
-#: scripts/ui/hud.gd:2102
+#: scripts/ui/hud.gd:2105
 msgid "[ÇALIŞIYOR] %s — Sv.%d"
 msgstr ""
 
-#: scripts/ui/hud.gd:2102
+#: scripts/ui/hud.gd:2105
 msgid "Moral: %%%d | Günlük Ücret: %d TL | Zeka: %d | Zanaat: %d | Hız: %d"
 msgstr ""
 
-#: scripts/ui/hud.gd:2110
+#: scripts/ui/hud.gd:2113
 msgid "%s | Günlük: %d TL | Zeka: %d | Zanaat: %d | Hız: %d"
 msgstr ""
 
-#: scripts/ui/hud.gd:2113
+#: scripts/ui/hud.gd:2116
 msgid "OtoNet — Sıfır araçlar"
 msgstr ""
 
-#: scripts/ui/hud.gd:2121
+#: scripts/ui/hud.gd:2124
 msgid "%s | Son hız: %d km/s | Kategori: %s"
 msgstr ""
 
-#: scripts/ui/hud.gd:2124
-#: scripts/ui/hud.gd:2144
+#: scripts/ui/hud.gd:2127
+#: scripts/ui/hud.gd:2147
 msgid "Test Sürüşü (2 dk)"
 msgstr ""
 
-#: scripts/ui/hud.gd:2130
+#: scripts/ui/hud.gd:2133
 #: catalog.json galerici_selim
 #: scenes.json used_car_lot
 msgid "İkinci El Oto Pazarı"
 msgstr ""
 
-#: scripts/ui/hud.gd:2140
+#: scripts/ui/hud.gd:2143
 msgid "%s (%%%d Kondisyon) — %d TL"
 msgstr ""
 
-#: scripts/ui/hud.gd:2150
+#: scripts/ui/hud.gd:2153
 msgid "Araç Piyasası — Bugünkü talep"
 msgstr ""
 
-#: scripts/ui/hud.gd:2155
+#: scripts/ui/hud.gd:2158
 msgid "%s: x%.2f (%s)"
 msgstr ""
 
-#: scripts/ui/hud.gd:2155
+#: scripts/ui/hud.gd:2158
 msgid "Talep katsayısı 2 günde bir ve mevsime göre değişir."
 msgstr ""
 
-#: scripts/ui/hud.gd:2165
-#: scripts/ui/hud.gd:2180
+#: scripts/ui/hud.gd:2168
+#: scripts/ui/hud.gd:2183
 msgid "Günlük Kira: %d TL | Satın Alma: %d TL"
 msgstr ""
 
-#: scripts/ui/hud.gd:2175
+#: scripts/ui/hud.gd:2178
 msgid "Burayı başkası işletiyor. Boşalırsa tabelası değişir."
 msgstr ""
 
-#: scripts/ui/hud.gd:2178
+#: scripts/ui/hud.gd:2181
 msgid "Kiralık ve Satılık Dükkanlar"
 msgstr ""
 
-#: scripts/ui/hud.gd:2180
+#: scripts/ui/hud.gd:2183
 msgid "Bak"
 msgstr ""
 
-#: scripts/ui/hud.gd:2202
+#: scripts/ui/hud.gd:2205
 msgid "Vinil tasarlamak için önce bir araca sahip olmalısın!"
 msgstr ""
 
-#: scripts/ui/hud.gd:2206
+#: scripts/ui/hud.gd:2209
 msgid "Vinil Stüdyosu — %s"
 msgstr ""
 
-#: scripts/ui/hud.gd:2219
+#: scripts/ui/hud.gd:2222
 msgid "Seçili araç: %s"
 msgstr ""
 
-#: scripts/ui/hud.gd:2224
+#: scripts/ui/hud.gd:2227
 msgid "Katmanlı Vinil & Özel Kaplama Stüdyosu"
 msgstr ""
 
-#: scripts/ui/hud.gd:2225
+#: scripts/ui/hud.gd:2228
 msgid "Aracının üzerine katman katman şerit, alev, tribal, yıldız, karbon kaput tasarla (konum, ölçek, açı, renk)!"
 msgstr ""
 
-#: scripts/ui/hud.gd:2226
+#: scripts/ui/hud.gd:2229
 msgid "Vinil Stüdyosunu Aç!"
 msgstr ""
 
-#: scripts/ui/hud.gd:2237
+#: scripts/ui/hud.gd:2240
 msgid "%s (Araç: %s)"
 msgstr ""
 
-#: scripts/ui/hud.gd:2237
+#: scripts/ui/hud.gd:2240
 msgid "Uygula"
 msgstr ""
 
-#: scripts/ui/hud.gd:2253
+#: scripts/ui/hud.gd:2256
 msgid "%s aracına uygulandı!"
 msgstr ""
 
-#: scripts/ui/hud.gd:2259
+#: scripts/ui/hud.gd:2262
 msgid "Kupa rafı — Dükkanın gururu"
 msgstr ""
 
-#: scripts/ui/hud.gd:2266
+#: scripts/ui/hud.gd:2269
 msgid "Ustura Salih — Saç ve sakal"
 msgstr ""
 
-#: scripts/ui/hud.gd:2266
+#: scripts/ui/hud.gd:2269
 msgid "Seda Moda — Kıyafetler"
 msgstr ""
 
-#: scripts/ui/hud.gd:2266
+#: scripts/ui/hud.gd:2269
 msgid "Taban Kundura — Ayakkabılar"
 msgstr ""
 
-#: scripts/ui/hud.gd:2266
+#: scripts/ui/hud.gd:2269
 msgid "Ayna — Görünümün"
 msgstr ""
 
-#: scripts/ui/hud.gd:2266
+#: scripts/ui/hud.gd:2269
 msgid "Gardırop — Kıyafetlerin"
 msgstr ""
 
-#: scripts/ui/hud.gd:2266
+#: scripts/ui/hud.gd:2269
 msgid "Pole Yarış Giyim — Pist kıyafetleri"
 msgstr ""
 
-#: scripts/ui/hud.gd:2266
+#: scripts/ui/hud.gd:2269
 msgid "Yeni kariyer — Sen nasıl birisin?"
 msgstr ""
 
-#: scripts/ui/hud.gd:2274
+#: scripts/ui/hud.gd:2277
 msgid "Rıza Hurda — Çıkma parça alım satım"
 msgstr ""
 
-#: scripts/ui/hud.gd:2278
+#: scripts/ui/hud.gd:2281
 msgid "Çantandan Sat: %s (%%%d)"
 msgstr ""
 
-#: scripts/ui/hud.gd:2278
+#: scripts/ui/hud.gd:2281
 msgid "Hurdacı Rıza nakit alır."
 msgstr ""
 
-#: scripts/ui/hud.gd:2281
+#: scripts/ui/hud.gd:2284
 msgid "Satın Al: %s (%%%d) — %d TL"
 msgstr ""
 
-#: scripts/ui/hud.gd:2281
+#: scripts/ui/hud.gd:2284
 msgid "Al"
 msgstr ""
 
-#: scripts/ui/hud.gd:2285
+#: scripts/ui/hud.gd:2288
 msgid "%s alındı!"
 msgstr ""
 
-#: scripts/ui/hud.gd:2293
+#: scripts/ui/hud.gd:2296
 msgid "%s: %d TL"
 msgstr ""
 
-#: scripts/ui/hud.gd:2293
+#: scripts/ui/hud.gd:2296
 msgid "Senin fiyatın: %d TL"
 msgstr ""
 
-#: scripts/ui/hud.gd:2331
+#: scripts/ui/hud.gd:2334
 msgid "Büyük Gece Yarışı — Sisli Viraj"
 msgstr ""
 
-#: scripts/ui/hud.gd:2332
+#: scripts/ui/hud.gd:2335
 msgid "Herkes çizgide seni bekliyor"
 msgstr ""
 
-#: scripts/ui/hud.gd:2332
+#: scripts/ui/hud.gd:2335
 msgid "%d tur | Rakipler: %s"
 msgstr ""
 
-#: scripts/ui/hud.gd:2332
+#: scripts/ui/hud.gd:2335
 msgid "Yarışı Başlat"
 msgstr ""
 
-#: scripts/ui/hud.gd:2347
+#: scripts/ui/hud.gd:2350
 msgid "Yeraltı — %s"
 msgstr ""
 
-#: scripts/ui/hud.gd:2350
+#: scripts/ui/hud.gd:2353
 msgid "Saygı: %d"
 msgstr ""
 
-#: scripts/ui/hud.gd:2350
+#: scripts/ui/hud.gd:2353
 msgid "Görünüm: %.1f★"
 msgstr ""
 
-#: scripts/ui/hud.gd:2352
+#: scripts/ui/hud.gd:2355
 msgid "Motor & Dyno"
 msgstr ""
 
-#: scripts/ui/hud.gd:2352
+#: scripts/ui/hud.gd:2355
 msgid "Görünüm & Dergi"
 msgstr ""
 
-#: scripts/ui/hud.gd:2352
+#: scripts/ui/hud.gd:2355
 msgid "Lig"
 msgstr ""
 
-#: scripts/ui/hud.gd:2352
+#: scripts/ui/hud.gd:2355
 msgid "Pist"
 msgstr ""
 
-#: scripts/ui/hud.gd:2364
+#: scripts/ui/hud.gd:2367
 msgid "Dyno — %d HP, %d Nm"
 msgstr ""
 
-#: scripts/ui/hud.gd:2365
+#: scripts/ui/hud.gd:2368
 msgid "0-100: %.1f sn | Son hız: %d km/s | Turbo: %.0f PSI | Beyin: ×%.2f | Dişli: %.2f"
 msgstr ""
 
-#: scripts/ui/hud.gd:2366
+#: scripts/ui/hud.gd:2369
 msgid "Dyno testi"
 msgstr ""
 
-#: scripts/ui/hud.gd:2372
+#: scripts/ui/hud.gd:2375
 msgid "Turbo basıncı — %.0f PSI"
 msgstr ""
 
-#: scripts/ui/hud.gd:2372
+#: scripts/ui/hud.gd:2375
 msgid "Basınç arttıkça beygir artar."
 msgstr ""
 
-#: scripts/ui/hud.gd:2372
+#: scripts/ui/hud.gd:2375
 msgid "-2 PSI"
 msgstr ""
 
-#: scripts/ui/hud.gd:2372
+#: scripts/ui/hud.gd:2375
 msgid "+2 PSI"
 msgstr ""
 
-#: scripts/ui/hud.gd:2373
+#: scripts/ui/hud.gd:2376
 msgid "Motor beyni — ×%.2f"
 msgstr ""
 
-#: scripts/ui/hud.gd:2373
+#: scripts/ui/hud.gd:2376
 msgid "Sert ayar gücü artırır."
 msgstr ""
 
-#: scripts/ui/hud.gd:2374
+#: scripts/ui/hud.gd:2377
 msgid "Son dişli — %.2f"
 msgstr ""
 
-#: scripts/ui/hud.gd:2374
+#: scripts/ui/hud.gd:2377
 msgid "Düşük oran son hızı, yüksek oran kalkışı iyileştirir."
 msgstr ""
 
-#: scripts/ui/hud.gd:2374
+#: scripts/ui/hud.gd:2377
 msgid "Uzun (-0.05)"
 msgstr ""
 
-#: scripts/ui/hud.gd:2374
+#: scripts/ui/hud.gd:2377
 msgid "Kısa (+0.05)"
 msgstr ""
 
-#: scripts/ui/hud.gd:2379
+#: scripts/ui/hud.gd:2382
 msgid "%s (+%d HP) — %d TL"
 msgstr ""
 
-#: scripts/ui/hud.gd:2379
+#: scripts/ui/hud.gd:2382
 msgid "Satın Al & Tak"
 msgstr ""
 
-#: scripts/ui/hud.gd:2382
+#: scripts/ui/hud.gd:2385
 msgid "Görünüm puanı — %.1f★ / 10★"
 msgstr ""
 
-#: scripts/ui/hud.gd:2382
+#: scripts/ui/hud.gd:2385
 msgid "Sanayideki boya, kaporta, neon ve motor atölyelerinden parça taktıkça puan yükselir."
 msgstr ""
 
-#: scripts/ui/hud.gd:2387
+#: scripts/ui/hud.gd:2390
 msgid "%s (Min %.1f★) %s"
 msgstr ""
 
-#: scripts/ui/hud.gd:2387
+#: scripts/ui/hud.gd:2390
 msgid "[ÇEKİLDİ]"
 msgstr ""
 
-#: scripts/ui/hud.gd:2387
+#: scripts/ui/hud.gd:2390
 msgid "%s | Ödül: +%d TL, +%d Saygı"
 msgstr ""
 
-#: scripts/ui/hud.gd:2387
+#: scripts/ui/hud.gd:2390
 msgid "Çekildi"
 msgstr ""
 
-#: scripts/ui/hud.gd:2387
+#: scripts/ui/hud.gd:2390
 msgid "Kapak Çek!"
 msgstr ""
 
-#: scripts/ui/hud.gd:2391
+#: scripts/ui/hud.gd:2394
 msgid "Davetlisin."
 msgstr ""
 
-#: scripts/ui/hud.gd:2391
+#: scripts/ui/hud.gd:2394
 msgid "Davetiye: Gece Ligi'nde ilk üç."
 msgstr ""
 
-#: scripts/ui/hud.gd:2391
+#: scripts/ui/hud.gd:2394
 msgid "Çöle git"
 msgstr ""
 
-#: scripts/ui/hud.gd:2392
-#: scripts/ui/hud.gd:2396
+#: scripts/ui/hud.gd:2395
+#: scripts/ui/hud.gd:2399
 msgid "Piste git"
 msgstr ""
 
-#: scripts/ui/hud.gd:2395
+#: scripts/ui/hud.gd:2398
 msgid "Ayak %d/%d, sezonda %d. sıradasın. %s"
 msgstr ""
 
-#: scripts/ui/hud.gd:2399
+#: scripts/ui/hud.gd:2402
 msgid " [KAZANILDI]"
 msgstr ""
 
-#: scripts/ui/hud.gd:2399
+#: scripts/ui/hud.gd:2402
 msgid "%s\nGiriş: %d TL | Birincilik: %d TL | Etap: %d"
 msgstr ""
 
-#: scripts/ui/hud.gd:2402
+#: scripts/ui/hud.gd:2405
 msgid "Sokak saygınlığın — %d"
 msgstr ""
 
-#: scripts/ui/hud.gd:2402
+#: scripts/ui/hud.gd:2405
 msgid "Ekipleri yenerek ve dergi kapağı çekerek saygı kazan. Yeterli saygıda ruhsatına yarış açılır."
 msgstr ""
 
-#: scripts/ui/hud.gd:2411
+#: scripts/ui/hud.gd:2414
 msgid "%s — Patron: %s"
 msgstr ""
 
-#: scripts/ui/hud.gd:2412
+#: scripts/ui/hud.gd:2415
 msgid "%s | Gereken saygı: %d | Ruhsatına: %d%s"
 msgstr ""
 
-#: scripts/ui/hud.gd:2413
+#: scripts/ui/hud.gd:2416
 msgid "Bahis (%d TL)"
 msgstr ""
 
-#: scripts/ui/hud.gd:2416
+#: scripts/ui/hud.gd:2419
 msgid "RUHSATINA YARIŞ!"
 msgstr ""
 
-#: scripts/ui/hud.gd:2422
+#: scripts/ui/hud.gd:2425
 msgid "Yatak — Saat %s"
 msgstr ""
 
-#: scripts/ui/hud.gd:2424
+#: scripts/ui/hud.gd:2427
 msgid "Uyu ve günü bitir"
 msgstr ""
 
-#: scripts/ui/hud.gd:2424
+#: scripts/ui/hud.gd:2427
 msgid "Sabah 07:00’de tam enerjiyle uyanırsın. Bugünün hesabı kapanır."
 msgstr ""
 
-#: scripts/ui/hud.gd:2424
+#: scripts/ui/hud.gd:2427
 msgid "Gün daha yeni başladı sayılır, emin misin?"
 msgstr ""
 
-#: scripts/ui/hud.gd:2424
+#: scripts/ui/hud.gd:2427
 msgid "Uyu"
 msgstr ""
 
-#: scripts/ui/hud.gd:2425
+#: scripts/ui/hud.gd:2428
 msgid "Biraz kestir"
 msgstr ""
 
-#: scripts/ui/hud.gd:2425
+#: scripts/ui/hud.gd:2428
 msgid "Süre: %d dk | Enerji: +%d"
 msgstr ""
 
-#: scripts/ui/hud.gd:2425
+#: scripts/ui/hud.gd:2428
 msgid "Kestir"
 msgstr ""
 
-#: scripts/ui/hud.gd:2480
+#: scripts/ui/hud.gd:2483
 msgid "Sabaha kadar ayaktaydın"
 msgstr ""
 
-#: scripts/ui/hud.gd:2480
+#: scripts/ui/hud.gd:2483
 msgid "Hiç uyumadan sabahı ettin. Biraz yorgun başlıyorsun."
 msgstr ""
 
-#: scripts/ui/hud.gd:2481
+#: scripts/ui/hud.gd:2484
 msgid "Yorgunluktan sızdın"
 msgstr ""
 
-#: scripts/ui/hud.gd:2481
+#: scripts/ui/hud.gd:2484
 msgid "Gece ayakta kalamadın, komşular seni eve taşıdı. Neyse ki dükkanlar zaten kapalıydı."
 msgstr ""
 
-#: scripts/ui/hud.gd:2482
+#: scripts/ui/hud.gd:2485
 msgid "Açlıktan bayıldın"
 msgstr ""
 
-#: scripts/ui/hud.gd:2482
+#: scripts/ui/hud.gd:2485
 msgid "Gece aç karnına yığıldın, komşular seni eve taşıdı. Neyse ki dükkanlar zaten kapalıydı."
 msgstr ""
 
-#: scripts/ui/hud.gd:2487
+#: scripts/ui/hud.gd:2490
 msgid "Bayıldın!"
 msgstr ""
 
-#: scripts/ui/hud.gd:2488
+#: scripts/ui/hud.gd:2491
 msgid "Açlıktan gözün karardı, yere yığıldın. Mahalleli seni eve taşıdı."
 msgstr ""
 
-#: scripts/ui/hud.gd:2488
+#: scripts/ui/hud.gd:2491
 msgid "Yorgunluktan yere yığıldın. Mahalleli seni eve taşıdı."
 msgstr ""
 
-#: scripts/ui/hud.gd:2489
+#: scripts/ui/hud.gd:2492
 msgid "%s ile %s arasında baygındın."
 msgstr ""
 
-#: scripts/ui/hud.gd:2491
+#: scripts/ui/hud.gd:2494
 msgid "Sen yokken"
 msgstr ""
 
-#: scripts/ui/hud.gd:2498
+#: scripts/ui/hud.gd:2501
 msgid "Gün Sonu — %s %d, Yıl %d"
 msgstr ""
 
-#: scripts/ui/hud.gd:2504
+#: scripts/ui/hud.gd:2507
 msgid "Gelirler"
 msgstr ""
 
-#: scripts/ui/hud.gd:2505
+#: scripts/ui/hud.gd:2508
 msgid "Tamir (%d iş)"
 msgstr ""
 
-#: scripts/ui/hud.gd:2505
+#: scripts/ui/hud.gd:2508
 msgid "Araç ve parça satışı"
 msgstr ""
 
-#: scripts/ui/hud.gd:2505
+#: scripts/ui/hud.gd:2508
 msgid "Yarış"
 msgstr ""
 
-#: scripts/ui/hud.gd:2505
+#: scripts/ui/hud.gd:2508
 msgid "İşletmeler"
 msgstr ""
 
-#: scripts/ui/hud.gd:2509
+#: scripts/ui/hud.gd:2512
 msgid "%s: %+d TL"
 msgstr ""
 
-#: scripts/ui/hud.gd:2510
+#: scripts/ui/hud.gd:2513
 msgid "Giderler"
 msgstr ""
 
-#: scripts/ui/hud.gd:2511
+#: scripts/ui/hud.gd:2514
 msgid "Kira ve faturalar"
 msgstr ""
 
-#: scripts/ui/hud.gd:2511
+#: scripts/ui/hud.gd:2514
 msgid "Çırak ücreti"
 msgstr ""
 
-#: scripts/ui/hud.gd:2511
+#: scripts/ui/hud.gd:2514
 msgid "Yedek parça"
 msgstr ""
 
-#: scripts/ui/hud.gd:2511
+#: scripts/ui/hud.gd:2514
 msgid "Yemek ve yakıt"
 msgstr ""
 
-#: scripts/ui/hud.gd:2514
+#: scripts/ui/hud.gd:2517
 msgid "Günün karı"
 msgstr ""
 
-#: scripts/ui/hud.gd:2514
+#: scripts/ui/hud.gd:2517
 msgid "Günün zararı"
 msgstr ""
 
-#: scripts/ui/hud.gd:2525
+#: scripts/ui/hud.gd:2528
 msgid "%+d TL"
 msgstr ""
 
