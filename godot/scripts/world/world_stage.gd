@@ -40,6 +40,7 @@ var nearby_race_start: bool = false
 var nearby_vehicle_uid: String = ""
 
 var arrange_mode: bool = false
+var paused: bool = false
 var selected_arrange_id: String = ""
 var selected_arrange_rot: int = 0
 var dyno_anim_timer: float = 0.0
@@ -363,6 +364,8 @@ func _init_living_world() -> void:
 			critters.append({"x": randf() * w_px, "y": randf() * h_px, "vx": randf_range(-18.0, 18.0), "vy": randf_range(-14.0, 14.0), "color": bcols[i % bcols.size()], "phase": randf() * 6.28})
 
 func _process(delta: float) -> void:
+	if paused:
+		return
 	_anim_clock += delta
 	if _portal_cooldown > 0.0: _portal_cooldown -= delta
 	if dyno_anim_timer > 0.0:

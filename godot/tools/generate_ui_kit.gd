@@ -408,6 +408,14 @@ func _icons() -> void:
 	I(); E(10, 5, 3.6, 3.6, Color("#f28a3a")); R(1, 11, 14, 3, Color("#e3b368")); R(1, 11, 14, 1, up(Color("#e3b368"), 0.4))
 	R(5, 3, 3, 9, grn); R(2, 6, 2, 3, grn); R(3, 8, 2, 1, grn); R(9, 5, 2, 3, grn); R(8, 7, 2, 1, grn); R(5, 3, 1, 9, up(grn, 0.4))
 	ico("desert")
+	# GitHub simgesi (koyu yuvarlak rozet üstünde krem kedi silueti)
+	var gh := Color("#2a2d38")
+	I(); E(7.5, 7.5, 6.2, 6.2, gh); E(7.0, 6.5, 5.2, 5.0, up(gh, 0.14))
+	P(5, 3, CREAM); P(10, 3, CREAM)
+	R(5, 4, 2, 2, CREAM); R(9, 4, 2, 2, CREAM)
+	R(4, 5, 8, 4, CREAM); R(5, 9, 6, 1, CREAM)
+	R(6, 10, 4, 4, CREAM); P(5, 11, CREAM); P(4, 11, CREAM); P(3, 10, CREAM)
+	ico("github")
 func _clear(x: int, y: int, w: int, h: int) -> void:
 	for yy in range(y, y + h):
 		for xx in range(x, x + w): im.set_pixel(xx, yy, Color(0, 0, 0, 0))

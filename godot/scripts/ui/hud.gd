@@ -66,9 +66,11 @@ var _toast_icon: TextureRect
 var _title_career: HFlowContainer
 var _title_left: VBoxContainer
 var _title_board: PanelContainer
+var _title_update_btn: Button = null
 var _title_anim_t: float = -1.0
 var _from_title: bool = false  ## Ayarlar giriş ekranından açıldı, kapanınca oraya dönülür
 var _dark: bool = false        ## Açık pencere koyu (yarış/yeraltı) görünümde mi
+var _auto_update_checked: bool = false
 var _update_checking: bool = false
 var _update_info: Dictionary = {}
 var _upd_req: HTTPRequest = null
@@ -124,6 +126,7 @@ func _ready() -> void:
 	get_viewport().size_changed.connect(_fit_root)
 	_refresh_hud()
 	_set_paused(true)
+	_auto_check_updates()
 	if not _intro_played and intro_player:
 		_intro_played = true
 		_start_intro_playback()
@@ -292,8 +295,13 @@ func _update_calm(delta: float) -> void:
 
 func _set_paused(p: bool) -> void:
 	GameState.time_paused = p
-	if world_stage and world_stage.player:
-		world_stage.player.input_blocked = p
+	if world_stage:
+		var title_live: bool = title_overlay != null and title_overlay.visible
+		var story_live: bool = story_scene != null and story_scene.visible
+		var pit_live: bool = world_stage.race_session != null and world_stage.race_session.pit != null and world_stage.race_session.pit.busy()
+		world_stage.paused = p and not title_live and not story_live and not pit_live
+		if world_stage.player:
+			world_stage.player.input_blocked = p
 
 ## Arayüz boyutu: kök küçültülüp büyütülür, pencereler ekrana sığacak kadar kalır.
 func _fit_root() -> void:
@@ -715,6 +723,15 @@ func _build_title_screen(root: Control) -> void:
 	tag_p.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	tag_p.add_child(UiKit.label("KASABA HAYATI • GARAJ • SOKAK YARIŞI", UiKit.F, UiKit.CREAM))
 	left.add_child(tag_p)
+	var gh_row := UiKit.row(8)
+	gh_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	left.add_child(gh_row)
+	var gh_btn := UiKit.button(Loc.f("GitHub • v%s", [UpdateChecker.current_version()]), "cream", func():
+		RetroAudio.click()
+		OS.shell_open(UpdateChecker.REPO_URL), "github")
+	gh_btn.tooltip_text = UpdateChecker.REPO_URL
+	gh_btn.custom_minimum_size = Vector2(0, 40)
+	gh_row.add_child(gh_btn)
 
 	var board := UiKit.panel("board")
 	board.custom_minimum_size = Vector2(440, 0)
@@ -740,6 +757,16 @@ func _build_title_screen(root: Control) -> void:
 	_title_career.alignment = FlowContainer.ALIGNMENT_CENTER
 	v.add_child(_title_career)
 	v.add_child(UiKit.rule())
+
+	_title_update_btn = UiKit.button("Güncelle", "green", func():
+		_from_title = true
+		_open_settings_modal()
+		_start_update_download()
+		_scroll_modal_bottom(), "globe")
+	_title_update_btn.custom_minimum_size = Vector2(0, 46)
+	_title_update_btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	_title_update_btn.visible = false
+	v.add_child(_title_update_btn)
 
 	var new_btn := UiKit.button("Yeni Kariyer", "gold", func(): _from_title = true; _open_new_career(), "wrench")
 	var set_btn := UiKit.button("Ayarlar", "cream", func(): _from_title = true; _open_settings_modal(), "gear")
@@ -834,6 +861,11 @@ func _refresh_title() -> void:
 		Loc.money(int(GameState.s.get("money", 3500))),
 		Loc.f("Ekonomi: %s", [Economy.level()["name"]])
 	]: _title_career.add_child(UiKit.chip(t))
+	if _title_update_btn and is_instance_valid(_title_update_btn):
+		var has_upd: bool = bool(_update_info.get("ok", false)) and bool(_update_info.get("has_update", false))
+		_title_update_btn.visible = has_upd
+		if has_upd:
+			_title_update_btn.text = Loc.f("Güncelle (%s)", [str(_update_info.get("latest", ""))])
 
 func _open_inventory_modal() -> void:
 	_open_modal("Çanta", "board", "bag")
@@ -1785,6 +1817,26 @@ func _open_settings_modal() -> void:
 	var notes_url: String = str(_update_info.get("release_url", "")) if bool(_update_info.get("ok", false)) else UpdateChecker.release_notes_url()
 	_add_row_card("Güncelleme Notları", "GitHub üzerindeki ilgili sürüm sayfasını ve değişiklik notlarını açar.", "Güncelleme Notları", func(): UpdateChecker.open_release_notes(notes_url), false, "", Callable(), UiKit.icon_tex("report"))
 
+func _auto_check_updates() -> void:
+	if _auto_update_checked or _update_checking or (_upd_req != null and is_instance_valid(_upd_req)): return
+	_auto_update_checked = true
+	_update_checking = true
+	UpdateChecker.check_latest(self, func(info: Dictionary) -> void:
+		_update_checking = false
+		_update_info = info
+		_refresh_title()
+		if modal_overlay.visible and modal_title.text == Loc.t("Ayarlar"):
+			_open_settings_modal()
+		if bool(info.get("ok", false)) and bool(info.get("has_update", false)):
+			GameState.notify(Loc.f("Yeni sürüm mevcut: %s", [str(info.get("latest", ""))]), "good")
+	)
+
+func _scroll_modal_bottom() -> void:
+	await get_tree().process_frame
+	await get_tree().process_frame
+	if is_instance_valid(_modal_scroll):
+		_modal_scroll.scroll_vertical = int(_modal_scroll.get_v_scroll_bar().max_value)
+
 func _check_for_updates() -> void:
 	if _update_checking or (_upd_req != null and is_instance_valid(_upd_req)): return
 	_update_checking = true
@@ -1793,6 +1845,7 @@ func _check_for_updates() -> void:
 	UpdateChecker.check_latest(self, func(info: Dictionary) -> void:
 		_update_checking = false
 		_update_info = info
+		_refresh_title()
 		if modal_overlay.visible and modal_title.text == Loc.t("Ayarlar"):
 			_open_settings_modal()
 		if bool(info.get("ok", false)) and bool(info.get("has_update", false)):
@@ -2237,6 +2290,7 @@ var _race_asked: String = ""   ## yarım kalan final bu ziyarette soruldu mu
 
 func play_story(b: Dictionary) -> void:
 	_set_paused(true)
+	if world_stage: world_stage.paused = false
 	world_stage.gather_cast(b)
 	world_stage.player.scene_lift = 78.0   # kişiler konuşma kutusunun üstünde kalsın
 	story_scene.play(b)

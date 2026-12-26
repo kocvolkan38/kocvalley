@@ -5,6 +5,7 @@ extends RefCounted
 ## - Büyük / çekirdek güncellemelerde kocvalley.apk dosyasını canlı ilerleme çubuğuyla oyun içinden indirip kurulumu başlatır.
 
 const REPO := "kocvolkan38/kocvalley"
+const REPO_URL := "https://github.com/kocvolkan38/kocvalley"
 const API_LATEST := "https://api.github.com/repos/kocvolkan38/kocvalley/releases/latest"
 const RELEASES_URL := "https://github.com/kocvolkan38/kocvalley/releases"
 
@@ -17,7 +18,7 @@ const APK_PATH := "user://update/kocvalley.apk"
 static var active_patch_version: String = ""
 
 static func base_apk_version() -> String:
-	return str(ProjectSettings.get_setting("application/config/version", "1.0.3")).strip_edges()
+	return str(ProjectSettings.get_setting("application/config/version", "1.0.4")).strip_edges()
 
 static func current_version() -> String:
 	return active_patch_version if active_patch_version != "" else base_apk_version()
