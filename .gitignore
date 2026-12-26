@@ -1,0 +1,26 @@
+# Bağımlılıklar ve derleme çıktıları
+node_modules/
+dist/
+*.apk
+*.aab
+*.log
+
+# Godot önbelleği (editör yeniden üretir)
+godot/.godot/
+godot/.import/
+godot/export_credentials.cfg
+
+# Android derleme çıktıları
+android/.gradle/
+android/build/
+android/**/build/
+android/local.properties
+
+# Gizli dosyalar
+.env
+.env.*
+*.keystore
+*.jks
+
+# Sistem
+.DS_Store

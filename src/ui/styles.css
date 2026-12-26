@@ -1,0 +1,837 @@
+:root {
+  --wood-dark: #3b2314;
+  --wood-mid: #6b4125;
+  --wood-light: #9e653a;
+  --parchment: #f5e6c8;
+  --parchment-dark: #e3cca1;
+  --ink: #2b1a0e;
+  --gold: #f0be3c;
+  --green: #3f9c4f;
+  --red: #c93f32;
+  --blue: #3875b5;
+}
+
+* {
+  box-sizing: border-box;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+html,
+body,
+#game-root {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: #1b1613;
+  font-family: 'Courier New', Courier, monospace;
+  color: var(--ink);
+  touch-action: none;
+}
+
+#game-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+}
+
+#ui-layer {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 10;
+}
+
+#ui-layer .interactive {
+  pointer-events: auto;
+}
+
+/* Stardew wooden box aesthetic */
+.kv-box {
+  background: var(--parchment);
+  border: 4px solid var(--wood-dark);
+  box-shadow:
+    inset 0 0 0 3px var(--wood-light),
+    inset 0 0 0 6px var(--parchment-dark),
+    0 6px 18px rgba(0, 0, 0, 0.55);
+  border-radius: 6px;
+}
+
+/* Top HUD */
+.hud-top-left {
+  position: fixed;
+  top: 10px;
+  left: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-width: 260px;
+}
+
+.hud-badge {
+  padding: 6px 10px;
+  font-size: 12px;
+  font-weight: bold;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.hud-top-right {
+  position: fixed;
+  top: 10px;
+  right: 10px;
+  width: 220px;
+  padding: 8px 10px;
+  font-size: 12px;
+}
+
+.hud-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 4px;
+  font-weight: bold;
+}
+
+.hud-money {
+  font-size: 15px;
+  color: #1f5e27;
+  background: #e6d4a8;
+  padding: 2px 6px;
+  border: 2px solid var(--wood-mid);
+  border-radius: 4px;
+  text-align: right;
+  margin: 4px 0;
+}
+
+.bar-wrap {
+  width: 100%;
+  height: 10px;
+  background: #402e20;
+  border: 2px solid var(--wood-dark);
+  border-radius: 3px;
+  overflow: hidden;
+  margin-top: 2px;
+}
+
+.bar-fill {
+  height: 100%;
+  transition: width 0.2s ease;
+}
+
+.bar-energy { background: linear-gradient(90deg, #43b54f, #8be046); }
+.bar-hunger { background: linear-gradient(90deg, #d97a26, #f0b93c); }
+.bar-xp { background: linear-gradient(90deg, #3c82d6, #6ec4ff); }
+.bar-fuel { background: linear-gradient(90deg, #e04f38, #f2a638); }
+
+/* Bottom Toolbar */
+.hud-toolbar {
+  position: fixed;
+  bottom: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  gap: 6px;
+  padding: 6px;
+}
+
+.kv-btn {
+  background: var(--parchment-dark);
+  color: var(--ink);
+  border: 3px solid var(--wood-dark);
+  box-shadow: inset 0 -3px 0 rgba(0, 0, 0, 0.16);
+  border-radius: 5px;
+  padding: 6px 10px;
+  font-family: inherit;
+  font-weight: bold;
+  font-size: 12px;
+  cursor: pointer;
+  transition: transform 0.06s, background 0.1s;
+}
+
+.kv-btn:hover {
+  background: #fff2d6;
+}
+
+.kv-btn:active {
+  transform: translateY(2px);
+}
+
+.kv-btn.primary {
+  background: #4c9c56;
+  color: #fff;
+  border-color: #1f4d25;
+}
+
+.kv-btn.primary:hover {
+  background: #5cb567;
+}
+
+.kv-btn.danger {
+  background: #c44135;
+  color: #fff;
+  border-color: #5c1913;
+}
+
+.kv-btn.warn {
+  background: #d9952b;
+  color: #1f140a;
+  border-color: #6b440e;
+}
+
+.kv-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+/* Action prompt pill */
+.action-prompt {
+  position: fixed;
+  bottom: 68px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 8px 16px;
+  font-weight: bold;
+  font-size: 13px;
+  background: rgba(43, 26, 14, 0.92);
+  color: #ffefc7;
+  border: 3px solid var(--gold);
+  border-radius: 8px;
+  cursor: pointer;
+  z-index: 15;
+  white-space: nowrap;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5);
+}
+
+/* Modal Backdrop & Window */
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(15, 10, 6, 0.65);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 12px;
+  z-index: 30;
+  pointer-events: auto;
+}
+
+.modal-window {
+  width: min(820px, 96vw);
+  max-height: 88vh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.modal-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 10px 14px;
+  background: var(--wood-mid);
+  color: #fff3d6;
+  border-bottom: 4px solid var(--wood-dark);
+}
+
+.modal-header h2 {
+  margin: 0;
+  font-size: 16px;
+}
+
+.modal-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 8px 12px 0;
+  background: var(--parchment-dark);
+  border-bottom: 3px solid var(--wood-mid);
+}
+
+.modal-tab {
+  padding: 6px 12px;
+  border: 3px solid var(--wood-dark);
+  border-bottom: none;
+  border-radius: 6px 6px 0 0;
+  background: #cfa978;
+  font-weight: bold;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.modal-tab.active {
+  background: var(--parchment);
+  transform: translateY(2px);
+}
+
+.modal-body {
+  padding: 12px 14px;
+  overflow-y: auto;
+  flex: 1;
+  font-size: 13px;
+  touch-action: pan-y;
+}
+
+.grid-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(235px, 1fr));
+  gap: 10px;
+}
+
+.card {
+  background: #fcf4e3;
+  border: 3px solid var(--wood-mid);
+  border-radius: 6px;
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.card-title {
+  font-weight: bold;
+  font-size: 13px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+}
+
+.card-meta {
+  font-size: 11px;
+  color: #5c4330;
+  line-height: 1.4;
+}
+
+.tag {
+  display: inline-block;
+  padding: 2px 6px;
+  border-radius: 4px;
+  font-size: 10px;
+  font-weight: bold;
+  background: var(--wood-mid);
+  color: #fff;
+}
+
+.tag.green { background: #317a3d; }
+.tag.red { background: #b5362c; }
+.tag.blue { background: #2c659e; }
+.tag.gold { background: #b87e1a; }
+
+.price-row {
+  display: grid;
+  grid-template-columns: 1.5fr 1fr 1.1fr 0.9fr;
+  gap: 8px;
+  align-items: center;
+  padding: 7px 8px;
+  background: #fcf4e3;
+  border: 2px solid var(--wood-light);
+  border-radius: 5px;
+  margin-bottom: 6px;
+  font-size: 12px;
+}
+
+/* Dialogue box (Stardew bottom style) */
+.dialogue-wrap {
+  position: fixed;
+  bottom: 18px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(720px, 94vw);
+  display: flex;
+  gap: 12px;
+  padding: 12px;
+  z-index: 35;
+  pointer-events: auto;
+}
+
+.dialogue-portrait {
+  width: 84px;
+  height: 84px;
+  border: 4px solid var(--wood-dark);
+  border-radius: 6px;
+  image-rendering: pixelated;
+  flex-shrink: 0;
+  background: #d9b98b;
+}
+
+.dialogue-content {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.dialogue-text {
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+/* Toasts */
+#toast-layer {
+  position: fixed;
+  top: 76px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  z-index: 50;
+  pointer-events: none;
+  align-items: center;
+}
+
+.toast {
+  padding: 8px 14px;
+  border-radius: 6px;
+  border: 3px solid var(--wood-dark);
+  font-size: 12px;
+  font-weight: bold;
+  color: #fff;
+  background: rgba(45, 32, 22, 0.94);
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.45);
+  animation: fadeIn 0.15s ease;
+  max-width: 90vw;
+  text-align: center;
+}
+
+.toast.good { background: #266b33; border-color: #a6f2b3; }
+.toast.warn { background: #9c6216; border-color: #ffe08a; }
+.toast.bad { background: #962720; border-color: #ff9c94; }
+
+@keyframes fadeIn {
+  from { opacity: 0; transform: translateY(-6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+/* Race HUD */
+.race-hud {
+  position: fixed;
+  top: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 8px 18px;
+  background: rgba(25, 16, 22, 0.9);
+  color: #ffefc7;
+  border: 3px solid #ff4757;
+  border-radius: 8px;
+  font-weight: bold;
+  font-size: 14px;
+  text-align: center;
+  z-index: 20;
+}
+
+/* Android / Mobile Touch Controls */
+#touch-layer {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 25;
+}
+
+#touch-layer.hidden {
+  display: none;
+}
+
+.touch-joystick-base {
+  position: fixed;
+  bottom: 24px;
+  left: 22px;
+  width: 124px;
+  height: 124px;
+  border-radius: 50%;
+  background: rgba(43, 26, 14, 0.48);
+  border: 4px solid rgba(245, 230, 200, 0.65);
+  pointer-events: auto;
+  touch-action: none;
+}
+
+.touch-joystick-knob {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 50px;
+  height: 50px;
+  margin-left: -25px;
+  margin-top: -25px;
+  border-radius: 50%;
+  background: rgba(240, 190, 60, 0.85);
+  border: 3px solid var(--wood-dark);
+}
+
+.touch-actions {
+  position: fixed;
+  bottom: 24px;
+  right: 18px;
+  display: grid;
+  grid-template-columns: repeat(2, 62px);
+  gap: 10px;
+  pointer-events: auto;
+}
+
+.touch-btn {
+  width: 62px;
+  height: 62px;
+  border-radius: 50%;
+  border: 4px solid var(--wood-dark);
+  background: rgba(245, 230, 200, 0.86);
+  color: var(--ink);
+  font-family: inherit;
+  font-weight: bold;
+  font-size: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.45);
+  touch-action: none;
+}
+
+.touch-btn:active {
+  transform: scale(0.92);
+  background: var(--gold);
+}
+
+.touch-btn.primary {
+  background: rgba(76, 156, 86, 0.9);
+  color: #fff;
+}
+
+/* Title / Start Overlay */
+.title-screen {
+  position: fixed;
+  inset: 0;
+  background: radial-gradient(circle at center, #3b2a1c 0%, #17110d 100%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 60;
+  pointer-events: auto;
+  padding: 16px;
+}
+
+.title-card {
+  width: min(560px, 94vw);
+  padding: 24px;
+  text-align: center;
+}
+
+.title-card h1 {
+  margin: 0 0 8px;
+  font-size: 32px;
+  font-family: 'Silkscreen', 'Courier New', monospace;
+  color: #5c2e14;
+  text-shadow: 2px 2px 0 #e6b85c;
+  letter-spacing: 2px;
+}
+
+/* Accessibility High-Readability Font Mode (gameaccessibilityguidelines.com) */
+body.accessible-font,
+body.accessible-font button,
+body.accessible-font .kv-box {
+  font-family: 'Nunito', system-ui, -apple-system, sans-serif !important;
+  letter-spacing: 0.2px;
+}
+
+/* === REAL ANDROID SMARTPHONE UI === */
+.android-phone {
+  width: min(390px, 95vw);
+  height: min(700px, 90vh);
+  background: #14161a;
+  border: 6px solid #2b303a;
+  border-radius: 34px;
+  box-shadow:
+    inset 0 0 0 2px #434b59,
+    0 18px 46px rgba(0, 0, 0, 0.78);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  color: #f2f5fa;
+  font-family: 'Nunito', system-ui, sans-serif;
+  animation: phonePop 0.22s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+@keyframes phonePop {
+  from { opacity: 0; transform: translateY(28px) scale(0.94); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+.android-status {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 8px 18px 6px;
+  background: rgba(12, 14, 18, 0.92);
+  font-size: 11px;
+  font-weight: 800;
+  color: #e6ecf5;
+  position: relative;
+}
+
+.android-camera-dot {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: #08090c;
+  border: 2px solid #2c3340;
+  position: absolute;
+  left: 50%;
+  top: 7px;
+  transform: translateX(-50%);
+}
+
+.android-screen {
+  flex: 1;
+  overflow-y: auto;
+  background: linear-gradient(165deg, #1f3d5c 0%, #2f5c6b 45%, #8a5636 100%);
+  display: flex;
+  flex-direction: column;
+  touch-action: pan-y;
+}
+
+.android-screen.app-open {
+  background: #f2f4f8;
+  color: #1f242e;
+}
+
+/* Android Phone Selectable Wallpapers */
+.android-screen.wp-sunset { background: linear-gradient(165deg, #1f3d5c 0%, #2f5c6b 45%, #8a5636 100%); }
+.android-screen.wp-neon { background: linear-gradient(155deg, #12092b 0%, #45156b 48%, #d9269d 100%); }
+.android-screen.wp-forest { background: linear-gradient(160deg, #143627 0%, #276944 55%, #68a347 100%); }
+.android-screen.wp-cyber { background: linear-gradient(160deg, #071929 0%, #0e4a6b 50%, #19c3d6 100%); }
+.android-screen.wp-wood { background: linear-gradient(160deg, #3b2314 0%, #6b4125 55%, #b57a45 100%); }
+.android-screen.wp-dark { background: linear-gradient(160deg, #0d0f14 0%, #1c212b 60%, #2a3140 100%); }
+
+/* Android Phone Selectable Color Themes */
+.android-phone.theme-amoled { border-color: #0b0d12; background: #050608; }
+.android-phone.theme-amoled .android-screen.app-open { background: #14171f; color: #eef2fa; }
+.android-phone.theme-amoled .android-card { background: #1e2330; color: #eef2fa; border-color: #323a4d; }
+.android-phone.theme-amoled .card-meta { color: #b7c2d6; }
+.android-phone.theme-gold { border-color: #b88424; box-shadow: inset 0 0 0 2px #f2cf66, 0 18px 46px rgba(0,0,0,0.78); }
+.android-phone.theme-tuner { border-color: #a828c9; box-shadow: inset 0 0 0 2px #36f5ff, 0 18px 46px rgba(24,0,48,0.85); }
+
+/* Landscape Android Mobile Optimization */
+@media (max-height: 500px) and (orientation: landscape) {
+  .hud-top-right { width: 180px; padding: 5px 8px; font-size: 10px; top: 6px; right: 8px; }
+  .hud-top-left { top: 6px; left: 8px; max-width: 200px; }
+  .hud-badge { padding: 4px 7px; font-size: 10px; }
+  .hud-toolbar { bottom: 6px; padding: 4px; gap: 4px; }
+  .hud-toolbar .kv-btn { padding: 4px 7px; font-size: 10px; }
+  .action-prompt { bottom: 50px; font-size: 11px; padding: 6px 12px; }
+  .touch-joystick-base { width: 104px; height: 104px; bottom: 14px; left: 14px; }
+  .touch-actions { bottom: 14px; right: 14px; grid-template-columns: repeat(2, 54px); gap: 8px; }
+  .touch-btn { width: 54px; height: 54px; font-size: 11px; }
+  .android-phone { height: 92vh; width: min(360px, 85vw); }
+}
+
+.android-clock-widget {
+  text-align: center;
+  padding: 18px 14px 12px;
+  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.45);
+}
+
+.android-clock-big {
+  font-size: 40px;
+  font-weight: 800;
+  line-height: 1;
+}
+
+.android-app-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 14px 10px;
+  padding: 14px 18px;
+}
+
+.android-app-icon {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  background: none;
+  border: none;
+  color: #fff;
+  cursor: pointer;
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 800;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.7);
+  position: relative;
+  transition: transform 0.1s;
+}
+
+.android-app-icon:active {
+  transform: scale(0.9);
+}
+
+.android-icon-tile {
+  width: 58px;
+  height: 58px;
+  border-radius: 16px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 27px;
+  box-shadow: 0 5px 12px rgba(0, 0, 0, 0.36);
+  border: 2px solid rgba(255, 255, 255, 0.25);
+}
+
+.android-badge {
+  position: absolute;
+  top: -3px;
+  right: 12px;
+  background: #e83b3b;
+  color: #fff;
+  font-size: 10px;
+  font-weight: 800;
+  padding: 1px 5px;
+  border-radius: 10px;
+  border: 2px solid #fff;
+}
+
+.android-app-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 14px;
+  background: #1f4f82;
+  color: #fff;
+  font-weight: 800;
+  font-size: 14px;
+  position: sticky;
+  top: 0;
+  z-index: 4;
+}
+
+.android-app-body {
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.android-card {
+  background: #ffffff;
+  border-radius: 12px;
+  padding: 10px 12px;
+  box-shadow: 0 2px 6px rgba(20, 30, 48, 0.09);
+  border: 1px solid #dce2ec;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  color: #1f242e;
+}
+
+.android-nav {
+  display: flex;
+  justify-content: space-around;
+  align-items: center;
+  padding: 8px 16px 10px;
+  background: #0f1116;
+  border-top: 1px solid #262b36;
+}
+
+.android-nav button {
+  background: none;
+  border: none;
+  color: #cfd6e3;
+  font-size: 18px;
+  padding: 4px 22px;
+  border-radius: 12px;
+  cursor: pointer;
+}
+
+.android-nav button:hover {
+  background: rgba(255, 255, 255, 0.1);
+}
+
+/* === VISUAL REFRIGERATOR UI === */
+.fridge-door {
+  background: linear-gradient(180deg, #dff4ff 0%, #c6e8fa 100%);
+  border: 6px solid #7f9fb3;
+  border-radius: 14px;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  box-shadow: inset 0 0 20px rgba(255, 255, 255, 0.75);
+}
+
+.fridge-shelf {
+  background: rgba(255, 255, 255, 0.72);
+  border-bottom: 5px solid #8eb8cf;
+  border-radius: 8px;
+  padding: 8px 10px;
+}
+
+.fridge-shelf-title {
+  font-size: 11px;
+  font-weight: bold;
+  color: #265978;
+  margin-bottom: 6px;
+  text-transform: uppercase;
+}
+
+/* === VISUAL KITCHEN APPLIANCE COUNTER UI === */
+.appliance-bar {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.appliance-btn {
+  padding: 10px 6px;
+  border-radius: 8px;
+  border: 3px solid var(--wood-dark);
+  background: #e8d5b5;
+  font-family: inherit;
+  font-weight: bold;
+  font-size: 12px;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+
+.appliance-btn.active {
+  background: #fff2cc;
+  border-color: #c94e24;
+  box-shadow: 0 0 0 2px #f0be3c;
+}
+
+.appliance-btn.locked {
+  opacity: 0.55;
+  background: #cfc6b8;
+}
+
+@media (max-width: 760px) {
+  .hud-top-right {
+    width: 175px;
+    font-size: 11px;
+    padding: 6px 8px;
+  }
+  .hud-top-left {
+    max-width: 175px;
+  }
+  .hud-toolbar {
+    bottom: 8px;
+    gap: 4px;
+    padding: 4px;
+  }
+  .kv-btn {
+    padding: 5px 7px;
+    font-size: 11px;
+  }
+  .price-row {
+    grid-template-columns: 1fr 1fr;
+  }
+}

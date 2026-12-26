@@ -1,0 +1,316 @@
+extends Node
+## Multi-channel procedural Soundtrack & SFX engine:
+## 4 distinct Daytime Seasonal Stardew-inspired themes + 2000s Underground Night Synth + High-BPM Street Race Breakbeat!
+
+signal track_changed(track_title: String)
+
+const MIX_RATE: float = 11025.0
+
+var muted: bool = false
+var music_muted: bool = false
+var current_track_id: String = ""
+var current_track_title: String = ""
+
+var _player: AudioStreamPlayer
+var _playback: AudioStreamGeneratorPlayback
+# Flat typed voice arrays for zero-allocation, ultra-fast GDScript synthesis!
+const MAX_VOICES: int = 10
+var _v_active: PackedInt32Array
+var _v_wave: PackedInt32Array # 0=sine, 1=square, 2=tri, 3=saw, 4=noise
+var _v_freq: PackedFloat32Array
+var _v_phase: PackedFloat32Array
+var _v_dur: PackedFloat32Array
+var _v_elapsed: PackedFloat32Array
+var _v_vol: PackedFloat32Array
+var _v_delay: PackedFloat32Array
+var _active_count: int = 0
+var _ambient_timer: float = 2.0
+var _music_timer: float = 0.2
+var _music_step: int = 0
+var _traffic_cd: float = 0.0
+
+const TRACKS: Dictionary = {
+	"spring_day": {
+		"title": "İlkbahar Sabahı (Cozy Pastoral)",
+		"step_sec": 0.44,
+		"lead_wave": "triangle",
+		"lead": [261.6, 329.6, 392.0, 493.9, 523.3, 493.9, 392.0, 329.6, 293.7, 349.2, 440.0, 392.0, 329.6, 293.7, 261.6, 0.0],
+		"bass": [130.8, 0.0, 196.0, 0.0, 174.6, 0.0, 196.0, 0.0, 146.8, 0.0, 174.6, 0.0, 196.0, 0.0, 130.8, 0.0],
+		"drums": false
+	},
+	"summer_day": {
+		"title": "Yaz Güneşi (Upbeat Vadi)",
+		"step_sec": 0.34,
+		"lead_wave": "triangle",
+		"lead": [349.2, 440.0, 523.3, 587.3, 523.3, 440.0, 392.0, 440.0, 329.6, 392.0, 493.9, 523.3, 440.0, 392.0, 349.2, 0.0],
+		"bass": [174.6, 174.6, 0.0, 220.0, 130.8, 130.8, 0.0, 196.0, 146.8, 146.8, 0.0, 174.6, 196.0, 0.0, 174.6, 0.0],
+		"drums": false
+	},
+	"autumn_day": {
+		"title": "Sonbahar Esintisi (Nostalgic Waltz)",
+		"step_sec": 0.52,
+		"lead_wave": "sine",
+		"lead": [220.0, 261.6, 329.6, 392.0, 349.2, 329.6, 293.7, 261.6, 246.9, 293.7, 329.6, 261.6, 220.0, 196.0, 220.0, 0.0],
+		"bass": [110.0, 0.0, 164.8, 0.0, 146.8, 0.0, 174.6, 0.0, 123.5, 0.0, 164.8, 0.0, 110.0, 0.0, 110.0, 0.0],
+		"drums": false
+	},
+	"winter_day": {
+		"title": "Kış Sessizliği (Crystalline Bells)",
+		"step_sec": 0.58,
+		"lead_wave": "sine",
+		"lead": [523.3, 0.0, 659.3, 587.3, 523.3, 493.9, 440.0, 0.0, 392.0, 440.0, 523.3, 659.3, 587.3, 523.3, 392.0, 0.0],
+		"bass": [130.8, 0.0, 0.0, 196.0, 110.0, 0.0, 0.0, 164.8, 174.6, 0.0, 0.0, 130.8, 196.0, 0.0, 130.8, 0.0],
+		"drums": false
+	},
+	"underground_night": {
+		"title": "Gece Asfaltı (2000s Underground)",
+		"step_sec": 0.24,
+		"lead_wave": "saw",
+		"lead": [146.8, 0.0, 174.6, 220.0, 0.0, 261.6, 220.0, 174.6, 146.8, 0.0, 196.0, 220.0, 293.7, 261.6, 220.0, 174.6],
+		"bass": [73.4, 73.4, 0.0, 73.4, 87.3, 0.0, 98.0, 0.0, 73.4, 73.4, 0.0, 87.3, 110.0, 0.0, 98.0, 87.3],
+		"drums": true
+	},
+	"street_race": {
+		"title": "Redline Rush (Underground Breakbeat)",
+		"step_sec": 0.16,
+		"lead_wave": "saw",
+		"lead": [293.7, 293.7, 349.2, 440.0, 523.3, 440.0, 349.2, 329.6, 293.7, 349.2, 440.0, 587.3, 523.3, 440.0, 392.0, 349.2],
+		"bass": [73.4, 0.0, 73.4, 73.4, 87.3, 0.0, 98.0, 98.0, 73.4, 0.0, 110.0, 0.0, 98.0, 87.3, 73.4, 65.4],
+		"drums": true
+	},
+	"interior_home": {
+		"title": "Ev Huzuru (Akustik)",
+		"step_sec": 0.56,
+		"lead_wave": "sine",
+		"lead": [329.6, 392.0, 440.0, 392.0, 329.6, 293.7, 261.6, 0.0, 293.7, 329.6, 392.0, 329.6, 261.6, 0.0, 261.6, 0.0],
+		"bass": [130.8, 0.0, 196.0, 0.0, 146.8, 0.0, 130.8, 0.0, 174.6, 0.0, 196.0, 0.0, 130.8, 0.0, 130.8, 0.0],
+		"drums": false
+	},
+	"interior_workshop": {
+		"title": "Sanayi Mesaisi (Atölye Ritmi)",
+		"step_sec": 0.32,
+		"lead_wave": "triangle",
+		"lead": [220.0, 261.6, 293.7, 329.6, 293.7, 261.6, 220.0, 196.0, 220.0, 0.0, 293.7, 329.6, 392.0, 329.6, 293.7, 220.0],
+		"bass": [110.0, 0.0, 110.0, 130.8, 146.8, 0.0, 110.0, 0.0, 110.0, 0.0, 146.8, 164.8, 130.8, 0.0, 110.0, 0.0],
+		"drums": true
+	},
+	"interior_tuner": {
+		"title": "Underground Garaj (NFSU2 Chill Beat)",
+		"step_sec": 0.25,
+		"lead_wave": "saw",
+		"lead": [196.0, 0.0, 233.1, 261.6, 0.0, 293.7, 261.6, 233.1, 196.0, 0.0, 233.1, 311.1, 293.7, 261.6, 233.1, 0.0],
+		"bass": [98.0, 98.0, 0.0, 98.0, 116.5, 0.0, 130.8, 0.0, 98.0, 0.0, 116.5, 0.0, 130.8, 116.5, 98.0, 0.0],
+		"drums": true
+	},
+	"interior_shop": {
+		"title": "Kasaba Çarşısı (Alışveriş)",
+		"step_sec": 0.36,
+		"lead_wave": "triangle",
+		"lead": [392.0, 440.0, 493.9, 523.3, 493.9, 440.0, 392.0, 329.6, 349.2, 392.0, 440.0, 493.9, 523.3, 0.0, 392.0, 0.0],
+		"bass": [196.0, 0.0, 146.8, 0.0, 196.0, 0.0, 164.8, 0.0, 174.6, 0.0, 196.0, 0.0, 130.8, 0.0, 196.0, 0.0],
+		"drums": false
+	},
+	"interior_lokanta": {
+		"title": "Ayşe Lokantası (Sıcak Melodi)",
+		"step_sec": 0.42,
+		"lead_wave": "sine",
+		"lead": [293.7, 329.6, 349.2, 440.0, 392.0, 349.2, 329.6, 293.7, 261.6, 293.7, 349.2, 329.6, 293.7, 0.0, 293.7, 0.0],
+		"bass": [146.8, 0.0, 220.0, 0.0, 174.6, 0.0, 146.8, 0.0, 130.8, 0.0, 174.6, 0.0, 146.8, 0.0, 146.8, 0.0],
+		"drums": false
+	}
+}
+
+func _ready() -> void:
+	_v_active.resize(MAX_VOICES); _v_active.fill(0)
+	_v_wave.resize(MAX_VOICES); _v_wave.fill(0)
+	_v_freq.resize(MAX_VOICES); _v_freq.fill(0.0)
+	_v_phase.resize(MAX_VOICES); _v_phase.fill(0.0)
+	_v_dur.resize(MAX_VOICES); _v_dur.fill(0.0)
+	_v_elapsed.resize(MAX_VOICES); _v_elapsed.fill(0.0)
+	_v_vol.resize(MAX_VOICES); _v_vol.fill(0.0)
+	_v_delay.resize(MAX_VOICES); _v_delay.fill(0.0)
+	_player = AudioStreamPlayer.new()
+	var gen := AudioStreamGenerator.new()
+	gen.mix_rate = MIX_RATE
+	gen.buffer_length = 0.14
+	_player.stream = gen
+	_player.volume_db = -6.0
+	add_child(_player)
+	_player.play()
+	_playback = _player.get_stream_playback() as AudioStreamGeneratorPlayback
+
+func _process(delta: float) -> void:
+	if _traffic_cd > 0.0: _traffic_cd -= delta
+	_fill_audio_buffer()
+
+func _fill_audio_buffer() -> void:
+	if not _playback: return
+	var frames_avail: int = _playback.get_frames_available()
+	if frames_avail <= 64: return
+	var count: int = mini(frames_avail, 512)
+	if muted or _active_count <= 0:
+		var silent := PackedVector2Array()
+		silent.resize(count)
+		silent.fill(Vector2.ZERO)
+		_playback.push_buffer(silent)
+		return
+
+	var buf := PackedVector2Array()
+	buf.resize(count)
+	var dt: float = 1.0 / MIX_RATE
+	var any_left: int = 0
+
+	for vi in range(MAX_VOICES):
+		if _v_active[vi] == 0: continue
+		var wtype: int = _v_wave[vi]
+		var freq: float = _v_freq[vi]
+		var ph: float = _v_phase[vi]
+		var dur: float = _v_dur[vi]
+		var el: float = _v_elapsed[vi]
+		var vol: float = _v_vol[vi]
+		var dly: float = _v_delay[vi]
+		var dph: float = freq * dt
+		var inv_dur: float = 1.0 / maxf(0.001, dur)
+		for i in range(count):
+			if dly > 0.0:
+				dly -= dt
+				continue
+			if el >= dur:
+				break
+			var env: float = (1.0 - el * inv_dur) * vol
+			var s_val: float = 0.0
+			if wtype == 0: s_val = sin(ph * TAU)
+			elif wtype == 1: s_val = 1.0 if (ph - floor(ph)) < 0.5 else -1.0
+			elif wtype == 2: s_val = 4.0 * absf((ph - floor(ph)) - 0.5) - 1.0
+			elif wtype == 3: s_val = 2.0 * (ph - floor(ph)) - 1.0
+			else: s_val = randf_range(-1.0, 1.0)
+			var cur: Vector2 = buf[i]
+			var nv: float = clampf(cur.x + s_val * env, -0.82, 0.82)
+			buf[i] = Vector2(nv, nv)
+			ph += dph
+			el += dt
+		_v_phase[vi] = ph
+		_v_elapsed[vi] = el
+		_v_delay[vi] = dly
+		if el >= dur:
+			_v_active[vi] = 0
+		else:
+			any_left += 1
+
+	_active_count = any_left
+	_playback.push_buffer(buf)
+
+func tone(freq: float, dur: float, wave: String = "square", vol: float = 0.14, delay: float = 0.0) -> void:
+	if muted or freq <= 0.0: return
+	var slot: int = -1
+	for i in range(MAX_VOICES):
+		if _v_active[i] == 0:
+			slot = i; break
+	if slot == -1: return
+	var wt: int = 1
+	if wave == "sine": wt = 0
+	elif wave == "triangle": wt = 2
+	elif wave == "saw": wt = 3
+	elif wave == "noise": wt = 4
+	_v_active[slot] = 1
+	_v_wave[slot] = wt
+	_v_freq[slot] = freq
+	_v_phase[slot] = 0.0
+	_v_dur[slot] = maxf(0.02, dur)
+	_v_elapsed[slot] = 0.0
+	_v_vol[slot] = vol
+	_v_delay[slot] = delay
+	_active_count += 1
+
+func update_ambient(scene_id: String, is_night: bool, dt: float, is_racing: bool = false) -> void:
+	if muted: return
+	var season: String = str(GameState.s.get("season", "spring"))
+	var target_track: String = "street_race" if is_racing else ""
+	if target_track == "":
+		if scene_id == "home_interior": target_track = "interior_home"
+		elif scene_id in ["repair_shop", "home_garage", "parts_shop_interior", "rival_hasan", "rival_simsek", "junk_shack_interior"]: target_track = "interior_workshop"
+		elif scene_id.begins_with("tuner_"): target_track = "interior_tuner"
+		elif scene_id == "restaurant_interior": target_track = "interior_lokanta"
+		elif scene_id in ["market_interior", "gas_station_shop", "barber_interior", "clothes_interior", "shoes_interior", "furniture_interior", "appliances_interior"]: target_track = "interior_shop"
+		else: target_track = "underground_night" if is_night else (season + "_day")
+	if target_track != current_track_id and TRACKS.has(target_track):
+		current_track_id = target_track
+		current_track_title = str(TRACKS[target_track]["title"])
+		_music_step = 0
+		track_changed.emit(current_track_title)
+
+	if not music_muted and TRACKS.has(current_track_id):
+		_music_timer -= dt
+		if _music_timer <= 0.0:
+			var tr: Dictionary = TRACKS[current_track_id]
+			var lead_arr: Array = tr["lead"]
+			var bass_arr: Array = tr["bass"]
+			var idx: int = _music_step % lead_arr.size()
+			var step_s: float = float(tr["step_sec"])
+			var lf: float = float(lead_arr[idx])
+			var bf: float = float(bass_arr[idx])
+			if lf > 0.0:
+				tone(lf, step_s * 0.85, str(tr["lead_wave"]), 0.042 if tr["lead_wave"] == "saw" else 0.052)
+			if bf > 0.0:
+				tone(bf, step_s * 0.9, "triangle", 0.068)
+			if bool(tr["drums"]):
+				if idx % 4 == 0: tone(62.0, 0.09, "sine", 0.11) # Kick
+				if idx % 4 == 2: tone(180.0, 0.07, "noise", 0.055) # Snare
+				if idx % 2 == 1: tone(6000.0, 0.03, "noise", 0.022) # Hi-hat
+			_music_step += 1
+			_music_timer = step_s
+
+	_ambient_timer -= dt
+	if _ambient_timer > 0.0: return
+	if scene_id in ["industrial_zone", "repair_shop", "rival_hasan", "rival_simsek"]:
+		_ambient_timer = randf_range(2.8, 6.2)
+		var r := randf()
+		if r < 0.36:
+			tone(185.0, 0.06, "saw", 0.035, 0.0); tone(215.0, 0.06, "saw", 0.035, 0.08)
+		elif r < 0.68:
+			tone(randf_range(740.0, 980.0), 0.09, "triangle", 0.035, 0.0)
+		else:
+			tone(100.0, 0.28, "noise", 0.025)
+	elif scene_id == "town_center":
+		_ambient_timer = randf_range(2.6, 5.6)
+		if not is_night and randf() < 0.55:
+			var b := randf_range(1350.0, 1800.0)
+			tone(b, 0.07, "sine", 0.034, 0.0); tone(b * 1.22, 0.09, "sine", 0.034, 0.08)
+		elif is_night:
+			tone(3200.0, 0.04, "sine", 0.022, 0.0); tone(3200.0, 0.04, "sine", 0.022, 0.07)
+	elif scene_id in ["valley_highway", "home_yard"]:
+		_ambient_timer = randf_range(2.4, 5.2)
+		if is_night:
+			tone(3100.0, 0.05, "sine", 0.024, 0.0); tone(3150.0, 0.05, "sine", 0.024, 0.07)
+		else:
+			var f := randf_range(1480.0, 2000.0)
+			tone(f, 0.07, "sine", 0.034, 0.0); tone(f * 1.18, 0.08, "sine", 0.034, 0.09)
+	else:
+		_ambient_timer = 3.0
+
+func play_traffic_pass(prox: float) -> void:
+	if muted or _traffic_cd > 0.0: return
+	_traffic_cd = 1.65
+	tone(75.0 + prox * 24.0, 0.30, "triangle", clampf(prox * 0.065, 0.015, 0.065))
+
+func play_pet_sound(kind: String) -> void:
+	if kind == "cat":
+		tone(620.0, 0.09, "triangle", 0.12, 0.0); tone(820.0, 0.12, "triangle", 0.12, 0.08); tone(540.0, 0.12, "triangle", 0.08, 0.18)
+	else:
+		tone(240.0, 0.08, "saw", 0.10, 0.0); tone(180.0, 0.09, "saw", 0.08, 0.06); tone(260.0, 0.08, "saw", 0.10, 0.18)
+
+func play_dyno_rev() -> void:
+	for i in range(10):
+		tone(90.0 + float(i) * 38.0, 0.16, "saw", 0.11, float(i) * 0.13)
+
+func click() -> void: tone(540.0, 0.05, "square", 0.09)
+func cash() -> void: tone(880.0, 0.08, "triangle", 0.16, 0.0); tone(1174.0, 0.14, "triangle", 0.18, 0.07)
+func wrench() -> void: tone(320.0, 0.06, "saw", 0.11, 0.0); tone(460.0, 0.07, "square", 0.09, 0.08)
+func level_up() -> void:
+	var notes := [523.0, 659.0, 784.0, 1046.0]
+	for i in range(notes.size()): tone(notes[i], 0.14, "triangle", 0.18, i * 0.09)
+func engine_start() -> void: tone(95.0, 0.15, "saw", 0.12, 0.0); tone(135.0, 0.22, "saw", 0.12, 0.12)
+func crash() -> void: tone(85.0, 0.18, "saw", 0.20, 0.0); tone(55.0, 0.20, "square", 0.16, 0.05)
+func eat() -> void: tone(420.0, 0.06, "triangle", 0.12, 0.0); tone(520.0, 0.06, "triangle", 0.12, 0.08); tone(620.0, 0.08, "triangle", 0.12, 0.16)
+func door() -> void: tone(240.0, 0.07, "triangle", 0.10, 0.0); tone(310.0, 0.08, "triangle", 0.10, 0.06)
+func race_beep(go: bool = false) -> void: tone(980.0 if go else 440.0, 0.25 if go else 0.12, "square", 0.16)

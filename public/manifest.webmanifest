@@ -1,0 +1,10 @@
+{
+  "name": "KocValley",
+  "short_name": "KocValley",
+  "description": "KoçVadisi kasabasında tamirci dükkanı işletme ve oto ticaret pixel-art RPG",
+  "start_url": "./",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#1e1a17",
+  "theme_color": "#5c3b23"
+}
