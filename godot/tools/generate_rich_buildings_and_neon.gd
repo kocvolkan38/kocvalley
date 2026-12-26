@@ -430,9 +430,8 @@ func _gen_all_21_buildings() -> void:
 	_draw_garage_bay(im, 50, 74, 62, 56, true, Color("#8894a3"))
 	_draw_door(im, 18, 92, 20, 38, Color("#7d4a28"), true)
 	_draw_window(im, 118, 80, 22, 20, true, Color.TRANSPARENT, false)
-	# Nazar boncuğu & Turkish flag & exterior mechanic props!
+	# Nazar boncuğu & exterior mechanic props (bayrak yok — art_style.md §5)
 	_circle(im, 81, 66, 4, Color("#1b4fc2")); _circle(im, 81, 66, 2, Color.WHITE); _px(im, 81, 66, Color("#121a30"))
-	_draw_tr_flag(im, 39, 64)
 	_draw_tire_stack(im, 116, 124)
 	_draw_oil_drum(im, 131, 116, Color("#c9382c"))
 	_draw_potted_plant(im, 4, 118, Color("#ff6b6b"))
@@ -699,7 +698,6 @@ func _gen_all_21_buildings() -> void:
 	_draw_door(im, 66, 86, 28, 44, Color("#6b3c1f"), true)
 	_draw_window(im, 20, 82, 26, 24, true, Color("#3f6e49"), true)
 	_draw_window(im, 114, 82, 26, 24, true, Color("#3f6e49"), true)
-	_draw_tr_flag(im, 112, 28)
 	_save_building("b_townhall", im)
 
 	# 17. OYUNCU EVİ (Cozy Stardew Valley Farmhouse!)

@@ -1,6 +1,9 @@
 extends Control
 class_name DynoGraphWidget
-## Live animated SLRR-style Dyno HP & Torque RPM graph widget!
+## Dyno ekranı: güç ve tork eğrileri canlı çizilir.
+
+const HP_COL := Color("#36f5ff")
+const NM_COL := Color("#ff9f43")
 
 var peak_hp: float = 120.0
 var peak_nm: float = 150.0
@@ -23,38 +26,24 @@ func _process(delta: float) -> void:
 		queue_redraw()
 
 func _draw() -> void:
-	var r := Rect2(Vector2.ZERO, size)
-	draw_rect(r, Color("#12161f"))
-	draw_rect(r, Color("#36f5ff"), false, 2.0)
-
-	# Grid lines
-	for i in range(1, 5):
-		var y := size.y * float(i) / 5.0
-		draw_line(Vector2(0, y), Vector2(size.x, y), Color(1, 1, 1, 0.09), 1.0)
-	for j in range(1, 8):
-		var x := size.x * float(j) / 8.0
-		draw_line(Vector2(x, 0), Vector2(x, size.y), Color(1, 1, 1, 0.09), 1.0)
-
-	# Draw HP (cyan) and Torque (orange) curves up to _progress
-	var steps := 24
+	draw_style_box(UiKit.box("inset_dark"), Rect2(Vector2.ZERO, size))
+	var area := Rect2(16, 36, size.x - 32.0, size.y - 64.0)
+	for i in range(5): draw_rect(Rect2(area.position.x, roundf(area.position.y + area.size.y * i / 4.0), area.size.x, 2), Color(1, 1, 1, 0.07))
+	for j in range(8): draw_rect(Rect2(roundf(area.position.x + area.size.x * j / 7.0), area.position.y, 2, area.size.y), Color(1, 1, 1, 0.07))
+	# Eğriler 4 piksellik basamaklarla çizilir
 	var max_val := maxf(300.0, maxf(peak_hp, peak_nm) * 1.15)
-	var hp_pts := PackedVector2Array()
-	var nm_pts := PackedVector2Array()
-	var max_idx := maxi(1, int(round(float(steps) * _progress)))
-	for i in range(max_idx + 1):
-		var t: float = float(i) / float(steps) # 0..1 RPM (1000..8000)
-		var hp_curve: float = sin(clampf(t * 1.18, 0.0, 1.0) * PI * 0.62) * peak_hp
-		var nm_curve: float = sin(clampf(t * 1.35 + 0.15, 0.0, 1.0) * PI * 0.65) * peak_nm
-		var px: float = 16.0 + t * (size.x - 32.0)
-		var py_hp: float = size.y - 18.0 - (hp_curve / max_val) * (size.y - 36.0)
-		var py_nm: float = size.y - 18.0 - (nm_curve / max_val) * (size.y - 36.0)
-		hp_pts.append(Vector2(px, py_hp))
-		nm_pts.append(Vector2(px, py_nm))
-
-	if hp_pts.size() >= 2:
-		draw_polyline(hp_pts, Color("#36f5ff"), 3.0)
-		draw_polyline(nm_pts, Color("#ff9f43"), 2.5)
-
-	var f := ThemeDB.fallback_font
-	draw_string(f, Vector2(12, 18), "DYNO: %d HP (Mavi)  |  %d Nm (Turuncu)" % [int(peak_hp), int(peak_nm)], HORIZONTAL_ALIGNMENT_LEFT, size.x - 24, 12, Color("#e6f7ff"))
-	draw_string(f, Vector2(12, size.y - 5), "1000 RPM                                                 8000 RPM", HORIZONTAL_ALIGNMENT_LEFT, size.x - 24, 10, Color("#8ea2b8"))
+	var cols: int = int(area.size.x / 4.0)
+	for i in range(int(cols * _progress)):
+		var t: float = float(i) / cols
+		for q in [[sin(clampf(t * 1.35 + 0.15, 0.0, 1.0) * PI * 0.65) * peak_nm, NM_COL], [sin(clampf(t * 1.18, 0.0, 1.0) * PI * 0.62) * peak_hp, HP_COL]]:
+			var y: float = area.end.y - roundf(q[0] / max_val * area.size.y / 4.0) * 4.0
+			draw_rect(Rect2(area.position.x + i * 4.0, y, 4, 4), q[1])
+			draw_rect(Rect2(area.position.x + i * 4.0, y + 4, 4, area.end.y - y - 4), Color(q[1], 0.06))
+	draw_rect(Rect2(16, 14, 12, 12), HP_COL)
+	var hp_text: String = Loc.f("%d HP", [int(peak_hp)])
+	UiKit.draw_text(self, Vector2(36, 27), hp_text, 16, HP_COL)
+	var nx: float = maxf(136.0, 36.0 + PixelFont.width(hp_text) * 2 + 18.0)
+	draw_rect(Rect2(nx, 14, 12, 12), NM_COL)
+	UiKit.draw_text(self, Vector2(nx + 20, 27), Loc.f("%d Nm", [int(peak_nm)]), 16, NM_COL)
+	UiKit.draw_text(self, Vector2(16, size.y - 10), Loc.f("%d dev/dk", [1000]), 16, UiKit.NIGHT_SOFT)
+	UiKit.draw_text(self, Vector2(16, size.y - 10), Loc.f("%d dev/dk", [8000]), 16, UiKit.NIGHT_SOFT, HORIZONTAL_ALIGNMENT_RIGHT, size.x - 32)

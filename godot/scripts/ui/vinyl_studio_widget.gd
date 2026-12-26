@@ -1,14 +1,11 @@
 extends Control
 class_name VinylStudioWidget
-## Interactive NFS Underground 2 / Forza-style LAYERED VINYL DESIGNER!
-## Players stack unlimited custom vinyl layers on their vehicle (12 shapes, 14 colors,
-## X/Y position, scale, rotation, opacity, reorder Up/Down, duplicate, delete)
-## and see the live top-down preview immediately — then drive it in the open world!
+## Katmanlı vinil tasarımı: 12 desen, 12 renk, konum, ölçek, açı, saydamlık ve katman sırası.
 
 const SHAPES: Array = [
 	{"id": "twin_stripes", "name": "Çift Yarış Şeridi"},
 	{"id": "center_stripe", "name": "Merkez Şerit"},
-	{"id": "side_slash", "name": "2F2F Drift Şeridi"},
+	{"id": "side_slash", "name": "Drift Şeridi"},
 	{"id": "flame", "name": "Yan Alev Deseni"},
 	{"id": "tribal", "name": "Tribal Dalga"},
 	{"id": "lightning", "name": "Şimşek"},
@@ -118,7 +115,7 @@ func _layers() -> Array:
 	return vehicle["tunerMods"]["vinylLayers"]
 
 func _build() -> void:
-	for ch in get_children(): ch.queue_free()
+	UiKit.clear(self)
 	var root_vb := VBoxContainer.new()
 	root_vb.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	root_vb.add_theme_constant_override("separation", 8)
@@ -138,17 +135,16 @@ func _build() -> void:
 
 	# Left Column: Layer Stack + Add Button
 	var left_vb := VBoxContainer.new()
-	left_vb.custom_minimum_size = Vector2(265, 0)
+	left_vb.custom_minimum_size = Vector2(330, 0)
 	left_vb.add_theme_constant_override("separation", 5)
 	split.add_child(left_vb)
 
-	var add_btn := Button.new()
-	add_btn.text = "+ Yeni Vinil Katmanı Ekle (150 TL)"
+	var add_btn := UiKit.button(Loc.f("+ Katman ekle: %d TL", [Economy.cost(150)]), "green")
 	add_btn.pressed.connect(func():
-		if int(GameState.s["money"]) < 150:
-			GameState.notify("Yeni vinil katmanı için 150 TL gerekli!", "bad")
+		if int(GameState.s["money"]) < Economy.cost(150):
+			GameState.notify(Loc.f("Yeni vinil katmanı için %d TL gerekli!", [Economy.cost(150)]), "bad")
 			return
-		GameState.s["money"] = int(GameState.s["money"]) - 150
+		GameState.s["money"] = int(GameState.s["money"]) - Economy.cost(150)
 		_layers().append({"shape": "twin_stripes", "color": "#00f0ff", "x": 0.0, "y": 0.0, "scaleX": 1.0, "scaleY": 1.0, "rot": 0.0, "alpha": 0.92, "visible": true})
 		selected_idx = _layers().size() - 1
 		RetroAudio.cash()
@@ -184,42 +180,37 @@ func _shape_name(sid: String) -> String:
 	return sid
 
 func _rebuild_controls() -> void:
-	for ch in _layer_list.get_children(): ch.queue_free()
-	for ch in _props_box.get_children(): ch.queue_free()
+	UiKit.clear(_layer_list)
+	UiKit.clear(_props_box)
 	var layers: Array = _layers()
 
 	if layers.is_empty():
-		var el := Label.new()
-		el.text = "Henüz vinil katmanı yok.\nYukarıdan '+ Yeni Vinil Katmanı Ekle' diyerek kendi tasarımını oluştur!"
-		el.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		el.add_theme_color_override("font_color", Color("#5c4330"))
-		_layer_list.add_child(el)
+		_layer_list.add_child(UiKit.body("Henüz katman yok. Yukarıdaki düğmeyle ilk desenini ekle."))
 	else:
 		for i in range(layers.size() - 1, -1, -1):
 			var ly: Dictionary = layers[i]
 			var idx := i
 			var hb := HBoxContainer.new()
 			hb.add_theme_constant_override("separation", 3)
-			var sb := Button.new()
-			sb.text = "#%d %s" % [i + 1, _shape_name(str(ly["shape"]))]
+			var sb := UiKit.button(Loc.f("%d. %s", [i + 1, _shape_name(str(ly["shape"]))]), "gold" if i == selected_idx else "cream")
+			sb.alignment = HORIZONTAL_ALIGNMENT_LEFT
+			sb.clip_text = true
 			sb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-			if i == selected_idx:
-				sb.add_theme_color_override("font_color", Color("#1b6b28"))
 			sb.pressed.connect(func(): selected_idx = idx; _rebuild_controls())
 			hb.add_child(sb)
-			var up_b := Button.new(); up_b.text = "▲"; up_b.disabled = (i >= layers.size() - 1)
+			var up_b := UiKit.button("↑", "cream"); up_b.disabled = (i >= layers.size() - 1)
 			up_b.pressed.connect(func():
 				var tmp = layers[idx]; layers[idx] = layers[idx + 1]; layers[idx + 1] = tmp
 				selected_idx = idx + 1; GameState.save_game(); _rebuild_controls()
 			)
 			hb.add_child(up_b)
-			var dn_b := Button.new(); dn_b.text = "▼"; dn_b.disabled = (i <= 0)
+			var dn_b := UiKit.button("↓", "cream"); dn_b.disabled = (i <= 0)
 			dn_b.pressed.connect(func():
 				var tmp = layers[idx]; layers[idx] = layers[idx - 1]; layers[idx - 1] = tmp
 				selected_idx = idx - 1; GameState.save_game(); _rebuild_controls()
 			)
 			hb.add_child(dn_b)
-			var del_b := Button.new(); del_b.text = "✕"
+			var del_b := UiKit.button("✕", "red")
 			del_b.pressed.connect(func():
 				layers.remove_at(idx)
 				selected_idx = clampi(selected_idx, -1, layers.size() - 1)
@@ -231,57 +222,51 @@ func _rebuild_controls() -> void:
 	if selected_idx >= 0 and selected_idx < layers.size():
 		var cur: Dictionary = layers[selected_idx]
 		# Shape Picker Grid
-		var sh_lbl := Label.new(); sh_lbl.text = "Katman #%d Deseni Seç:" % (selected_idx + 1)
-		sh_lbl.add_theme_color_override("font_color", Color("#2b1a0e"))
-		_props_box.add_child(sh_lbl)
-		var sgrid := GridContainer.new(); sgrid.columns = 3
-		sgrid.add_theme_constant_override("h_separation", 4); sgrid.add_theme_constant_override("v_separation", 4)
+		_props_box.add_child(UiKit.label("Desen"))
+		var sgrid := UiKit.flow(4)
 		_props_box.add_child(sgrid)
 		for sh in SHAPES:
-			var b := Button.new(); b.text = sh["name"]
+			var b := UiKit.button(sh["name"], "gold" if cur["shape"] == sh["id"] else "cream")
 			var sid: String = sh["id"]
 			b.pressed.connect(func(): cur["shape"] = sid; GameState.save_game(); _rebuild_controls())
 			sgrid.add_child(b)
 
 		# Color Palette Row
-		var cl_lbl := Label.new(); cl_lbl.text = "Vinil Rengi:"
-		cl_lbl.add_theme_color_override("font_color", Color("#2b1a0e"))
-		_props_box.add_child(cl_lbl)
+		_props_box.add_child(UiKit.label("Renk"))
 		var crow := HBoxContainer.new(); crow.add_theme_constant_override("separation", 4)
 		_props_box.add_child(crow)
 		for hex in PALETTE:
 			var cb := Button.new()
-			cb.custom_minimum_size = Vector2(28, 24)
-			var st := StyleBoxFlat.new(); st.bg_color = Color(hex); st.border_color = Color.WHITE if str(cur["color"]) == hex else Color("#2b1a0e"); st.set_border_width_all(2); st.set_corner_radius_all(4)
-			cb.add_theme_stylebox_override("normal", st); cb.add_theme_stylebox_override("hover", st)
+			cb.custom_minimum_size = Vector2(34, 34)
+			for st in ["normal", "hover", "pressed"]: cb.add_theme_stylebox_override(st, UiKit.box("tile", [0, 0], Color(hex)))
+			if str(cur["color"]) == hex:
+				cb.text = "✓"; cb.add_theme_color_override("font_color", UiKit.CREAM if Color(hex).get_luminance() < 0.4 else UiKit.INK)
 			var hx: String = hex
 			cb.pressed.connect(func(): cur["color"] = hx; GameState.save_game(); _rebuild_controls())
 			crow.add_child(cb)
 
 		# Position, Scale, Rotation, Opacity controls!
-		_add_adj_row("Konum X (%.2f)" % float(cur["x"]), func(): cur["x"] = clampf(float(cur["x"]) - 0.1, -0.9, 0.9), func(): cur["x"] = clampf(float(cur["x"]) + 0.1, -0.9, 0.9))
-		_add_adj_row("Konum Y (%.2f)" % float(cur["y"]), func(): cur["y"] = clampf(float(cur["y"]) - 0.1, -0.9, 0.9), func(): cur["y"] = clampf(float(cur["y"]) + 0.1, -0.9, 0.9))
-		_add_adj_row("Ölçek (%.1fx)" % float(cur["scaleX"]), func(): cur["scaleX"] = clampf(float(cur["scaleX"]) - 0.15, 0.25, 2.0); cur["scaleY"] = cur["scaleX"], func(): cur["scaleX"] = clampf(float(cur["scaleX"]) + 0.15, 0.25, 2.0); cur["scaleY"] = cur["scaleX"])
-		_add_adj_row("Döndürme (%d°)" % int(cur["rot"]), func(): cur["rot"] = fposmod(float(cur["rot"]) - 15.0, 360.0), func(): cur["rot"] = fposmod(float(cur["rot"]) + 15.0, 360.0))
-		_add_adj_row("Opaklık (%%%d)" % int(float(cur["alpha"]) * 100.0), func(): cur["alpha"] = clampf(float(cur["alpha"]) - 0.15, 0.2, 1.0), func(): cur["alpha"] = clampf(float(cur["alpha"]) + 0.15, 0.2, 1.0))
+		_add_adj_row(Loc.f("Yatay konum: %.2f", [float(cur["x"])]), func(): cur["x"] = clampf(float(cur["x"]) - 0.1, -0.9, 0.9), func(): cur["x"] = clampf(float(cur["x"]) + 0.1, -0.9, 0.9))
+		_add_adj_row(Loc.f("Dikey konum: %.2f", [float(cur["y"])]), func(): cur["y"] = clampf(float(cur["y"]) - 0.1, -0.9, 0.9), func(): cur["y"] = clampf(float(cur["y"]) + 0.1, -0.9, 0.9))
+		_add_adj_row(Loc.f("Ölçek: %.1f", [float(cur["scaleX"])]), func(): cur["scaleX"] = clampf(float(cur["scaleX"]) - 0.15, 0.25, 2.0); cur["scaleY"] = cur["scaleX"], func(): cur["scaleX"] = clampf(float(cur["scaleX"]) + 0.15, 0.25, 2.0); cur["scaleY"] = cur["scaleX"])
+		_add_adj_row(Loc.f("Açı: %d°", [int(cur["rot"])]), func(): cur["rot"] = fposmod(float(cur["rot"]) - 15.0, 360.0), func(): cur["rot"] = fposmod(float(cur["rot"]) + 15.0, 360.0))
+		_add_adj_row(Loc.f("Opaklık: %%%d", [int(float(cur["alpha"]) * 100.0)]), func(): cur["alpha"] = clampf(float(cur["alpha"]) - 0.15, 0.2, 1.0), func(): cur["alpha"] = clampf(float(cur["alpha"]) + 0.15, 0.2, 1.0))
 
 	if _preview:
 		_preview.queue_redraw()
 
 func _add_adj_row(lbl: String, on_minus: Callable, on_plus: Callable) -> void:
 	var hb := HBoxContainer.new(); hb.add_theme_constant_override("separation", 6)
-	var l := Label.new(); l.text = lbl; l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	l.add_theme_color_override("font_color", Color("#2b1a0e"))
+	var l := UiKit.label(lbl); l.size_flags_horizontal = Control.SIZE_EXPAND_FILL; l.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	hb.add_child(l)
-	var bm := Button.new(); bm.text = "  −  "; bm.pressed.connect(func(): on_minus.call(); GameState.save_game(); _rebuild_controls())
-	var bp := Button.new(); bp.text = "  +  "; bp.pressed.connect(func(): on_plus.call(); GameState.save_game(); _rebuild_controls())
+	var bm := UiKit.button("−", "cream"); bm.pressed.connect(func(): on_minus.call(); GameState.save_game(); _rebuild_controls())
+	var bp := UiKit.button("+", "cream"); bp.pressed.connect(func(): on_plus.call(); GameState.save_game(); _rebuild_controls())
 	hb.add_child(bm); hb.add_child(bp)
 	_props_box.add_child(hb)
 
 func _draw_preview() -> void:
 	var w: float = _preview.size.x; var h: float = _preview.size.y
-	_preview.draw_rect(Rect2(0, 0, w, h), Color("#1a202c"))
-	_preview.draw_rect(Rect2(0, 0, w, h), Color("#8c552b"), false, 3.0)
+	_preview.draw_style_box(UiKit.box("inset_dark"), Rect2(0, 0, w, h))
 	# Subtle garage studio grid
 	for gx in range(24, int(w), 32):
 		_preview.draw_line(Vector2(gx, 0), Vector2(gx, h), Color(1, 1, 1, 0.05), 1.0)
@@ -289,19 +274,12 @@ func _draw_preview() -> void:
 		_preview.draw_line(Vector2(0, gy), Vector2(w, gy), Color(1, 1, 1, 0.05), 1.0)
 	if vehicle.is_empty(): return
 
-	var sname: String = PixelArt.get_vehicle_sprite_name(str(vehicle["category"]), str(vehicle["modelId"]), int(vehicle.get("heritageStage", -1)))
-	var tex: Texture2D = Catalog.get_sprite(sname)
+	var tex: Texture2D = PixelArt.vehicle_tex(vehicle)
 	var cw: float = 240.0; var ch: float = 144.0
 	var cx: float = w * 0.5; var cy: float = h * 0.5
-	var tmods: Dictionary = vehicle.get("tunerMods", {})
-	var tint := Color.WHITE
-	if tmods.has("paintColor") and str(tmods["paintColor"]) != "":
-		tint = Color.WHITE.lerp(Color(str(tmods["paintColor"])), 0.62)
-	elif str(vehicle.get("color", "")) != "":
-		tint = Color.WHITE.lerp(Color(str(vehicle["color"])), 0.45)
 
 	if tex:
-		_preview.draw_texture_rect(tex, Rect2(cx - cw * 0.5, cy - ch * 0.5, cw, ch), false, tint)
+		_preview.draw_texture_rect(tex, Rect2(cx - cw * 0.5, cy - ch * 0.5, cw, ch), false)
 	_preview.draw_set_transform(Vector2(cx, cy), 0.0, Vector2.ONE)
 	draw_vinyl_layers(_preview, _layers(), cw, ch)
 	_preview.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)

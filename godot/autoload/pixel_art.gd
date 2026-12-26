@@ -5,8 +5,6 @@ extends Node
 const TILE: int = 32
 
 var _tile_cache: Dictionary = {}
-var _char_cache: Dictionary = {}
-var _pet_cache: Dictionary = {}
 
 func _px(img: Image, x: int, y: int, w: int, h: int, col: Color) -> void:
 	var iw := img.get_width()
@@ -291,35 +289,11 @@ func draw_auto_road_details(ci: CanvasItem, tiles: Array, x: int, y: int) -> voi
 	elif n and s and not l and r and not bool(is_r.call(x + 2, y)) and (y % 2 == 0):
 		ci.draw_rect(Rect2(px0 + TILE - 2, py0 + 6, 3, 20), Color("#f0be3c"))
 
-func get_building_sprite_name(label: String) -> String:
-	var lbl := label.to_upper()
-	if lbl.contains("KİRALIK") or lbl.contains("BOŞ DÜKKAN"): return "b_vacant"
-	if lbl.contains("BERBER"): return "b_barber"
-	if lbl.contains("KIYAFET") or lbl.contains("BUTİK") or lbl.contains("MODA"): return "b_clothes"
-	if lbl.contains("AYAKKABI") or lbl.contains("KUNDU"): return "b_shoes"
-	if lbl.contains("MOBİLYA"): return "b_furniture"
-	if lbl.contains("BEYAZ EŞYA") or lbl.contains("MUTFAK"): return "b_appliances"
-	if lbl.contains("PARÇA") or lbl.contains("YEDEK"): return "b_parts"
-	if lbl.contains("BOYA"): return "b_tuner_paint"
-	if lbl.contains("KAPORTA") or lbl.contains("BODY"): return "b_tuner_body"
-	if lbl.contains("NEON") or lbl.contains("SES"): return "b_tuner_neon"
-	if lbl.contains("MOTOR") or lbl.contains("TURBO"): return "b_tuner_engine"
-	if lbl.contains("HURDA"): return "b_junk_shack"
-	if lbl.contains("EVİM"): return "b_home"
-	if lbl.contains("GARAJ"): return "b_garage"
-	if lbl.contains("KOÇ OTO"): return "b_shop_player"
-	if lbl.contains("HASAN") or lbl.contains("ŞİMŞEK"): return "b_shop_rival"
-	if lbl.contains("MARKET") or lbl.contains("BÜFE"): return "b_market"
-	if lbl.contains("LOKANTA") or lbl.contains("KAFE"): return "b_restaurant"
-	if lbl.contains("MUHTAR"): return "b_townhall"
-	if lbl.contains("PETROL"): return "b_gas_station"
-	if lbl.contains("EV") or lbl.contains("KONUT") or lbl.contains("LOJMAN"): return "b_cottage"
-	if lbl.contains("YIKAMA") or lbl.contains("ELEKTRİK") or lbl.contains("GALERİ") or lbl.contains("LASTİK"): return "b_shop_rival"
-	return "b_cottage"
-
 func get_vehicle_sprite_name(category: String, model_id: String = "", heritage_stage: int = -1, variant: String = "") -> String:
 	if model_id == "peugeot_206":
 		return "v_peugeot_206"
+	if model_id == "tofas_sahin": return "v_sahin"
+	if model_id == "tofas_kartal": return "v_kartal"
 	if model_id == "dogan_slx" or heritage_stage >= 0:
 		if heritage_stage >= 0 and heritage_stage <= 1: return "v_dogan_scrap"
 		if heritage_stage >= 2 and heritage_stage <= 4: return "v_dogan_mid"
@@ -336,6 +310,45 @@ func get_vehicle_sprite_name(category: String, model_id: String = "", heritage_s
 	if category == "suv": return "v_suv"
 	return "v_sedan"
 
+## Boyalı araç görseli: v_*_m / vs_*_m maskesindeki pikselleri istenen renge çevirir, gölgeler korunur.
+var _paint_cache: Dictionary = {}
+func paint(sprite: String, hex: String = "") -> Texture2D:
+	var tex: Texture2D = Catalog.get_sprite(sprite)
+	if hex == "" or tex == null or not Color.html_is_valid(hex): return tex
+	var key := sprite + "|" + hex
+	if _paint_cache.has(key): return _paint_cache[key]
+	var mask: Texture2D = Catalog.get_sprite(sprite + "_m")
+	var im: Image = tex.get_image().duplicate() if mask != null else null
+	var mk: Image = mask.get_image() if mask != null else null
+	if im == null or mk == null: return tex
+	if im.is_compressed(): im.decompress()
+	if mk.is_compressed(): mk.decompress()
+	im.convert(Image.FORMAT_RGBA8)
+	var c := Color(hex); var hi := Color("#fff0cf"); var lo := Color("#1d1420")
+	for y in range(im.get_height()):
+		for x in range(im.get_width()):
+			var m := mk.get_pixel(x, y)
+			if m.a < 0.5: continue
+			var s: float = m.r * 2.0 - 1.0
+			im.set_pixel(x, y, c.lerp(hi, s) if s > 0.0 else c.lerp(lo, -s))
+	_paint_cache[key] = ImageTexture.create_from_image(im)
+	return _paint_cache[key]
+
+## Yandan görünüşün adı; yandan çizimi olmayan araçta (kart) üstten görünüş kalır.
+func side_of(sprite: String) -> String:
+	var n := "vs_" + sprite.substr(2)
+	return n if sprite.begins_with("v_") and Catalog.get_sprite(n) != null else sprite
+
+## Aracın boyası: elden geçmişse o renk, değilse alındığı renk. Dede mirası kendi boyasıyla durur.
+func vehicle_hex(v: Dictionary) -> String:
+	var mods: Dictionary = v.get("tunerMods", {})
+	if str(mods.get("paintColor", "")) not in ["", "<null>"]: return str(mods["paintColor"])
+	return "" if bool(v.get("isHeritage", false)) or v.has("guest") or v.get("color", "") == null else str(v.get("color", ""))
+
+func vehicle_tex(v: Dictionary, side: bool = false) -> Texture2D:
+	var n: String = str(v["sprite"]) if v.has("guest") else get_vehicle_sprite_name(str(v["category"]), str(v["modelId"]), int(v.get("heritageStage", -1)))
+	return paint(side_of(n) if side else n, vehicle_hex(v))
+
 func dir8_from_vec(v: Vector2) -> String:
 	if v.length_squared() < 0.0001:
 		return "s"
@@ -351,233 +364,3 @@ func _normalize_dir8(d: String) -> String:
 		"down": return "s"
 		"e", "se", "s", "sw", "w", "nw", "n", "ne": return d
 		_: return "s"
-
-func get_character_texture(opts: Dictionary) -> Texture2D:
-	var shirt_hex: String = str(opts.get("shirt", "#2c6da8"))
-	var pants_hex: String = str(opts.get("pants", "#1f2d3d"))
-	var hair_hex: String = str(opts.get("hair", "#2e2017"))
-	var skin_hex: String = str(opts.get("skin", "#ecc39e"))
-	var shoe_hex: String = str(opts.get("shoe", "#693d22"))
-	var dir: String = _normalize_dir8(str(opts.get("dir", "s")))
-	var is_moving: bool = bool(opts.get("moving", false))
-	var frame: int = (int(opts.get("frame", 0)) % 8) if is_moving else (int(opts.get("idle_frame", 0)) % 4)
-	var is_player: bool = bool(opts.get("is_player", false))
-	var hat_style: String = str(opts.get("hat", "cap_red" if is_player else "none"))
-	var hair_style: String = str(opts.get("hair_style", "short"))
-	var beard_style: String = str(opts.get("beard", "none"))
-
-	var key := "%s|%s|%s|%s|%s|%s|%d|%d|%s|%s|%s" % [shirt_hex, pants_hex, hair_hex, skin_hex, shoe_hex, dir, frame, 1 if is_moving else 0, hat_style, hair_style, beard_style]
-	if _char_cache.has(key):
-		return _char_cache[key]
-
-	var img := Image.create(28, 36, false, Image.FORMAT_RGBA8)
-	var outline := Color("#231712")
-	var shirt := Color(shirt_hex)
-	var shirt_hi := hue_shift(shirt_hex, 24)
-	var shirt_dark := hue_shift(shirt_hex, -22)
-	var pants := Color(pants_hex)
-	var pants_dark := hue_shift(pants_hex, -18)
-	var hair := Color(hair_hex)
-	var hair_hi := hue_shift(hair_hex, 22)
-	var hair_dark := hue_shift(hair_hex, -20)
-	var skin := Color(skin_hex)
-	var skin_hi := hue_shift(skin_hex, 14)
-	var skin_dark := hue_shift(skin_hex, -18)
-	var shoe := Color(shoe_hex)
-
-	# Fluid 8-frame stride & idle breathing + subtle blink!
-	var stride_cycle := [0, 1, 2, 1, 0, -1, -2, -1]
-	var bob_cycle := [0, -1, -2, -1, 0, -1, -2, -1]
-	var stride: int = stride_cycle[frame] if is_moving else 0
-	var bob: int = bob_cycle[frame] if is_moving else (-1 if frame == 2 else 0)
-	var blinking: bool = (not is_moving and frame == 3)
-
-	var is_back: bool = dir in ["n", "ne", "nw"]
-	var is_side: bool = dir in ["e", "w"]
-	var is_diag: bool = dir in ["se", "sw", "ne", "nw"]
-	var face_x: int = 0
-	if dir in ["e", "se", "ne"]: face_x = 2 if is_side else 1
-	elif dir in ["w", "sw", "nw"]: face_x = -2 if is_side else -1
-
-	# Soft isometric oval ground shadow
-	_px(img, 7, 32, 14, 3, Color(0.08, 0.05, 0.04, 0.28))
-
-	# Legs & boots (distinct side/diagonal stride separation!)
-	var leg_sep: int = 2 if is_side else (3 if is_diag else 4)
-	var l_off_x: int = (-stride if (is_side or is_diag) else 0)
-	var r_off_x: int = (stride if (is_side or is_diag) else 0)
-	var l_off_y: int = (0 if is_side else stride)
-	var r_off_y: int = (0 if is_side else -stride)
-
-	# Left leg
-	_px(img, 14 - leg_sep - 2 + l_off_x, 25 + l_off_y, 5, 7, outline)
-	_px(img, 14 - leg_sep - 1 + l_off_x, 25 + l_off_y, 3, 5, pants)
-	_px(img, 14 - leg_sep - 1 + l_off_x, 29 + l_off_y, 3, 2, shoe)
-	# Right leg
-	_px(img, 14 + leg_sep - 3 + r_off_x, 25 + r_off_y, 5, 7, outline)
-	_px(img, 14 + leg_sep - 2 + r_off_x, 25 + r_off_y, 3, 5, pants_dark)
-	_px(img, 14 + leg_sep - 2 + r_off_x, 29 + r_off_y, 3, 2, shoe)
-
-	# Back arm (drawn behind torso for side/3/4 views)
-	var arm_sw: int = stride
-	if is_side:
-		_px(img, 11 - arm_sw, 17 + bob, 4, 8, outline)
-		_px(img, 12 - arm_sw, 18 + bob, 2, 4, shirt_dark)
-		_px(img, 12 - arm_sw, 22 + bob, 2, 2, skin_dark)
-	else:
-		# Left arm
-		_px(img, 5, 16 + bob + arm_sw, 4, 8, outline)
-		_px(img, 6, 17 + bob + arm_sw, 2, 4, shirt_dark)
-		_px(img, 6, 21 + bob + arm_sw, 2, 2, skin)
-
-	# Torso (narrower in side profile for authentic 8-dir silhouette!)
-	var tw: int = 10 if is_side else (12 if is_diag else 14)
-	var tx: int = 14 - (tw / 2)
-	_px(img, tx, 15 + bob, tw, 11, outline)
-	_px(img, tx + 1, 16 + bob, tw - 2, 9, shirt)
-	_px(img, tx + 1, 16 + bob, tw - 2, 3, shirt_hi)
-	_px(img, tx + 1, 22 + bob, tw - 2, 3, shirt_dark)
-	if is_player and not is_back:
-		# Mechanic overalls straps & pocket detail!
-		var sx_o: int = clampi(face_x, -1, 1)
-		_px(img, 11 + sx_o, 16 + bob, 6, 3, Color("#f5ebd8"))
-		_px(img, 10 + sx_o, 16 + bob, 2, 6, Color("#3b7ec2"))
-		_px(img, 16 + sx_o, 16 + bob, 2, 6, Color("#3b7ec2"))
-	# Leather belt & brass buckle
-	_px(img, tx + 1, 24 + bob, tw - 2, 1, Color("#3d2415"))
-	if not is_back:
-		_px(img, 13 + clampi(face_x, -2, 2), 24 + bob, 2, 1, Color("#f0be3c"))
-
-	# Front arm
-	if is_side:
-		_px(img, 13 + arm_sw, 17 + bob, 4, 8, outline)
-		_px(img, 14 + arm_sw, 18 + bob, 2, 4, shirt_hi)
-		_px(img, 14 + arm_sw, 22 + bob, 2, 2, skin)
-	else:
-		_px(img, 19, 16 + bob - arm_sw, 4, 8, outline)
-		_px(img, 20, 17 + bob - arm_sw, 2, 4, shirt_hi)
-		_px(img, 20, 21 + bob - arm_sw, 2, 2, skin)
-
-	# Head
-	_px(img, 8, 3 + bob, 12, 12, outline)
-	_px(img, 9, 4 + bob, 10, 10, skin)
-	_px(img, 10, 4 + bob, 7, 5, skin_hi)
-	_px(img, 9, 13 + bob, 10, 1, skin_dark)
-
-	# Hair / Hat rendered across all 8 angles
-	if hat_style == "cap_red" or hat_style == "cap_black":
-		var cap_col := Color("#262933") if hat_style == "cap_black" else Color("#cc392b")
-		var cap_hi := Color("#464d5e") if hat_style == "cap_black" else Color("#f06354")
-		var cap_brim := Color("#14171f") if hat_style == "cap_black" else Color("#8f2218")
-		_px(img, 8, 2 + bob, 12, 5, outline)
-		_px(img, 9, 3 + bob, 10, 4, cap_col)
-		_px(img, 10, 3 + bob, 6, 2, cap_hi)
-		# Visor points accurately in all 8 directions!
-		if dir == "w" or dir == "sw" or dir == "nw":
-			_px(img, 5, 6 + bob, 6, 2, cap_brim)
-		elif dir == "e" or dir == "se" or dir == "ne":
-			_px(img, 17, 6 + bob, 6, 2, cap_brim)
-		elif dir == "s":
-			_px(img, 9, 6 + bob, 10, 2, cap_brim)
-		else:
-			_px(img, 10, 5 + bob, 8, 1, cap_brim)
-	elif hat_style == "beanie":
-		_px(img, 8, 1 + bob, 12, 6, outline)
-		_px(img, 9, 2 + bob, 10, 4, Color("#2d6b5e"))
-		_px(img, 10, 2 + bob, 7, 2, Color("#47a38e"))
-	elif hair_style != "bald":
-		_px(img, 8, 2 + bob, 12, 5, outline)
-		_px(img, 9, 3 + bob, 10, 4, hair)
-		_px(img, 10, 3 + bob, 7, 2, hair_hi)
-		if hair_style == "spiky":
-			_px(img, 9, 1 + bob, 2, 2, hair)
-			_px(img, 13, 1 + bob, 2, 2, hair_hi)
-			_px(img, 17, 1 + bob, 2, 2, hair)
-		elif hair_style == "long":
-			_px(img, 8, 5 + bob, 2, 9, hair_dark)
-			_px(img, 18, 5 + bob, 2, 9, hair_dark)
-
-	# Face features across all 8 angles
-	if is_back:
-		if hair_style != "bald":
-			_px(img, 9, 6 + bob, 10, 8 if hair_style == "long" else 6, hair)
-			_px(img, 10, 6 + bob, 7, 3, hair_hi)
-		if dir == "nw": _px(img, 9, 8 + bob, 2, 2, skin_dark) # Left ear hint
-		elif dir == "ne": _px(img, 17, 8 + bob, 2, 2, skin_dark) # Right ear hint
-	elif is_side:
-		var eye_x: int = 16 if dir == "e" else 10
-		if hair_style != "bald":
-			_px(img, 9 if dir == "e" else 13, 6 + bob, 6, 6, hair)
-		if not blinking:
-			_px(img, eye_x, 8 + bob, 2, 3, Color("#241712"))
-			_px(img, eye_x + (1 if dir == "e" else 0), 8 + bob, 1, 1, Color("#ffffff"))
-		else:
-			_px(img, eye_x, 10 + bob, 2, 1, Color("#241712"))
-		_px(img, 15 if dir == "e" else 11, 11 + bob, 2, 1, Color("#eb8686"))
-	else:
-		# Front (s) and Isometric 3/4 Front (se / sw) with shifted eye perspective!
-		var ex_l: int = 10 + face_x
-		var ex_r: int = 15 + face_x
-		if dir == "se" and hair_style != "bald": _px(img, 9, 6 + bob, 3, 5, hair)
-		elif dir == "sw" and hair_style != "bald": _px(img, 16, 6 + bob, 3, 5, hair)
-		if not blinking:
-			_px(img, ex_l, 8 + bob, 2, 3, Color("#241712"))
-			_px(img, ex_r, 8 + bob, 2, 3, Color("#241712"))
-			_px(img, ex_l, 8 + bob, 1, 1, Color("#ffffff"))
-			_px(img, ex_r, 8 + bob, 1, 1, Color("#ffffff"))
-		else:
-			_px(img, ex_l, 10 + bob, 2, 1, Color("#241712"))
-			_px(img, ex_r, 10 + bob, 2, 1, Color("#241712"))
-		if beard_style == "mustache": _px(img, 11 + face_x, 11 + bob, 6, 1, hair_dark)
-		elif beard_style == "stubble": _px(img, 10 + face_x, 12 + bob, 8, 2, hair_dark)
-		elif beard_style == "full_beard":
-			_px(img, 10 + face_x, 11 + bob, 8, 3, hair_dark)
-			_px(img, 11 + face_x, 12 + bob, 6, 2, hair)
-
-	var tex := ImageTexture.create_from_image(img)
-	_char_cache[key] = tex
-	return tex
-
-func get_pet_texture(kind: String, coat_hex: String, dir: String, frame: int, sitting: bool) -> Texture2D:
-	var f: int = frame % (2 if sitting else 4)
-	var key := "%s_%s_%s_%d_%d" % [kind, coat_hex, dir, f, 1 if sitting else 0]
-	if _pet_cache.has(key):
-		return _pet_cache[key]
-	var img := Image.create(20, 18, false, Image.FORMAT_RGBA8)
-	var outline := Color("#2b1912")
-	var coat := Color(coat_hex)
-	var hi := hue_shift(coat_hex, 24)
-	var tail_wag: int = -1 if (f == 1 or f == 3) else 0
-	var paw: int = 0 if sitting else (1 if f == 1 else (-1 if f == 3 else 0))
-
-	_px(img, 4, 15, 12, 2, Color(0.09, 0.07, 0.12, 0.28))
-	if kind == "cat":
-		_px(img, 2, 6 + tail_wag, 3, 5, outline)
-		_px(img, 3, 7 + tail_wag, 1, 4, hi)
-		_px(img, 4, 9, 10, 6, outline)
-		_px(img, 5, 10, 8, 4, coat)
-		if not sitting:
-			_px(img, 5 + paw, 14, 2, 3, outline)
-			_px(img, 11 - paw, 14, 2, 3, outline)
-		_px(img, 11, 5, 7, 6, outline)
-		_px(img, 12, 6, 5, 4, coat)
-		_px(img, 12, 4, 2, 2, outline)
-		_px(img, 15, 4, 2, 2, outline)
-		_px(img, 15, 7, 1, 1, Color("#1b1b1b"))
-	else:
-		_px(img, 2, 7 + tail_wag, 3, 3, outline)
-		_px(img, 4, 8, 11, 7, outline)
-		_px(img, 5, 9, 9, 5, coat)
-		if not sitting:
-			_px(img, 5 + paw, 14, 2, 3, outline)
-			_px(img, 12 - paw, 14, 2, 3, outline)
-		_px(img, 12, 4, 7, 7, outline)
-		_px(img, 13, 5, 5, 5, coat)
-		_px(img, 16, 6, 1, 1, Color("#1b1b1b"))
-		_px(img, 18, 7, 1, 1, Color("#1b1b1b"))
-
-	if dir == "left":
-		img.flip_x()
-	var tex := ImageTexture.create_from_image(img)
-	_pet_cache[key] = tex
-	return tex

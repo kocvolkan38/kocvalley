@@ -24,14 +24,72 @@ var _v_elapsed: PackedFloat32Array
 var _v_vol: PackedFloat32Array
 var _v_delay: PackedFloat32Array
 var _active_count: int = 0
+var _eng_rpm: float = 0.0
+var _eng_vol: float = 0.0
+var _eng_want: float = 0.0
+var _eng_live: float = 0.0       ## Sürüş kodu çağırmayı bırakınca motor susar
+var _eng_ph: float = 0.0
+var _eng_lp: float = 0.0
+const HORN_MAX_SEC: float = 1.0
+var _horn_held: bool = false
+var _horn_elapsed: float = 0.0
+var _horn_min_sec: float = 0.09
+var _horn_vol: float = 0.0
+var _horn_gain: float = 0.14
+var _horn_f1: float = 392.0
+var _horn_f2: float = 494.0
+var _horn_w1: int = 2
+var _horn_w2: int = 1
+var _horn_ph1: float = 0.0
+var _horn_ph2: float = 0.0
 var _ambient_timer: float = 2.0
 var _music_timer: float = 0.2
 var _music_step: int = 0
 var _traffic_cd: float = 0.0
 
 const TRACKS: Dictionary = {
+	"desert_camp": {
+		"title": "Kamp Ateşi",
+		"step_sec": 0.19,
+		"lead_wave": "square",
+		"lead": [293.7, 0.0, 311.1, 370.0, 392.0, 0.0, 370.0, 311.1, 293.7, 0.0, 440.0, 392.0, 370.0, 311.1, 293.7, 0.0],
+		"bass": [73.4, 0.0, 73.4, 73.4, 98.0, 0.0, 98.0, 73.4, 73.4, 0.0, 110.0, 98.0, 73.4, 0.0, 73.4, 73.4],
+		"drums": true
+	},
+	"desert_race": {
+		"title": "Bir Mil Asfalt",
+		"step_sec": 0.13,
+		"lead_wave": "saw",
+		"lead": [293.7, 293.7, 0.0, 370.0, 0.0, 392.0, 440.0, 0.0, 466.2, 440.0, 0.0, 392.0, 370.0, 0.0, 311.1, 293.7],
+		"bass": [73.4, 73.4, 73.4, 0.0, 73.4, 73.4, 98.0, 98.0, 110.0, 110.0, 110.0, 0.0, 98.0, 98.0, 73.4, 73.4],
+		"drums": true
+	},
+	"desert_wind": {
+		"title": "Issız Asfalt",
+		"step_sec": 0.42,
+		"lead_wave": "triangle",
+		"lead": [293.7, 0.0, 0.0, 311.1, 0.0, 0.0, 370.0, 0.0, 311.1, 0.0, 0.0, 293.7, 0.0, 0.0, 0.0, 0.0],
+		"bass": [73.4, 0.0, 0.0, 0.0, 73.4, 0.0, 0.0, 0.0, 98.0, 0.0, 0.0, 0.0, 73.4, 0.0, 0.0, 0.0],
+		"drums": false
+	},
+	"track_paddock": {
+		"title": "Paddock Sabahı",
+		"step_sec": 0.21,
+		"lead_wave": "square",
+		"lead": [329.6, 0.0, 392.0, 440.0, 0.0, 440.0, 392.0, 0.0, 329.6, 0.0, 293.7, 329.6, 0.0, 246.9, 293.7, 0.0],
+		"bass": [82.4, 82.4, 0.0, 82.4, 110.0, 110.0, 0.0, 110.0, 98.0, 98.0, 0.0, 98.0, 123.5, 123.5, 0.0, 123.5],
+		"drums": true
+	},
+	"track_race": {
+		"title": "Tam Gaz",
+		"step_sec": 0.135,
+		"lead_wave": "saw",
+		"lead": [329.6, 329.6, 0.0, 493.9, 0.0, 440.0, 392.0, 0.0, 440.0, 440.0, 0.0, 587.3, 0.0, 493.9, 440.0, 392.0],
+		"bass": [82.4, 82.4, 164.8, 82.4, 82.4, 164.8, 82.4, 98.0, 110.0, 110.0, 220.0, 110.0, 98.0, 196.0, 98.0, 92.5],
+		"drums": true
+	},
 	"spring_day": {
-		"title": "İlkbahar Sabahı (Cozy Pastoral)",
+		"title": "İlkbahar Sabahı",
 		"step_sec": 0.44,
 		"lead_wave": "triangle",
 		"lead": [261.6, 329.6, 392.0, 493.9, 523.3, 493.9, 392.0, 329.6, 293.7, 349.2, 440.0, 392.0, 329.6, 293.7, 261.6, 0.0],
@@ -39,7 +97,7 @@ const TRACKS: Dictionary = {
 		"drums": false
 	},
 	"summer_day": {
-		"title": "Yaz Güneşi (Upbeat Vadi)",
+		"title": "Yaz Güneşi",
 		"step_sec": 0.34,
 		"lead_wave": "triangle",
 		"lead": [349.2, 440.0, 523.3, 587.3, 523.3, 440.0, 392.0, 440.0, 329.6, 392.0, 493.9, 523.3, 440.0, 392.0, 349.2, 0.0],
@@ -47,7 +105,7 @@ const TRACKS: Dictionary = {
 		"drums": false
 	},
 	"autumn_day": {
-		"title": "Sonbahar Esintisi (Nostalgic Waltz)",
+		"title": "Sonbahar Esintisi",
 		"step_sec": 0.52,
 		"lead_wave": "sine",
 		"lead": [220.0, 261.6, 329.6, 392.0, 349.2, 329.6, 293.7, 261.6, 246.9, 293.7, 329.6, 261.6, 220.0, 196.0, 220.0, 0.0],
@@ -55,7 +113,7 @@ const TRACKS: Dictionary = {
 		"drums": false
 	},
 	"winter_day": {
-		"title": "Kış Sessizliği (Crystalline Bells)",
+		"title": "Kış Sessizliği",
 		"step_sec": 0.58,
 		"lead_wave": "sine",
 		"lead": [523.3, 0.0, 659.3, 587.3, 523.3, 493.9, 440.0, 0.0, 392.0, 440.0, 523.3, 659.3, 587.3, 523.3, 392.0, 0.0],
@@ -63,7 +121,7 @@ const TRACKS: Dictionary = {
 		"drums": false
 	},
 	"underground_night": {
-		"title": "Gece Asfaltı (2000s Underground)",
+		"title": "Gece Asfaltı",
 		"step_sec": 0.24,
 		"lead_wave": "saw",
 		"lead": [146.8, 0.0, 174.6, 220.0, 0.0, 261.6, 220.0, 174.6, 146.8, 0.0, 196.0, 220.0, 293.7, 261.6, 220.0, 174.6],
@@ -71,7 +129,7 @@ const TRACKS: Dictionary = {
 		"drums": true
 	},
 	"street_race": {
-		"title": "Redline Rush (Underground Breakbeat)",
+		"title": "Kırmızı Çizgi",
 		"step_sec": 0.16,
 		"lead_wave": "saw",
 		"lead": [293.7, 293.7, 349.2, 440.0, 523.3, 440.0, 349.2, 329.6, 293.7, 349.2, 440.0, 587.3, 523.3, 440.0, 392.0, 349.2],
@@ -79,7 +137,7 @@ const TRACKS: Dictionary = {
 		"drums": true
 	},
 	"interior_home": {
-		"title": "Ev Huzuru (Akustik)",
+		"title": "Ev Huzuru",
 		"step_sec": 0.56,
 		"lead_wave": "sine",
 		"lead": [329.6, 392.0, 440.0, 392.0, 329.6, 293.7, 261.6, 0.0, 293.7, 329.6, 392.0, 329.6, 261.6, 0.0, 261.6, 0.0],
@@ -87,7 +145,7 @@ const TRACKS: Dictionary = {
 		"drums": false
 	},
 	"interior_workshop": {
-		"title": "Sanayi Mesaisi (Atölye Ritmi)",
+		"title": "Sanayi Mesaisi",
 		"step_sec": 0.32,
 		"lead_wave": "triangle",
 		"lead": [220.0, 261.6, 293.7, 329.6, 293.7, 261.6, 220.0, 196.0, 220.0, 0.0, 293.7, 329.6, 392.0, 329.6, 293.7, 220.0],
@@ -95,7 +153,7 @@ const TRACKS: Dictionary = {
 		"drums": true
 	},
 	"interior_tuner": {
-		"title": "Underground Garaj (NFSU2 Chill Beat)",
+		"title": "Yeraltı Garajı",
 		"step_sec": 0.25,
 		"lead_wave": "saw",
 		"lead": [196.0, 0.0, 233.1, 261.6, 0.0, 293.7, 261.6, 233.1, 196.0, 0.0, 233.1, 311.1, 293.7, 261.6, 233.1, 0.0],
@@ -103,7 +161,7 @@ const TRACKS: Dictionary = {
 		"drums": true
 	},
 	"interior_shop": {
-		"title": "Kasaba Çarşısı (Alışveriş)",
+		"title": "Kasaba Çarşısı",
 		"step_sec": 0.36,
 		"lead_wave": "triangle",
 		"lead": [392.0, 440.0, 493.9, 523.3, 493.9, 440.0, 392.0, 329.6, 349.2, 392.0, 440.0, 493.9, 523.3, 0.0, 392.0, 0.0],
@@ -111,7 +169,7 @@ const TRACKS: Dictionary = {
 		"drums": false
 	},
 	"interior_lokanta": {
-		"title": "Ayşe Lokantası (Sıcak Melodi)",
+		"title": "Ayşe’nin Tenceresi",
 		"step_sec": 0.42,
 		"lead_wave": "sine",
 		"lead": [293.7, 329.6, 349.2, 440.0, 392.0, 349.2, 329.6, 293.7, 261.6, 293.7, 349.2, 329.6, 293.7, 0.0, 293.7, 0.0],
@@ -141,6 +199,19 @@ func _ready() -> void:
 
 func _process(delta: float) -> void:
 	if _traffic_cd > 0.0: _traffic_cd -= delta
+	_eng_live -= delta
+	_eng_vol = move_toward(_eng_vol, _eng_want if _eng_live > 0.0 else 0.0, delta * 0.55)
+	var horn_on: bool = false
+	if _horn_held or (_horn_elapsed > 0.0 and _horn_elapsed < _horn_min_sec):
+		_horn_elapsed += delta
+		if _horn_elapsed >= HORN_MAX_SEC:
+			_horn_held = false
+			horn_on = false
+		else:
+			horn_on = _horn_held or _horn_elapsed < _horn_min_sec
+	else:
+		_horn_elapsed = 0.0
+	_horn_vol = move_toward(_horn_vol, _horn_gain if horn_on else 0.0, delta * (4.5 if horn_on else 3.4))
 	_fill_audio_buffer()
 
 func _fill_audio_buffer() -> void:
@@ -148,7 +219,7 @@ func _fill_audio_buffer() -> void:
 	var frames_avail: int = _playback.get_frames_available()
 	if frames_avail <= 64: return
 	var count: int = mini(frames_avail, 512)
-	if muted or _active_count <= 0:
+	if muted or (_active_count <= 0 and _eng_vol <= 0.001 and _horn_vol <= 0.001):
 		var silent := PackedVector2Array()
 		silent.resize(count)
 		silent.fill(Vector2.ZERO)
@@ -197,8 +268,32 @@ func _fill_audio_buffer() -> void:
 		else:
 			any_left += 1
 
+	if _eng_vol > 0.001: _mix_engine(buf, count, dt)
+	if _horn_vol > 0.001: _mix_horn(buf, count, dt)
 	_active_count = any_left
 	_playback.push_buffer(buf)
+
+## Motor sesi: devirle incelir, gazda açılır. Her sürüş karesinde çağrılır.
+func engine(rpm: float, load: float) -> void:
+	_eng_rpm = rpm; _eng_live = 0.12
+	_eng_want = 0.030 + 0.050 * clampf(load, 0.0, 1.0) + 0.018 * rpm
+
+func _mix_engine(buf: PackedVector2Array, count: int, dt: float) -> void:
+	var dph: float = (34.0 + _eng_rpm * 104.0) * dt
+	var open: float = 0.16 + 0.26 * _eng_rpm
+	for i in range(count):
+		_eng_ph += dph
+		var saw: float = 2.0 * (_eng_ph - floorf(_eng_ph)) - 1.0
+		var half: float = 1.0 if fmod(_eng_ph, 2.0) < 1.0 else -1.0
+		_eng_lp += (saw * 0.7 + half * 0.5 - _eng_lp) * open
+		var nv: float = clampf(buf[i].x + _eng_lp * _eng_vol * 1.6, -0.82, 0.82)
+		buf[i] = Vector2(nv, nv)
+	if _eng_ph > 4096.0: _eng_ph = fmod(_eng_ph, 2.0)
+
+func gear(up: bool) -> void:
+	tone(150.0 if up else 190.0, 0.05, "noise", 0.10 if up else 0.05)
+	if up: tone(70.0, 0.07, "triangle", 0.14, 0.02); tone(420.0, 0.06, "noise", 0.05, 0.05)
+func nitro_hiss() -> void: tone(5200.0, 0.45, "noise", 0.07); tone(300.0, 0.30, "saw", 0.04)
 
 func tone(freq: float, dur: float, wave: String = "square", vol: float = 0.14, delay: float = 0.0) -> void:
 	if muted or freq <= 0.0: return
@@ -226,6 +321,12 @@ func update_ambient(scene_id: String, is_night: bool, dt: float, is_racing: bool
 	if muted: return
 	var season: String = str(GameState.s.get("season", "spring"))
 	var target_track: String = "street_race" if is_racing else ""
+	if scene_id == DesertMile.SCENE:
+		if is_racing: target_track = "desert_race"
+		else: target_track = "desert_camp" if DesertMile.is_crowded() else "desert_wind"
+	if scene_id in [TrackDay.SCENE, MotorLeague.STRIP]:
+		if is_racing: target_track = "track_race"
+		elif TrackDay.is_crowded(): target_track = "track_paddock"
 	if target_track == "":
 		if scene_id == "home_interior": target_track = "interior_home"
 		elif scene_id in ["repair_shop", "home_garage", "parts_shop_interior", "rival_hasan", "rival_simsek", "junk_shack_interior"]: target_track = "interior_workshop"
@@ -271,6 +372,11 @@ func update_ambient(scene_id: String, is_night: bool, dt: float, is_racing: bool
 			tone(randf_range(740.0, 980.0), 0.09, "triangle", 0.035, 0.0)
 		else:
 			tone(100.0, 0.28, "noise", 0.025)
+	elif (scene_id == TrackDay.SCENE and TrackDay.is_crowded()) or (scene_id == DesertMile.SCENE and DesertMile.is_crowded()): # tribün uğultusu, alkış, uzaktan motor
+		_ambient_timer = randf_range(0.5, 1.3)
+		tone(randf_range(420.0, 700.0), randf_range(0.35, 0.6), "noise", 0.030 if is_racing else 0.018)
+		if randf() < 0.25: tone(randf_range(900.0, 1300.0), 0.12, "sine", 0.020, 0.1)
+		elif randf() < 0.3: tone(randf_range(90.0, 130.0), 0.4, "saw", 0.022)
 	elif scene_id == "town_center":
 		_ambient_timer = randf_range(2.6, 5.6)
 		if not is_night and randf() < 0.55:
@@ -314,3 +420,60 @@ func crash() -> void: tone(85.0, 0.18, "saw", 0.20, 0.0); tone(55.0, 0.20, "squa
 func eat() -> void: tone(420.0, 0.06, "triangle", 0.12, 0.0); tone(520.0, 0.06, "triangle", 0.12, 0.08); tone(620.0, 0.08, "triangle", 0.12, 0.16)
 func door() -> void: tone(240.0, 0.07, "triangle", 0.10, 0.0); tone(310.0, 0.08, "triangle", 0.10, 0.06)
 func race_beep(go: bool = false) -> void: tone(980.0 if go else 440.0, 0.25 if go else 0.12, "square", 0.16)
+
+func _mix_horn(buf: PackedVector2Array, count: int, dt: float) -> void:
+	var dp1: float = _horn_f1 * dt
+	var dp2: float = _horn_f2 * dt
+	for i in range(count):
+		_horn_ph1 += dp1
+		_horn_ph2 += dp2
+		var s1: float = _sample_wave(_horn_w1, _horn_ph1)
+		var s2: float = _sample_wave(_horn_w2, _horn_ph2) if _horn_f2 > 0.0 else 0.0
+		var mix: float = (s1 * 0.58 + s2 * 0.42) if _horn_f2 > 0.0 else s1
+		var nv: float = clampf(buf[i].x + mix * _horn_vol, -0.82, 0.82)
+		buf[i] = Vector2(nv, nv)
+	if _horn_ph1 > 4096.0: _horn_ph1 = fmod(_horn_ph1, 1.0)
+	if _horn_ph2 > 4096.0: _horn_ph2 = fmod(_horn_ph2, 1.0)
+
+func _sample_wave(wtype: int, ph: float) -> float:
+	if wtype == 0: return sin(ph * TAU)
+	if wtype == 1: return 1.0 if (ph - floor(ph)) < 0.5 else -1.0
+	if wtype == 2: return 4.0 * absf((ph - floor(ph)) - 0.5) - 1.0
+	return 2.0 * (ph - floor(ph)) - 1.0
+
+## Araca göre basılı tutmaya duyarlı korna (bas-çek kısa, basılı tutunca en fazla 1 sn, tekrar etmez)
+func start_horn(v: Dictionary) -> String:
+	var cat: String = str(v.get("category", "sedan"))
+	var mid: String = str(v.get("modelId", ""))
+	var lbl: String = "♪ DÜÜT!"
+	if cat == "scooter" or mid == "scooter_50":
+		_horn_f1 = 880.0; _horn_f2 = 918.0; _horn_w1 = 1; _horn_w2 = 2; _horn_gain = 0.14
+		lbl = "♪ BİİP!"
+	elif cat == "classic" or mid in ["dogan_slx", "sahin", "kartal", "yildiz_78"]:
+		_horn_f1 = 335.0; _horn_f2 = 420.0; _horn_w1 = 3; _horn_w2 = 3; _horn_gain = 0.16
+		lbl = "♪ DAAAT!"
+	elif cat in ["suv", "commercial"] or mid in ["anadolu_pikap", "kargo_van", "dolmus"]:
+		_horn_f1 = 188.0; _horn_f2 = 236.0; _horn_w1 = 3; _horn_w2 = 1; _horn_gain = 0.18
+		lbl = "♪ BOONK!"
+	elif cat in ["tuner", "sport"] or mid.begins_with("tuner_") or mid.begins_with("drag_"):
+		_horn_f1 = 440.0; _horn_f2 = 554.0; _horn_w1 = 3; _horn_w2 = 2; _horn_gain = 0.16
+		lbl = "♪ BİİİP!"
+	elif cat == "kart":
+		_horn_f1 = 1040.0; _horn_f2 = 0.0; _horn_w1 = 2; _horn_w2 = 0; _horn_gain = 0.13
+		lbl = "♪ PİP!"
+	else:
+		_horn_f1 = 392.0; _horn_f2 = 494.0; _horn_w1 = 2; _horn_w2 = 1; _horn_gain = 0.15
+		lbl = "♪ DÜÜT!"
+	if muted: return lbl
+	_horn_ph1 = 0.0; _horn_ph2 = 0.0
+	_horn_elapsed = 0.001
+	_horn_held = true
+	return lbl
+
+func stop_horn() -> void:
+	_horn_held = false
+
+func play_horn(v: Dictionary) -> String:
+	var lbl: String = start_horn(v)
+	_horn_held = false
+	return lbl

@@ -4,6 +4,7 @@ extends Node
 const TILE: int = 32
 
 var DAYS_PER_SEASON: int = 14
+var festival: bool = false     ## Çöl şenliği kuruluysa "fest" işaretli eşyalar da yolu kapatır
 var START_DAY_MINUTE: int = 420
 var PASSOUT_MINUTE: int = 1560
 var SHOP_DAILY_RENT: int = 320
@@ -38,7 +39,6 @@ var GIFT_CATALOG: Array = []
 var HERITAGE_STAGES: Array = []
 var NPCS: Array = []
 var NPC_MAP: Dictionary = {}
-var SCENARIOS: Array = []
 var RACE_ROUTES: Array = []
 
 var SCENES: Dictionary = {}
@@ -101,8 +101,32 @@ func _load_catalog_json() -> void:
 	HERITAGE_STAGES = data.get("HERITAGE_STAGES", [])
 	NPCS = data.get("NPCS", [])
 	for n in NPCS: NPC_MAP[n["id"]] = n
-	SCENARIOS = data.get("SCENARIOS", [])
 	RACE_ROUTES = data.get("RACE_ROUTES", [])
+
+## Katalogdaki asıl fiyatlar burada saklanır, zorluk değişince her kalem bunlardan yeniden hesaplanır.
+var _raw_prices: Array = []
+
+func apply_economy(lv: Dictionary) -> void:
+	if _raw_prices.is_empty(): _collect_prices()
+	for r in _raw_prices:
+		var k: float = float(lv[r[3]])
+		r[0][r[1]] = int(r[2]) if is_equal_approx(k, 1.0) else Economy._round(float(r[2]) * k)
+	SHOP_DAILY_RENT = int(round(_raw_rent.x * float(lv["cost"]))); SHOP_DAILY_UTILITIES = int(round(_raw_rent.y * float(lv["cost"])))
+	for sv in SERVICES:
+		var parts: float = 0.0
+		for pid in sv["parts"]: parts += float(PART_MAP[pid]["rawPrice"]) * float(sv["parts"][pid])
+		sv["marketPrice"] = Economy.job_price(float(sv["rawPrice"]), parts, lv)
+
+var _raw_rent: Vector2 = Vector2.ZERO
+func _collect_prices() -> void:
+	_raw_rent = Vector2(SHOP_DAILY_RENT, SHOP_DAILY_UTILITIES)
+	for sv in SERVICES: sv["rawPrice"] = sv["marketPrice"]
+	for p in PARTS: p["rawPrice"] = p["basePrice"]
+	for list in [PARTS, FURNITURE, HOME_ITEMS, FOODS, TUNER_PAINT_CATALOG, TUNER_BODY_CATALOG, TUNER_NEON_CATALOG, TUNER_ENGINE_CATALOG, CLOTHES_CATALOG, SHOES_CATALOG, BARBER_HAIR_STYLES, BARBER_BEARD_STYLES, APPRENTICE_POOL, CAR_MODELS, BUSINESS_TYPE_INFO.values()]:
+		for it in list:
+			for key in ["price", "basePrice", "newPrice", "baseUsedPrice", "setupCost", "dailyWage", "dailyFoodCost", "hireFee"]:
+				if it.has(key): _raw_prices.append([it, key, it[key], "cost"])
+	for b in BUSINESS_TYPE_INFO.values(): _raw_prices.append([b, "baseRevenue", b["baseRevenue"], "earn"])
 
 func _load_scenes_json() -> void:
 	var f := FileAccess.open("res://data/scenes.json", FileAccess.READ)
@@ -138,6 +162,8 @@ func is_point_solid(scene: Dictionary, px: float, py: float, radius: float = 9.0
 		if ty < solid_grid.size() and tx < solid_grid[ty].size() and bool(solid_grid[ty][tx]):
 			return true
 		for r in solid_rects:
+			if r.has("fest") and not festival: continue
+			if r.has("story") and not Story.has_perk(str(r["story"])): continue
 			var rx: float = float(r["x"])
 			var ry: float = float(r["y"])
 			var rw: float = float(r["w"])
@@ -153,10 +179,15 @@ func get_sprite(sprite_name: String) -> Texture2D:
 		return _tex_cache[sprite_name]
 	var path := "res://assets/sprites/%s.png" % sprite_name
 	if ResourceLoader.exists(path):
-		var tex: Texture2D = load(path)
+		var tex: Texture2D = SignPainter.localize(sprite_name, load(path))
 		_tex_cache[sprite_name] = tex
 		return tex
 	return null
+
+## Dil değişince üzerinde yazı olan görseller yeniden basılır.
+func clear_localized_sprites() -> void:
+	SignPainter.clear()
+	_tex_cache.clear()
 
 func xp_for_next_level(lvl: int) -> int:
 	return int(floor(110.0 * pow(float(lvl), 1.45)))

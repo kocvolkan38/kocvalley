@@ -1,0 +1,148 @@
+# Oyun mantığı
+
+KocValley'nin kuralları: gün nasıl geçer, para nereden gelir, yarışlar nasıl işler. Rakamlar "Orta" ekonomiye göredir ve koddan alınmıştır; asıl kaynak her zaman koddur.
+
+## 1. Oyunun döngüsü
+
+Oyuncu dedesinden kalan Koç Oto Tamir'i yeniden ayağa kaldırır. Gündüz tamir eder, akşam yarışır, kazandığını alete, arabaya ve yeni dükkanlara yatırır.
+
+```
+tamir ve ticaret  ->  para ve ustalık  ->  alet, araba, işletme
+        ^                                          |
+        +------------  yarış ve hikaye  <----------+
+```
+
+## 2. Zaman, enerji ve gün sonu
+
+- Gerçek 1 saniye oyunda 1,6 dakikadır. Gün 07:00'de başlar, 02:00'de oyuncu bayılır ve evde uyanır.
+- Menü, mini oyun ve yarış sırasında saat durur.
+- Mevsim 14 gündür. Sıra: ilkbahar, yaz, sonbahar, kış. Yıl ilkbaharda artar.
+- Tamir, hurda sökme ve mesai enerji ister. Yemek enerji ve tokluk verir, uyku enerjiyi doldurur.
+- Gün kapanınca (`Sim.sleep_and_advance_day`) sırayla şunlar olur: kira ve çırak ücreti düşülür, işletmelerin hesabı yapılır, gün sonu raporu hazırlanır, tarih ilerler, kargo gelir, satılık araçlara teklif çıkar, gece yarışı ve piyasa yenilenir, oyun kaydedilir.
+
+## 3. Tamir dükkanı
+
+- Müşteri aracıyla gelir ve sıraya girer. Bekledikçe sabrı azalır, çok beklerse gider.
+- 13 iş vardır. Her iş seviye, parça ve bazıları da alet ister. Alet yoksa o müşteri geri döner; kaçan para o aletin kartında yazar.
+- İş bir mini oyunla yapılır. Sonuç ücreti değiştirir: normal, +%10 ya da +%25 bahşiş.
+- Fiyatı oyuncu belirler. Usta Hasan ve Şimşek Servis'in fiyatları iki günde bir değişir.
+- Dükkanın hızı (`shop_momentum`, 5-100) müşteri sıklığını etkiler. İyi iş artırır, ilgisizlik ve kaçan müşteri düşürür.
+- Çıraklar iş yapar, gündelik alır, moralleri vardır.
+
+## 4. İşletmeler
+
+Kasabada beş dükkan yeri vardır; üçü başta boştur. Kiralanabilir ya da satın alınabilir. Altı iş kolu vardır ve her birinin uygun olduğu bölge farklıdır.
+
+| İş | Mesai oyunları | Arıza |
+| --- | --- | --- |
+| Oto yıkama | araba yıkama, cam silme | bozulan pompa |
+| Oto elektrik | devre kurma, kablo bağlama | açılmayan test cihazı |
+| Kafe ve tost | tost pişirme, sipariş verme | ısınmayan makine |
+| Büfe | para üstü, sipariş verme | takılan kepenk |
+| Modifiye stüdyosu | folyo kaplama, boya | kopan kayış |
+| Oto galeri | pazarlık, cam silme | açılmayan kaput |
+
+**Para iki yoldan gelir**
+
+1. *Mesai.* Dükkan başına günde iki kez, 08:00-21:30 arası. Bir saat ve 9 enerji harcar. Oyundaki puan kasaya giren parayı ve itibarı belirler. İkinci mesai %35 daha az kazandırır.
+2. *Gece hesabı.* Dükkan gün boyu kendi satar. Cirosu itibara, malzemeye, arızaya, elemana ve o günün kalabalığına bağlıdır. Kira, 60 TL fatura ve varsa 190 TL eleman gündeliği düşülür.
+
+**İlgilenilmezse**
+
+- Mesai yapılmayan her gün itibar 7 düşer, 15'te durur.
+- Her gün bir koli malzeme harcanır. Malzeme bitince ciro %38 azalır.
+- Arıza olursa mesai yapılamaz ve ciro %25 azalır. Oyuncu mini oyunla onarır ya da ustaya 260 TL öder.
+- Eleman itibarı ortada tutar ve rafı boş bırakmaz ama gündeliğini alır.
+
+**Beklenen sonuç** (Orta ekonomi, kiralık dükkan, 14 günlük ortalama, benzetimle ölçüldü)
+
+| Durum | Uygun yerde | Uygunsuz yerde |
+| --- | --- | --- |
+| Günde iki mesai | 800 ile 1.650 TL arası kar | 380 TL kar ile 260 TL zarar arası |
+| Günde bir mesai | 500 ile 1.130 TL arası kar | çoğunlukla zarar |
+| Yalnızca eleman | başabaşa yakın | zarar |
+| Boş bırakılırsa | 25 ile 170 TL arası zarar | 185 ile 300 TL arası zarar |
+
+Satın alınan dükkanda kira olmadığı için sonuç günde yaklaşık 300 TL daha iyidir. "Çok zor" ekonomide yalnızca uygun yerdeki ve düzenli ilgilenilen dükkan para bırakır.
+
+Kural dosyası: `godot/scripts/shop/business.gd`. Bütün ayar sayıları dosyanın başındadır.
+
+## 5. Ekonomi zorluğu
+
+| Düzey | Kazanç | Gider | Satış değeri |
+| --- | --- | --- | --- |
+| Kolay | ×1,5 | ×1,0 | ×1,2 |
+| Orta | ×1,0 | ×1,0 | ×1,0 |
+| Zor | ×0,65 | ×1,0 | ×0,88 |
+| Çok zor | ×0,65 | ×1,35 | ×0,88 |
+
+Bütün para `Economy.earn`, `Economy.cost` ve `Economy.resale` işlevlerinden geçer. Zorluk oyun içinde değişirse kira, ilan ve tarife de yeni düzeye taşınır.
+
+## 6. Araçlar ve sürüş
+
+- 26 model vardır. Her aracın son hızı, ivmesi, yol tutuşu, kondisyonu ve yakıtı vardır.
+- Parça, turbo basıncı, motor yazılımı ve dişli oranı bu değerleri değiştirir (`Underground.drive_stats`).
+- Şanzıman beş ileri otomatiktir. Vites büyürken güç 0,20 saniye kesilir ve devir düşer.
+- Hızlı araç virajda fren ister: dönüş, hız arttıkça yol tutuşla sınırlanır.
+- Nitro yalnızca takılı olan araçta çalışır. El freni kaydırır.
+- `H` tuşu korna çalar; ses araç türüne göre değişir (scooter, klasik çift ton, spor/tuner, kamyonet/SUV havalı korna, sedan, kart).
+- Araç satış noktalarında (OtoNet, İkinci El Oto Pazarı, telefon OtoNet) 2 dakikalık hasarsız ve ücretsiz test sürüşü yapılabilir; test sürüşündeki hasar veya yakıt tüketimi oyuncuyu etkilemez.
+- Dış bölgeler arası yol geçişleri karşılıklı kenarlardan bağlanır (soldan çıkınca yeni bölgenin sağından, alttan çıkınca üstünden girilir).
+
+**Hız göstergesi.** Araba ekranda 80 pikseldir ve gerçekte yaklaşık 4,3 metredir. Gösterge bu orana göre yazar, böylece sayı görüntüyle uyuşur.
+
+| Yer | Pikselden km/s'ye çarpan | Yarışta görülen |
+| --- | --- | --- |
+| Sokak ve açık dünya | 0,20 | virajda 55-60, düzlükte en çok 90-108 |
+| KoçVadisi Pisti | 0,26 | virajda yaklaşık 83, düzlükte en çok 129 |
+| Düzlük dragı | 0,42 | |
+| Pro drag | 0,46 | |
+| Çöl mili | 0,52 | bitişte yaklaşık 300 |
+
+Drag şeritleri ekranda kısaltılmış uzun yollar olduğu için çarpanları büyüktür. Dyno, galeri ve yarış öncesi kartlarında yazan "son hız" aracın uzun, boş düz yoldaki sınırıdır. Fizik bu çarpanlardan etkilenmez.
+
+## 7. Yarışlar
+
+**Sokak ligi** (21:00'den sonra). Üç lig: Mahalle, Sanayi, Gece. Her ligde yedi sabit rakip ve bir lig ağası vardır. Sezonlar 5, 6 ve 7 yarıştır. Puanlar 10, 6, 3, 1. İlk üçe giren lig ağasıyla finale çıkar, onu yenen bir üst lige geçer.
+
+**Pist günü** (üç günde bir, kayıt 09:00-16:00). Üç kupa vardır: Halk Günü, Kulüp Kupası ve Vadi Pro Serisi. Bir günde tur yarışı, drift gösterisi ve grid yarışı koşulur. Uzun yarışlarda pit durağı vardır: lastik, yakıt, hasar ve yağmur.
+
+**Pistteki dört lig.** Her birinde C, B ve A klası bulunur.
+
+| Lig | Araç | Biçim |
+| --- | --- | --- |
+| Vadi Rallikros | kendi araban | asfalt ve toprak, dört yarış |
+| KoçVadisi Karting | kiralık ya da kendi kartın | dar pist, beş yarış |
+| Düzlük Drag | kendi araban | sekiz sürücü, eleme |
+| Pro Drag | drag aracı | eski havaalanı, sekiz sürücü, eleme |
+
+**Sarıkum Mili.** Oyunun en büyük yarışıdır. Gece Ligi sezonunu ilk üçte bitiren davet alır. İlkbahar ve yazın 13. günü koşulur, 16 sürücü elemeyle yarışır, giriş 5.000 TL, birincilik 250.000 TL'dir.
+
+**Rakipler hile yapmaz.** Oyuncuyla aynı fizik denklemini kullanır; farkı arabaları ve sürüş becerileri yaratır. Yalnızca bazı lig ağalarının motoru biraz daha güçlüdür (en çok %7). Kupalar dükkandaki rafta sergilenir, raf dolunca büyür.
+
+## 8. Hikaye ve kasaba
+
+- 10 ana bölüm, 8 yan hikaye, 8 mevsim olayı ve 18 kasabalının kalp sözleri vardır.
+- Sahneler koşula bağlıdır: biten iş sayısı, Doğan SLX'in aşaması, alınan alet, kalp düzeyi, lig yarışı, kupa ya da geçen gün.
+- Ana hikaye Sisli Viraj'daki final yarışıyla biter. Bazı sahneler kalıcı bir kazanç verir; örneğin Altın Anahtar işletme cirosunu %25 artırır.
+- Doğan SLX altı aşamada toplanır.
+- Kasabalılara hediye verilir, balık tutulur, hurdalıktan parça sökülür, araba alınıp satılır.
+
+## 9. Tuşlar
+
+| Tuş | Yürürken | Sürerken |
+| --- | --- | --- |
+| W A S D ya da oklar | yürü | gaz, fren, direksiyon |
+| E ya da Boşluk | kullan, konuş | Boşluk: el freni |
+| F | araca bin | araçtan in (veya test sürüşünü bitir) |
+| H | | korna çal |
+| Shift | koş | nitro |
+| P, M | telefon, harita | telefon, harita |
+| B | eşya yerleştir | |
+| F5, F11, Esc | kaydet, tam ekran, duraklat | aynı |
+
+Dokunmatik ekranda bunların yerini yön kolu ve düğmeler alır; yerleri ayarlardan değiştirilebilir.
+
+## 10. Kayıt
+
+Oyun tek dosyaya yazılır: `user://kocvalley_save_v1.json`. Uyuyunca kendiliğinden, F5 ile elle kaydedilir. Yeni oyunda eski kaydın yedeği `kocvalley_save_v1.onceki.json` adıyla saklanır. Eski kayıtta olmayan alanlar yüklenirken tamamlanır.

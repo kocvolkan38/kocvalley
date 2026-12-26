@@ -9,7 +9,9 @@ const CUSTOMER_CARS := [
 	{"name": "Anadolu Pikap", "color": "#c48f35", "sprite": "v_pickup"},
 	{"name": "Doğan L", "color": "#d9d9d9", "sprite": "v_dogan_mint"},
 	{"name": "Toros 4x4", "color": "#355c3c", "sprite": "v_suv"},
-	{"name": "Şahin S", "color": "#2b4d8a", "sprite": "v_dogan_mint"},
+	{"name": "Şahin S", "color": "#2b4d8a", "sprite": "v_sahin"},
+	{"name": "Kartal SLX", "color": "#7a8a5a", "sprite": "v_kartal"},
+	{"name": "Golf GTI", "color": "#a82924", "sprite": "v_tuner_golf"},
 	{"name": "Şimşek GT", "color": "#d93636", "sprite": "v_sport"},
 	{"name": "Peugeot 206 GTI", "color": "#2c6eb5", "sprite": "v_peugeot_206"}
 ]
@@ -24,7 +26,10 @@ func get_job_car_sprite(job: Dictionary) -> String:
 	if "RX-7" in cname: return "v_tuner_rx7"
 	if "206" in cname or "Peugeot" in cname: return "v_peugeot_206"
 	if "Vadi" in cname: return "v_hatchback"
-	if "Doğan" in cname or "Şahin" in cname: return "v_dogan_mint"
+	if "Şahin" in cname: return "v_sahin"
+	if "Kartal" in cname: return "v_kartal"
+	if "Golf" in cname: return "v_tuner_golf"
+	if "Doğan" in cname: return "v_dogan_mint"
 	if "Pikap" in cname: return "v_pickup"
 	if "Toros" in cname: return "v_suv"
 	if "Şimşek" in cname: return "v_sport"
@@ -32,13 +37,25 @@ func get_job_car_sprite(job: Dictionary) -> String:
 
 const MILESTONES: Array[Dictionary] = [
 	{"id": "m_visit_garage", "title": "Dedenin Garajına Bak", "hint": "Ev Garajına gir ve hurda Doğan SLX'i incele.", "targetScene": "home_garage", "rewardMoney": 200, "rewardXp": 25},
-	{"id": "m_ride_scooter", "title": "Scooterla Sanayiye Git", "hint": "Bahçede F ile Scooter'a bin, Sanayi Bölgesine sür!", "targetScene": "industrial_zone", "rewardMoney": 250, "rewardXp": 30},
-	{"id": "m_first_repair", "title": "İlk Müşterini Tamir Et", "hint": "Koç Oto Tamir'e gir, tamir alanında E ile ilk işi tamamla!", "targetScene": "repair_shop", "rewardMoney": 400, "rewardXp": 45},
-	{"id": "m_meet_muhtar", "title": "Muhtar Kemal ile Tanış", "hint": "Kasaba Merkezine git ve Muhtar Kemal ile konuş (!).", "targetScene": "town_center", "rewardMoney": 300, "rewardXp": 35},
+	{"id": "m_ride_scooter", "title": "Scooterla Sanayiye Git", "hint": "Bahçedeki Scooter'a bin, Sanayi Bölgesine sür!", "targetScene": "industrial_zone", "rewardMoney": 250, "rewardXp": 30},
+	{"id": "m_first_repair", "title": "İlk Müşterini Tamir Et", "hint": "Koç Oto Tamir'e gir, tamir alanında ilk işi tamamla!", "targetScene": "repair_shop", "rewardMoney": 400, "rewardXp": 45},
+	{"id": "m_meet_muhtar", "title": "Muhtar Kemal ile Tanış", "hint": "Dükkanının kepengini aç, Muhtar Kemal seni bekliyor.", "targetScene": "repair_shop", "rewardMoney": 300, "rewardXp": 35},
 	{"id": "m_dogan_stage1", "title": "Doğan SLX: İlk Restorasyon", "hint": "Ev Garajında Doğan SLX'in 1. aşamasını tamamla!", "targetScene": "home_garage", "rewardMoney": 500, "rewardXp": 65},
 	{"id": "m_customize_shop", "title": "Dükkanını Özelleştir", "hint": "Dükkanında masa, bilgisayar veya ekipman satın al.", "targetScene": "repair_shop", "rewardMoney": 450, "rewardXp": 55},
 	{"id": "m_hire_apprentice", "title": "İlk Çırağını İşe Al", "hint": "Sanayi İlan Panosundan veya telefondan çırak tut!", "targetScene": "industrial_zone", "rewardMoney": 600, "rewardXp": 80},
-	{"id": "m_dogan_drive", "title": "Efsaneyi Dirilt (Doğan SLX 5/6)", "hint": "Doğan SLX'i 5. aşamaya getirip yola çıkar!", "targetScene": "home_garage", "rewardMoney": 2500, "rewardXp": 200}
+	{"id": "m_first_tool", "title": "İlk Makineni Kur", "hint": "Dükkanındaki alet panosundan bir alet ya da makine al, yeni iş aç.", "targetScene": "repair_shop", "rewardMoney": 500, "rewardXp": 60},
+	{"id": "m_dogan_drive", "title": "Efsaneyi Dirilt (Doğan SLX 5/6)", "hint": "Doğan SLX'i 5. aşamaya getirip yola çıkar!", "targetScene": "home_garage", "rewardMoney": 2500, "rewardXp": 200},
+	{"id": "m_first_league_race", "title": "İlk Lig Yarışı", "hint": "Gece 21:00'den sonra Mahalle Ligi buluşmasına git ve bir yarış bitir.", "targetScene": "", "rewardMoney": 500, "rewardXp": 60},
+	{"id": "m_first_track", "title": "Piste Çık", "hint": "Üç günde bir pist günü var. Vadi yolunun kuzeyindeki piste arabanla git ve bir etap bitir.", "targetScene": "koc_pist", "rewardMoney": 700, "rewardXp": 80},
+	{"id": "m_first_motor", "title": "Direksiyonu Küçült", "hint": "Pistin güneyindeki karting masasından bir lig yarışına çık. Kart kiralık, araban gerekmez.", "targetScene": "koc_pist", "rewardMoney": 600, "rewardXp": 80},
+	{"id": "m_league_2", "title": "Sanayi Ligi'ne Yüksel", "hint": "Mahalle Ligi'ni ilk üçte bitir, sonra Pala Rıza'yı geç.", "targetScene": "", "rewardMoney": 1500, "rewardXp": 150},
+	{"id": "m_league_3", "title": "Gece Ligi'ne Yüksel", "hint": "Sanayi Ligi'ni ilk üçte bitir, sonra Makas Leyla'yı geç.", "targetScene": "", "rewardMoney": 3500, "rewardXp": 250},
+	{"id": "m_full_workshop", "title": "Tam Donanımlı Usta", "hint": "Dükkanına bütün aletleri ve makineleri kur.", "targetScene": "repair_shop", "rewardMoney": 6000, "rewardXp": 400},
+	{"id": "m_prodrag", "title": "Üç Yüz Metre", "hint": "Eski Havaalanı'ndaki atölyede bir pro drag arabası kur ve lig ayağına çık.", "targetScene": "drag_strip", "rewardMoney": 5000, "rewardXp": 300},
+	{"id": "m_track_king", "title": "Pist Kralı", "hint": "Üç pist gününü de kazan. Sonuncusu Vadi Pro Serisi.", "targetScene": "koc_pist", "rewardMoney": 8000, "rewardXp": 500},
+	{"id": "m_league_champion", "title": "Vadi Şampiyonu", "hint": "Gece Ligi'ni ilk üçte bitir, sonra Karayel'i geç.", "targetScene": "", "rewardMoney": 8000, "rewardXp": 500},
+	{"id": "m_mile", "title": "Sarıkum Mili", "hint": "Gece Ligi'ni ilk üçte bitir, davetiyeyi al. İlkbahar ya da yazın 13. günü çölde 1 mil yarış.", "targetScene": "sarikum", "rewardMoney": 10000, "rewardXp": 400},
+	{"id": "m_mile_king", "title": "Çölün Hakimi", "hint": "Sarıkum Mili'nin dört düellosunu da kazan.", "targetScene": "sarikum", "rewardMoney": 25000, "rewardXp": 1000}
 ]
 
 func on_minute_tick() -> void:
@@ -77,7 +94,7 @@ func tick_customer_patience() -> void:
 			q.remove_at(i)
 			GameState.s["reputation"] = maxi(0, int(GameState.s["reputation"]) - 4)
 			adjust_shop_momentum(-14.0)
-			GameState.notify("%s dükkanda beklemekten sıkılıp rakip servise gitti! (-4 Ün, müşteri akışı düştü)" % cname, "bad")
+			GameState.notify(Loc.f("%s dükkanda beklemekten sıkılıp rakip servise gitti! (-4 Ün, müşteri akışı düştü)", [cname]), "bad")
 			GameState.state_changed.emit()
 
 func _is_milestone_met(mid: String) -> bool:
@@ -89,11 +106,23 @@ func _is_milestone_met(mid: String) -> bool:
 		"m_visit_garage": return str(s["currentScene"]) == "home_garage" or bool(flags.get("visited_garage", false))
 		"m_ride_scooter": return str(s["currentScene"]) in ["industrial_zone", "repair_shop"]
 		"m_first_repair": return int(s["todayStats"]["jobsCompleted"]) >= 1 or int(s["level"]) >= 2
-		"m_meet_muhtar": return s.get("completedScenarios", []).has("intro_welcome")
+		"m_meet_muhtar": return Story.done("c1a")
 		"m_dogan_stage1": return d_stage >= 1
 		"m_customize_shop": return s.get("ownedFurniture", []).size() >= 1
 		"m_hire_apprentice": return s.get("apprentices", []).size() >= 1
 		"m_dogan_drive": return d_stage >= 5
+		"m_first_tool": return Workshop.tools().any(func(t: Dictionary) -> bool: return Workshop.owns(t["id"]))
+		"m_full_workshop": return Workshop.tools().all(func(t: Dictionary) -> bool: return Workshop.owns(t["id"]))
+		"m_first_league_race": return bool(flags.get("raced_league", false)) or StreetLeague.cups() >= 1
+		"m_first_track": return bool(flags.get("raced_track", false))
+		"m_first_motor": return MotorLeague.IDS.any(func(id: String) -> bool: return bool(flags.get("raced_" + id, false)))
+		"m_prodrag": return bool(flags.get("raced_prodrag", false))
+		"m_track_king": return TrackDay.is_king()
+		"m_league_2": return StreetLeague.cups() >= 1
+		"m_league_3": return StreetLeague.cups() >= 2
+		"m_mile": return bool(flags.get("raced_mile", false))
+		"m_mile_king": return DesertMile.wins() > 0
+		"m_league_champion": return StreetLeague.cups() >= 3
 	return false
 
 func get_active_milestone() -> Dictionary:
@@ -102,6 +131,28 @@ func get_active_milestone() -> Dictionary:
 		if not bool(flags.get("done_" + str(m["id"]), false)):
 			return m
 	return {}
+
+## Görev kutusunda görünen işler: hikaye, ana hedef ve bekleyen durumlar.
+## quiet: kartı kendiliğinden açılmaz, yalnızca sayıya eklenir.
+func active_quests() -> Array:
+	var out: Array = []
+	out.append_array(Story.quests())
+	var m := get_active_milestone()
+	if not m.is_empty(): out.append({"id": m["id"], "title": m["title"], "hint": m["hint"], "icon": "quest", "quiet": not Story.finished()})
+	var d: Dictionary = TrackDay.day()
+	if not d.is_empty() and not TrackDay.is_over(d):
+		out.append({"id": "track_%d" % TrackDay.today(), "title": "Pist günü", "hint": Loc.f("Kaydın var, sıradaki etap: %s. Pist masasına git.", [TrackDay.event_name(TrackDay.events_of(d)[int(d["step"])])]), "icon": "track", "quiet": true})
+	if DesertMile.running(): out.append({"id": "mile_%d" % TrackDay.today(), "title": "Sarıkum Mili", "hint": Loc.f("Sıradaki düello: %s. Çöldeki kayıt çadırına git.", [DesertMile.STAGES[int(DesertMile.state()["event"]["stage"])]]), "icon": "desert"})
+	elif DesertMile.invited() and DesertMile.road_open() and DesertMile.days_left() <= 7: out.append({"id": "mile_invite", "title": "Çöl davetiyesi", "hint": DesertMile.when_text(), "icon": "desert", "quiet": true})
+	var cars: int = GameState.s.get("shopQueue", []).size()
+	if cars > 0: out.append({"id": "customers", "title": "Dükkanda müşteri var", "hint": Loc.f("%d araç tamir bekliyor.", [cars]), "icon": "wrench", "quiet": true})
+	for b in Business.mine():
+		var need := Business.need(b)
+		if not need.is_empty(): out.append({"id": "biz_" + str(b["id"]), "title": Business.info(b)["name"], "hint": need[1], "icon": need[0], "quiet": true})
+	for cb in GameState.s.get("cargoBoxes", []):
+		if bool(cb["delivered"]) and not bool(cb["opened"]):
+			out.append({"id": "cargo", "title": "Kargon kapıda", "hint": "Kutuyu açıp içindekini al.", "icon": "box", "quiet": true}); break
+	return out
 
 func check_milestones() -> void:
 	if GameState.s.is_empty(): return
@@ -113,37 +164,12 @@ func check_milestones() -> void:
 		if bool(flags.get(k, false)): continue
 		if _is_milestone_met(str(m["id"])):
 			flags[k] = true
-			GameState.s["money"] = int(GameState.s["money"]) + int(m["rewardMoney"])
+			GameState.s["money"] = int(GameState.s["money"]) + Economy.earn(m["rewardMoney"])
 			grant_xp(int(m["rewardXp"]))
 			RetroAudio.cash()
-			Juice.spawn_popup(float(GameState.s["playerX"]), float(GameState.s["playerY"]) - 36.0, "+%d TL HEDEF!" % int(m["rewardMoney"]), Color("#63e6be"), 1.2)
-			GameState.notify("HEDEF TAMAMLANDI: %s (+%d TL, +%d XP)" % [m["title"], int(m["rewardMoney"]), int(m["rewardXp"])], "good")
+			Juice.spawn_popup(float(GameState.s["playerX"]), float(GameState.s["playerY"]) - 36.0, Loc.f("+%d TL HEDEF!", [Economy.earn(m["rewardMoney"])]), Color("#63e6be"), 1.2)
+			GameState.notify(Loc.f("HEDEF TAMAMLANDI: %s (+%d TL, +%d XP)", [m["title"], Economy.earn(m["rewardMoney"]), int(m["rewardXp"])]), "good")
 			GameState.state_changed.emit()
-
-func get_pending_scenario_for_npc(npc_id: String) -> Dictionary:
-	var comp: Array = GameState.s.get("completedScenarios", [])
-	for sc in Catalog.SCENARIOS:
-		if str(sc["giverNpcId"]) != npc_id: continue
-		if comp.has(sc["id"]): continue
-		if int(GameState.s["level"]) < int(sc.get("triggerMinLevel", 1)): continue
-		if int(GameState.s["totalDays"]) < int(sc.get("triggerDay", 1)): continue
-		return sc
-	return {}
-
-func complete_scenario(sc: Dictionary) -> void:
-	var comp: Array = GameState.s.get("completedScenarios", [])
-	if comp.has(sc["id"]): return
-	comp.append(sc["id"])
-	var rm: int = int(sc.get("rewardMoney", 0))
-	var rx: int = int(sc.get("rewardXp", 0))
-	if rm > 0:
-		GameState.s["money"] = int(GameState.s["money"]) + rm
-		RetroAudio.cash()
-	if rx > 0:
-		grant_xp(rx)
-	GameState.notify("Görev Tamamlandı: %s (+%d TL, +%d XP)" % [sc["title"], rm, rx], "good")
-	check_milestones()
-	GameState.state_changed.emit()
 
 func grant_xp(amount: int) -> void:
 	var book_bonus: float = 1.1 if GameState.s.get("ownedHomeItems", []).has("home_bookshelf") else 1.0
@@ -155,8 +181,8 @@ func grant_xp(amount: int) -> void:
 		GameState.s["energy"] = minf(float(GameState.s["maxEnergy"]), float(GameState.s["energy"]) + 25.0)
 		RetroAudio.level_up()
 		Juice.feedback("medium")
-		Juice.spawn_popup(float(GameState.s["playerX"]), float(GameState.s["playerY"]) - 42.0, "SEVİYE %d!" % int(GameState.s["level"]), Color("#ffe066"), 1.35)
-		GameState.notify("TEBRİKLER! Seviye %d oldun! Yeni işler & özellikler açıldı!" % int(GameState.s["level"]), "good")
+		Juice.spawn_popup(float(GameState.s["playerX"]), float(GameState.s["playerY"]) - 42.0, Loc.f("SEVİYE %d!", [int(GameState.s["level"])]), Color("#ffe066"), 1.35)
+		GameState.notify(Loc.f("TEBRİKLER! Seviye %d oldun! Yeni işler & özellikler açıldı!", [int(GameState.s["level"])]), "good")
 	GameState.state_changed.emit()
 
 func get_home_max_energy_bonus() -> float:
@@ -194,11 +220,11 @@ func maybe_spawn_customer() -> void:
 	GameState.s["dailyCustomerCooldown"] = cd
 	if cd > 0: return
 
-	var unlocked: Array = []
-	for sv in Catalog.SERVICES:
-		if int(sv["minLevel"]) <= int(GameState.s["level"]):
-			unlocked.append(sv)
+	var unlocked: Array = Workshop.open_jobs()
 	if unlocked.is_empty(): return
+	if Workshop.maybe_turn_away(CUSTOMER_NAMES[randi() % CUSTOMER_NAMES.size()]):
+		GameState.s["dailyCustomerCooldown"] = randi_range(10, 20)
+		return
 
 	# Determine customer wealth tier dynamically from Reputation + Shop Momentum + Prestige!
 	var rep: float = float(GameState.s["reputation"])
@@ -270,7 +296,7 @@ func maybe_spawn_customer() -> void:
 	var base_cd: int = int(lerpf(68.0, 26.0, mom / 100.0))
 	GameState.s["dailyCustomerCooldown"] = randi_range(maxi(18, base_cd - 10), base_cd + 14)
 	if str(GameState.s["currentScene"]) != "repair_shop":
-		GameState.notify("Dükkana yeni %s müşteri geldi (%s) — bekletme!" % [tier_label, sv["name"]], "info")
+		GameState.notify(Loc.f("Dükkana yeni %s müşteri geldi (%s) — bekletme!", [tier_label, sv["name"]]), "info")
 	GameState.state_changed.emit()
 
 func tick_apprentices() -> void:
@@ -298,9 +324,10 @@ func tick_apprentices() -> void:
 		GameState.s["money"] = int(GameState.s["money"]) + earned
 		GameState.s["todayStats"]["incomeJobs"] = int(GameState.s["todayStats"]["incomeJobs"]) + earned
 		GameState.s["todayStats"]["jobsCompleted"] = int(GameState.s["todayStats"]["jobsCompleted"]) + 1
+		Story.add_job()
 		RetroAudio.cash()
 		grant_xp(int(sv["xpReward"]) / 2)
-		GameState.notify("Çırak %s işini bitirdi! +%d TL" % [sv["name"], earned], "good")
+		GameState.notify(Loc.f("Çırak %s işini bitirdi! +%d TL", [sv["name"], earned]), "good")
 		GameState.state_changed.emit()
 
 func can_start_player_job(job_id: String) -> Dictionary:
@@ -320,13 +347,13 @@ func can_start_player_job(job_id: String) -> Dictionary:
 			var need: int = int(sv["parts"][pid])
 			var have: int = int(GameState.s["parts"].get(pid, 0))
 			if have < need:
-				return {"ok": false, "reason": "Eksik parça: %s (%d/%d)! Parçacı Tarık'tan veya telefondan al." % [Catalog.PART_MAP[pid]["name"], have, need]}
+				return {"ok": false, "reason": Loc.f("Eksik parça: %s (%d/%d)! Parçacı Tarık'tan veya telefondan al.", [Catalog.PART_MAP[pid]["name"], have, need])}
 	var s_info: Dictionary = Catalog.SEASON_INFO[GameState.s["season"]]
 	var bonuses: Dictionary = GameState.get_shop_bonuses()
-	var e_mult: float = 1.0 if bool(bonuses["negatesSeasonPenalty"]) else float(s_info["energyMult"])
+	var e_mult: float = Story.job_energy() * (1.0 if bool(bonuses["negatesSeasonPenalty"]) else float(s_info["energyMult"]))
 	var e_cost: float = float(sv["energyCost"]) * e_mult
 	if float(GameState.s["energy"]) < e_cost:
-		return {"ok": false, "reason": "Yeterli enerjin yok! (%d gerekli) Yemek ye veya uyu." % int(ceil(e_cost))}
+		return {"ok": false, "reason": Loc.f("Yeterli enerjin yok! (%d gerekli) Yemek ye veya uyu.", [int(ceil(e_cost))])}
 	return {"ok": true, "reason": ""}
 
 func complete_player_job_by_id(job_id: String, quality_mult: float = 1.0) -> bool:
@@ -346,11 +373,11 @@ func complete_player_job(job_idx: int, quality_mult: float = 1.0) -> bool:
 	if not bool(job.get("started", false)):
 		for pid in sv["parts"].keys():
 			if int(GameState.s["parts"].get(pid, 0)) < int(sv["parts"][pid]):
-				GameState.notify("Eksik parça: %s!" % Catalog.PART_MAP[pid]["name"], "warn")
+				GameState.notify(Loc.f("Eksik parça: %s!", [Catalog.PART_MAP[pid]["name"]]), "warn")
 				return false
 	var s_info: Dictionary = Catalog.SEASON_INFO[GameState.s["season"]]
 	var bonuses: Dictionary = GameState.get_shop_bonuses()
-	var e_mult: float = 1.0 if bool(bonuses["negatesSeasonPenalty"]) else float(s_info["energyMult"])
+	var e_mult: float = Story.job_energy() * (1.0 if bool(bonuses["negatesSeasonPenalty"]) else float(s_info["energyMult"]))
 	var e_cost: float = float(sv["energyCost"]) * e_mult
 	if float(GameState.s["energy"]) < e_cost:
 		GameState.notify("Yeterli enerjin yok! Yemek ye veya uyu.", "warn")
@@ -364,7 +391,7 @@ func complete_player_job(job_idx: int, quality_mult: float = 1.0) -> bool:
 	GameState.s["timeMinutes"] = float(GameState.s["timeMinutes"]) + float(sv["baseMinutes"]) / maxf(0.5, spd_mult)
 
 	q.remove_at(job_idx)
-	var tip: int = int(round(float(job["quotedPrice"]) * maxf(0.0, quality_mult - 1.0)))
+	var tip: int = int(round(float(job["quotedPrice"]) * (maxf(0.0, quality_mult - 1.0) + Story.job_tip(str(job["serviceId"])))))
 	var total: int = int(job["quotedPrice"]) + tip
 	GameState.s["money"] = int(GameState.s["money"]) + total
 	var rep_gain: int = 3 if quality_mult >= 1.15 else (2 if quality_mult >= 1.0 else 1)
@@ -372,32 +399,37 @@ func complete_player_job(job_idx: int, quality_mult: float = 1.0) -> bool:
 	adjust_shop_momentum(14.0 if quality_mult >= 1.1 else 8.0)
 	GameState.s["todayStats"]["incomeJobs"] = int(GameState.s["todayStats"]["incomeJobs"]) + total
 	GameState.s["todayStats"]["jobsCompleted"] = int(GameState.s["todayStats"]["jobsCompleted"]) + 1
+	Story.add_job()
 	RetroAudio.wrench()
 	RetroAudio.cash()
 	Juice.feedback("small")
-	Juice.spawn_popup(float(GameState.s["playerX"]), float(GameState.s["playerY"]) - 30.0, "+%d TL" % total, Color("#63e6be"), 1.2)
+	Juice.spawn_popup(float(GameState.s["playerX"]), float(GameState.s["playerY"]) - 30.0, Loc.f("+%d TL", [total]), Color("#63e6be"), 1.2)
 	grant_xp(int(round(float(sv["xpReward"]) * quality_mult)))
-	GameState.notify("%s tamamlandı! +%d TL %s" % [sv["name"], total, ("(+%d TL bahşiş!)" % tip) if tip > 0 else ""], "good")
+	GameState.notify(Loc.f("%s tamamlandı! +%d TL %s", [sv["name"], total, (Loc.f("(+%d TL bahşiş!)", [tip])) if tip > 0 else ""]), "good")
 	check_milestones()
 	GameState.save_game()
 	GameState.state_changed.emit()
 	return true
 
+## Raf ve Selim indirimi düşülmüş birim fiyat
+func part_price(part_id: String) -> int:
+	return int(round(float(Catalog.PART_MAP[part_id]["basePrice"]) * (1.0 - float(GameState.get_shop_bonuses()["partDiscount"]))))
+
 func order_part(part_id: String, qty: int, mode: String = "online") -> bool:
 	var part: Dictionary = Catalog.PART_MAP.get(part_id, {})
 	if part.is_empty() or qty <= 0: return false
 	var bonuses: Dictionary = GameState.get_shop_bonuses()
-	var unit: int = int(round(float(part["basePrice"]) * (1.0 - float(bonuses["partDiscount"]))))
+	var unit: int = part_price(part_id)
 	var cost: int = unit * qty
 	if int(GameState.s["money"]) < cost:
-		GameState.notify("Yetersiz bakiye! (%d TL)" % cost, "bad")
+		GameState.notify(Loc.f("Yetersiz bakiye! (%d TL)", [cost]), "bad")
 		return false
 	GameState.s["money"] = int(GameState.s["money"]) - cost
 	GameState.s["todayStats"]["expenseParts"] = int(GameState.s["todayStats"]["expenseParts"]) + cost
 	RetroAudio.cash()
 	if mode == "instant" or bool(bonuses["instantDelivery"]):
 		GameState.s["parts"][part_id] = int(GameState.s["parts"].get(part_id, 0)) + qty
-		GameState.notify("%dx %s anında alındı! (-%d TL)" % [qty, part["name"], cost], "good")
+		GameState.notify(Loc.f("%dx %s anında alındı! (-%d TL)", [qty, part["name"], cost]), "good")
 	else:
 		var delay: int = 15 if mode == "apprentice" else 50
 		var arr_min: int = int(GameState.s["timeMinutes"]) + delay
@@ -413,7 +445,7 @@ func order_part(part_id: String, qty: int, mode: String = "online") -> bool:
 			"arrivalDay": arr_day,
 			"arrivalMinute": arr_min
 		})
-		GameState.notify("%dx %s sipariş edildi (~%d dk kargo)." % [qty, part["name"], delay], "info")
+		GameState.notify(Loc.f("%dx %s sipariş edildi (~%d dk kargo).", [qty, part["name"], delay]), "info")
 	GameState.state_changed.emit()
 	return true
 
@@ -426,7 +458,7 @@ func check_pending_orders() -> void:
 		if int(GameState.s["totalDays"]) > int(ord["arrivalDay"]) or (int(GameState.s["totalDays"]) == int(ord["arrivalDay"]) and int(GameState.s["timeMinutes"]) >= int(ord["arrivalMinute"])):
 			var pid: String = ord["partId"]
 			GameState.s["parts"][pid] = int(GameState.s["parts"].get(pid, 0)) + int(ord["qty"])
-			GameState.notify("Kargo geldi: %dx %s!" % [int(ord["qty"]), Catalog.PART_MAP[pid]["name"]], "good")
+			GameState.notify(Loc.f("Kargo geldi: %dx %s!", [int(ord["qty"]), Catalog.PART_MAP[pid]["name"]]), "good")
 			changed = true
 		else:
 			remaining.append(ord)
@@ -446,12 +478,12 @@ func buy_food(food_id: String) -> bool:
 	if f["source"] == "market" and int(f["energy"]) == 0:
 		GameState.s["pantry"][food_id] = int(GameState.s["pantry"].get(food_id, 0)) + 1
 		RetroAudio.cash()
-		GameState.notify("%s kiler/buzdolabına eklendi!" % f["name"], "good")
+		GameState.notify(Loc.f("%s kiler/buzdolabına eklendi!", [f["name"]]), "good")
 	else:
 		GameState.s["energy"] = minf(float(GameState.s["maxEnergy"]), float(GameState.s["energy"]) + float(f["energy"]))
 		GameState.s["hunger"] = minf(100.0, float(GameState.s["hunger"]) + float(f["hunger"]))
 		RetroAudio.eat()
-		GameState.notify("%s yedin! (+%d Enerji, +%d Tokluk)" % [f["name"], int(f["energy"]), int(f["hunger"])], "good")
+		GameState.notify(Loc.f("%s yedin! (+%d Enerji, +%d Tokluk)", [f["name"], int(f["energy"]), int(f["hunger"])]), "good")
 	GameState.state_changed.emit()
 	return true
 
@@ -462,12 +494,12 @@ func cook_recipe(recipe_id: String) -> bool:
 	if app_req != "stove":
 		var need_item := "home_" + app_req
 		if not GameState.s.get("ownedHomeItems", []).has(need_item):
-			GameState.notify("Bu tarif için %s satın almalısın!" % Catalog.HOME_ITEM_MAP[need_item]["name"], "warn")
+			GameState.notify(Loc.f("Bu tarif için %s satın almalısın!", [Catalog.HOME_ITEM_MAP[need_item]["name"]]), "warn")
 			return false
 	var ings: Dictionary = f["ingredients"]
 	for iid in ings.keys():
 		if int(GameState.s["pantry"].get(iid, 0)) < int(ings[iid]):
-			GameState.notify("Eksik malzeme: %s!" % Catalog.FOOD_MAP[iid]["name"], "warn")
+			GameState.notify(Loc.f("Eksik malzeme: %s!", [Catalog.FOOD_MAP[iid]["name"]]), "warn")
 			return false
 	for iid in ings.keys():
 		GameState.s["pantry"][iid] = int(GameState.s["pantry"][iid]) - int(ings[iid])
@@ -475,11 +507,36 @@ func cook_recipe(recipe_id: String) -> bool:
 	GameState.s["hunger"] = minf(100.0, float(GameState.s["hunger"]) + float(f["hunger"]))
 	GameState.s["timeMinutes"] = float(GameState.s["timeMinutes"]) + 15.0
 	RetroAudio.eat()
-	GameState.notify("%s pişirip yedin! (+%d Enerji, +%d Tokluk)" % [f["name"], int(f["energy"]), int(f["hunger"])], "good")
+	GameState.notify(Loc.f("%s pişirip yedin! (+%d Enerji, +%d Tokluk)", [f["name"], int(f["energy"]), int(f["hunger"])]), "good")
 	GameState.state_changed.emit()
 	return true
 
-func restore_heritage_next_stage() -> bool:
+const FISH_PER_DAY := 6
+const FISH := [["Dere alabalığı", 45], ["Sazan", 80], ["Vadi turnası", 160]]
+func can_fish() -> bool:
+	var st: Dictionary = GameState.s.get_or_add("fishing", {"day": -1, "n": 0, "total": 0})
+	var today: int = TrackDay.today()
+	if int(st["day"]) != today: st["day"] = today; st["n"] = 0
+	if int(st["n"]) >= FISH_PER_DAY: GameState.notify("Göl bugünlük sakin. Yarın yine gel.", "info"); return false
+	if float(GameState.s["energy"]) < 5.0: GameState.notify("Çok yorgunsun!", "warn"); return false
+	return true
+## kind 1..3; 0 kaçan balık
+func finish_fishing(kind: int) -> void:
+	var st: Dictionary = GameState.s["fishing"]
+	st["n"] = int(st["n"]) + 1
+	GameState.s["energy"] = maxf(0.0, float(GameState.s["energy"]) - 4.0)
+	GameState.s["timeMinutes"] = float(GameState.s["timeMinutes"]) + 20.0
+	if kind > 0:
+		var f: Array = FISH[clampi(kind, 1, 3) - 1]; var money: int = Economy.earn(f[1])
+		st["total"] = int(st["total"]) + 1
+		GameState.s["money"] = int(GameState.s["money"]) + money
+		GameState.s["todayStats"]["incomeSales"] = int(GameState.s["todayStats"]["incomeSales"]) + money
+		grant_xp(6 + kind * 4)
+		GameState.notify(Loc.f("%s tuttun, lokantaya sattın! +%d TL", [f[0], money]), "good")
+	else: GameState.notify("Balık bu sefer kaçtı.", "info")
+	GameState.state_changed.emit()
+
+func can_restore_heritage() -> bool:
 	var dogan: Dictionary = GameState.get_vehicle("veh_dogan_heritage")
 	if dogan.is_empty(): return false
 	var st: int = int(dogan.get("heritageStage", 0))
@@ -488,15 +545,22 @@ func restore_heritage_next_stage() -> bool:
 		return false
 	var def: Dictionary = Catalog.HERITAGE_STAGES[st]
 	if int(GameState.s["level"]) < int(def["minLevel"]):
-		GameState.notify("Bu aşama için Seviye %d gerekli!" % int(def["minLevel"]), "warn")
+		GameState.notify(Loc.f("Bu aşama için Seviye %d gerekli!", [int(def["minLevel"])]), "warn")
 		return false
 	for pid in def["parts"].keys():
 		if int(GameState.s["parts"].get(pid, 0)) < int(def["parts"][pid]):
-			GameState.notify("Eksik parça: %s" % Catalog.PART_MAP[pid]["name"], "warn")
+			GameState.notify(Loc.f("Eksik parça: %s", [Catalog.PART_MAP[pid]["name"]]), "warn")
 			return false
 	if float(GameState.s["energy"]) < float(def["energyCost"]):
 		GameState.notify("Yeterli enerjin yok!", "warn")
 		return false
+	return true
+
+func restore_heritage_next_stage() -> bool:
+	if not can_restore_heritage(): return false
+	var dogan: Dictionary = GameState.get_vehicle("veh_dogan_heritage")
+	var st: int = int(dogan.get("heritageStage", 0))
+	var def: Dictionary = Catalog.HERITAGE_STAGES[st]
 	for pid in def["parts"].keys():
 		GameState.s["parts"][pid] = int(GameState.s["parts"][pid]) - int(def["parts"][pid])
 	GameState.s["energy"] = maxf(0.0, float(GameState.s["energy"]) - float(def["energyCost"]))
@@ -506,7 +570,7 @@ func restore_heritage_next_stage() -> bool:
 	RetroAudio.wrench()
 	Juice.feedback("medium")
 	grant_xp(int(def["xpReward"]))
-	GameState.notify("Doğan SLX Aşama %d/6 tamamlandı!" % (st + 1), "good")
+	GameState.notify(Loc.f("Doğan SLX Aşama %d/6 tamamlandı!", [st + 1]), "good")
 	if st + 1 == 5:
 		dogan["parkedScene"] = "home_yard"
 		RetroAudio.engine_start()
@@ -529,7 +593,7 @@ func salvage_scrap_node(node_id: String) -> bool:
 			GameState.s["usedParts"].append({"uid": "up_%d" % randi(), "partId": pid, "condition": cond})
 			RetroAudio.wrench()
 			grant_xp(18)
-			GameState.notify("Hurdalıktan %s (%%%d kondisyon) söktün!" % [Catalog.PART_MAP[pid]["name"], cond], "good")
+			GameState.notify(Loc.f("Hurdalıktan %s (%%%d kondisyon) söktün!", [Catalog.PART_MAP[pid]["name"], cond]), "good")
 			GameState.state_changed.emit()
 			return true
 	return false
@@ -539,13 +603,13 @@ func sell_used_part(uid: String, mult: float = 0.45) -> bool:
 	for i in range(list.size()):
 		if list[i]["uid"] == uid:
 			var up: Dictionary = list[i]
-			var base: float = float(Catalog.PART_MAP[up["partId"]]["basePrice"])
+			var base: float = Economy.resale(Catalog.PART_MAP[up["partId"]]["basePrice"])
 			var price: int = maxi(25, int(round(base * (float(up["condition"]) / 100.0) * mult)))
 			list.remove_at(i)
 			GameState.s["money"] = int(GameState.s["money"]) + price
 			GameState.s["todayStats"]["incomeSales"] = int(GameState.s["todayStats"]["incomeSales"]) + price
 			RetroAudio.cash()
-			GameState.notify("Çıkma parça satıldı! +%d TL" % price, "good")
+			GameState.notify(Loc.f("Çıkma parça satıldı! +%d TL", [price]), "good")
 			GameState.state_changed.emit()
 			return true
 	return false
@@ -557,7 +621,7 @@ func buy_furniture(fid: String, source: String = "store") -> bool:
 		GameState.notify("Bu ekipmana zaten sahipsin!", "info")
 		return false
 	if int(GameState.s["level"]) < int(f["minLevel"]):
-		GameState.notify("Seviye %d gerekli!" % int(f["minLevel"]), "warn")
+		GameState.notify(Loc.f("Seviye %d gerekli!", [int(f["minLevel"])]), "warn")
 		return false
 	if int(GameState.s["money"]) < int(f["price"]):
 		GameState.notify("Yetersiz bakiye!", "bad")
@@ -575,10 +639,11 @@ func buy_furniture(fid: String, source: String = "store") -> bool:
 			"opened": false,
 			"source": "online"
 		})
-		GameState.notify("%s sipariş edildi! 2 gün içinde kargo kutusuyla gelecek." % f["name"], "info")
+		GameState.notify(Loc.f("%s sipariş edildi! 2 gün içinde kargo kutusuyla gelecek.", [f["name"]]), "info")
 	else:
 		GameState.s["ownedFurniture"].append(fid)
-		GameState.notify("%s dükkanına kuruldu!" % f["name"], "good")
+		GameState.notify(Loc.f("%s dükkanına kuruldu!", [f["name"]]), "good")
+		Workshop.on_installed(fid)
 	check_milestones()
 	GameState.state_changed.emit()
 	return true
@@ -607,11 +672,11 @@ func buy_home_item(hid: String, source: String = "store") -> bool:
 			"opened": false,
 			"source": "online" if source == "online" else "store_heavy"
 		})
-		GameState.notify("%s kargoya verildi! (%d gün sonra kapı önüne gelecek)" % [hi["name"], days], "info")
+		GameState.notify(Loc.f("%s kargoya verildi! (%d gün sonra kapı önüne gelecek)", [hi["name"], days]), "info")
 	else:
 		GameState.s["ownedHomeItems"].append(hid)
 		GameState.s["maxEnergy"] = minf(200.0, 100.0 + float(int(GameState.s["level"]) - 1) * 5.0 + get_home_max_energy_bonus())
-		GameState.notify("%s evine kuruldu!" % hi["name"], "good")
+		GameState.notify(Loc.f("%s evine kuruldu!", [hi["name"]]), "good")
 	GameState.state_changed.emit()
 	return true
 
@@ -627,7 +692,8 @@ func open_cargo_box(cargo_id: String) -> bool:
 				if not GameState.s["ownedFurniture"].has(cb["itemId"]):
 					GameState.s["ownedFurniture"].append(cb["itemId"])
 			RetroAudio.wrench()
-			GameState.notify("Kargo açıldı: %s kuruldu! (B tuşuyla yerini değiştirebilirsin)" % cb["name"], "good")
+			GameState.notify(Loc.f("Kargo açıldı: %s kuruldu! (B tuşuyla yerini değiştirebilirsin)", [cb["name"]]), "good")
+			if cb["itemKind"] == "shop": Workshop.on_installed(str(cb["itemId"]))
 			check_milestones()
 			GameState.state_changed.emit()
 			return true
@@ -638,7 +704,7 @@ func hire_apprentice(app_id: String) -> bool:
 		if a["id"] == app_id:
 			GameState.notify("Bu çırak zaten sende çalışıyor!", "info")
 			return false
-	for tpl in Catalog.APPRENTICE_POOL:
+	for tpl in Story.hireable():
 		if tpl["id"] == app_id:
 			if int(GameState.s["money"]) < int(tpl["hireFee"]):
 				GameState.notify("Yetersiz bakiye!", "bad")
@@ -653,7 +719,7 @@ func hire_apprentice(app_id: String) -> bool:
 			hired["y"] = 7 * 32
 			GameState.s["apprentices"].append(hired)
 			RetroAudio.cash()
-			GameState.notify("%s işe alındı!" % tpl["name"], "good")
+			GameState.notify(Loc.f("%s işe alındı!", [tpl["name"]]), "good")
 			check_milestones()
 			GameState.state_changed.emit()
 			return true
@@ -690,7 +756,7 @@ func buy_car_new(model_id: String, chosen_color: String = "") -> bool:
 		"parkedScene": "home_yard"
 	})
 	RetroAudio.cash()
-	GameState.notify("Yeni %s bahçene teslim edildi!" % m["name"], "good")
+	GameState.notify(Loc.f("Yeni %s bahçene teslim edildi!", [m["name"]]), "good")
 	GameState.state_changed.emit()
 	return true
 
@@ -727,7 +793,7 @@ func buy_used_car(listing_id: String) -> bool:
 			})
 			list.remove_at(i)
 			RetroAudio.cash()
-			GameState.notify("%s satın alındı! Sanayi önüne park edildi." % l["name"], "good")
+			GameState.notify(Loc.f("%s satın alındı! Sanayi önüne park edildi.", [l["name"]]), "good")
 			GameState.state_changed.emit()
 			return true
 	return false
@@ -736,15 +802,15 @@ func repair_own_vehicle(uid: String) -> bool:
 	var v: Dictionary = GameState.get_vehicle(uid)
 	if v.is_empty() or float(v["condition"]) >= 99.0: return false
 	var missing: float = 100.0 - float(v["condition"])
-	var cost: int = maxi(150, int(round(missing * 28.0)))
+	var cost: int = Economy.cost(maxi(150, int(round(missing * 28.0))))
 	if int(GameState.s["money"]) < cost:
-		GameState.notify("Tamir için %d TL gerekli!" % cost, "bad")
+		GameState.notify(Loc.f("Tamir için %d TL gerekli!", [cost]), "bad")
 		return false
 	GameState.s["money"] = int(GameState.s["money"]) - cost
 	v["condition"] = 100.0
 	v["investedCost"] = int(v.get("investedCost", 0)) + cost
 	RetroAudio.wrench()
-	GameState.notify("%s %100 kondisyona onarıldı! (-%d TL)" % [v["name"], cost], "good")
+	GameState.notify(Loc.f("%s %%100 kondisyona onarıldı! (-%d TL)", [v["name"], cost]), "good")
 	GameState.state_changed.emit()
 	return true
 
@@ -757,10 +823,10 @@ func toggle_car_for_sale(uid: String, asking_price: int) -> void:
 	if bool(v["forSale"]):
 		v["askingPrice"] = asking_price
 		v["daysListed"] = 0
-		GameState.notify("%s %d TL fiyatla ilana konuldu!" % [v["name"], asking_price], "info")
+		GameState.notify(Loc.f("%s %d TL fiyatla ilana konuldu!", [v["name"], asking_price]), "info")
 	else:
 		v.erase("pendingOffer")
-		GameState.notify("%s ilandan kaldırıldı." % v["name"], "info")
+		GameState.notify(Loc.f("%s ilandan kaldırıldı.", [v["name"]]), "info")
 	GameState.state_changed.emit()
 
 func accept_car_offer(uid: String) -> bool:
@@ -776,7 +842,7 @@ func accept_car_offer(uid: String) -> bool:
 			GameState.s["money"] = int(GameState.s["money"]) + amt
 			GameState.s["todayStats"]["incomeSales"] = int(GameState.s["todayStats"]["incomeSales"]) + amt
 			RetroAudio.cash()
-			GameState.notify("%s %d TL'ye satıldı!" % [vname, amt], "good")
+			GameState.notify(Loc.f("%s %d TL'ye satıldı!", [vname, amt]), "good")
 			GameState.state_changed.emit()
 			return true
 	return false
@@ -800,18 +866,18 @@ func give_gift_to_npc(npc: Dictionary, item_id: String) -> bool:
 
 	GameState.s["npcGiftedToday"][nid] = true
 	var delta := 1
-	var msg := "%s hediyeni beğendi! (+1 Kalp)" % npc["name"]
+	var msg := Loc.f("%s hediyeni beğendi! (+1 Kalp)", [npc["name"]])
 	if npc.get("lovedGifts", []).has(item_id):
 		delta = 3
-		msg = "%s bu hediyeye BAYILDI! (+3 Kalp, +2 Ün)" % npc["name"]
+		msg = Loc.f("%s bu hediyeye BAYILDI! (+3 Kalp, +2 Ün)", [npc["name"]])
 		GameState.s["reputation"] = mini(100, int(GameState.s["reputation"]) + 2)
 	elif npc.get("likedGifts", []).has(item_id):
 		delta = 2
-		msg = "%s hediyene çok sevindi! (+2 Kalp, +1 Ün)" % npc["name"]
+		msg = Loc.f("%s hediyene çok sevindi! (+2 Kalp, +1 Ün)", [npc["name"]])
 		GameState.s["reputation"] = mini(100, int(GameState.s["reputation"]) + 1)
 	elif npc.get("dislikedGifts", []).has(item_id):
 		delta = -1
-		msg = "%s bu hediyeden pek hoşlanmadı... (-1 Kalp)" % npc["name"]
+		msg = Loc.f("%s bu hediyeden pek hoşlanmadı... (-1 Kalp)", [npc["name"]])
 
 	GameState.s["npcFriendship"][nid] = maxi(0, int(GameState.s["npcFriendship"].get(nid, 0)) + delta)
 	RetroAudio.cash()
@@ -826,14 +892,12 @@ func rent_or_buy_business(slot_id: String, biz_type: String, buy_outright: bool)
 		if slot["id"] == slot_id:
 			var cost: int = int(binfo["setupCost"]) + (int(slot["buyPrice"]) if buy_outright else int(slot["dailyRent"]))
 			if int(GameState.s["money"]) < cost:
-				GameState.notify("Yetersiz bakiye! (%d TL)" % cost, "bad")
+				GameState.notify(Loc.f("Yetersiz bakiye! (%d TL)", [cost]), "bad")
 				return false
 			GameState.s["money"] = int(GameState.s["money"]) - cost
-			slot["status"] = "player_owned" if buy_outright else "player_rented"
-			slot["businessType"] = biz_type
-			slot["buildingLabelKey"] = binfo["name"].to_upper()
+			Business.open(slot, biz_type, buy_outright)
 			RetroAudio.cash()
-			GameState.notify("%s açıldı! (-%d TL)" % [binfo["name"], cost], "good")
+			GameState.notify(Loc.f("%s açıldı! (-%d TL)", [binfo["name"], cost]), "good")
 			GameState.state_changed.emit()
 			return true
 	return false
@@ -849,13 +913,13 @@ func refuel_active_vehicle() -> void:
 		return
 	var cost: int = maxi(20, int(round(missing * float(GameState.s.get("fuelPricePerLiter", 44)) * 0.35)))
 	if int(GameState.s["money"]) < cost:
-		GameState.notify("Yetersiz bakiye! (%d TL)" % cost, "bad")
+		GameState.notify(Loc.f("Yetersiz bakiye! (%d TL)", [cost]), "bad")
 		return
 	GameState.s["money"] = int(GameState.s["money"]) - cost
 	v["fuel"] = v["maxFuel"]
 	GameState.s["todayStats"]["expenseFoodFuel"] = int(GameState.s["todayStats"]["expenseFoodFuel"]) + cost
 	RetroAudio.cash()
-	GameState.notify("Depo fullendi! (-%d TL)" % cost, "good")
+	GameState.notify(Loc.f("Depo fullendi! (-%d TL)", [cost]), "good")
 	GameState.state_changed.emit()
 
 func sleep_and_advance_day(passed_out: bool = false) -> void:
@@ -865,24 +929,15 @@ func sleep_and_advance_day(passed_out: bool = false) -> void:
 	for a in s.get("apprentices", []):
 		app_exp += int(a["dailyWage"]) + int(a["dailyFoodCost"])
 
-	var biz_income: int = 0
 	for slot in s.get("businesses", []):
 		if slot["status"] == "vacant":
 			slot["daysVacant"] = int(slot.get("daysVacant", 0)) + 1
 			slot["dailyRent"] = maxi(int(slot["baseRent"]) / 2, int(slot["dailyRent"]) - 15)
-		elif slot["status"] == "player_rented" or slot["status"] == "player_owned":
-			var bt: String = str(slot.get("businessType", "kafe_tost"))
-			var info: Dictionary = Catalog.BUSINESS_TYPE_INFO.get(bt, {})
-			var syn: float = float(info.get("synergy", {}).get(slot["district"], 1.0))
-			var rev: int = int(round(float(info.get("baseRevenue", 700)) * syn * randf_range(0.85, 1.18)))
-			var r_cost: int = int(slot["dailyRent"]) if slot["status"] == "player_rented" else 0
-			var profit: int = rev - r_cost
-			slot["lastDailyProfit"] = profit
-			biz_income += profit
+	var biz: Dictionary = Business.settle()
 
-	s["money"] = int(s["money"]) + biz_income - rent_exp - app_exp
+	s["money"] = int(s["money"]) + int(biz["night"]) - rent_exp - app_exp
 	if passed_out:
-		s["money"] = maxi(0, int(s["money"]) - 250)
+		s["money"] = maxi(0, int(s["money"]) - Economy.cost(250))
 
 	var report := {
 		"day": int(s["day"]),
@@ -891,7 +946,8 @@ func sleep_and_advance_day(passed_out: bool = false) -> void:
 		"incomeJobs": int(s["todayStats"]["incomeJobs"]),
 		"incomeSales": int(s["todayStats"]["incomeSales"]),
 		"incomeRaces": int(s["todayStats"]["incomeRaces"]),
-		"incomeBusinesses": biz_income,
+		"incomeBusinesses": int(biz["total"]),
+		"businessRows": biz["rows"],
 		"expenseParts": int(s["todayStats"]["expenseParts"]),
 		"expenseRent": rent_exp,
 		"expenseApprentices": app_exp,
@@ -914,7 +970,7 @@ func sleep_and_advance_day(passed_out: bool = false) -> void:
 	for cb in s.get("cargoBoxes", []):
 		if not bool(cb["delivered"]) and int(s["totalDays"]) >= int(cb["arrivalDay"]):
 			cb["delivered"] = true
-			GameState.notify("Kargo geldi: %s (Kapı önünden açabilirsin!)" % cb["name"], "good")
+			GameState.notify(Loc.f("Kargo geldi: %s (Kapı önünden açabilirsin!)", [cb["name"]]), "good")
 
 	# Generate buyer offers for vehicles listed for sale
 	for v in s.get("vehicles", []):
@@ -922,7 +978,7 @@ func sleep_and_advance_day(passed_out: bool = false) -> void:
 			v["daysListed"] = int(v.get("daysListed", 0)) + 1
 			var m: Dictionary = Catalog.CAR_MODEL_MAP.get(v["modelId"], {})
 			var dem: float = float(s["carDemand"].get(v["category"], 1.0))
-			var fair: float = float(m.get("baseUsedPrice", 15000)) * (0.5 + float(v["condition"]) / 160.0) * dem
+			var fair: float = Economy.resale(m.get("baseUsedPrice", 15000)) * (0.5 + float(v["condition"]) / 160.0) * dem
 			if randf() < clampf((fair / maxf(1.0, float(v["askingPrice"]))) * 0.65, 0.15, 0.88):
 				var bid: int = int(round((minf(float(v["askingPrice"]), fair * randf_range(0.92, 1.08))) / 100.0) * 100)
 				v["pendingOffer"] = {"buyerName": CUSTOMER_NAMES[randi() % CUSTOMER_NAMES.size()], "amount": bid, "message": "Aracını çok beğendim, nakit bu fiyata anlaşalım!"}
@@ -933,13 +989,18 @@ func sleep_and_advance_day(passed_out: bool = false) -> void:
 	s["npcGiftedToday"] = {}
 	s["scrapNodes"] = GameState.generate_daily_scrap_nodes(int(s["totalDays"]))
 	s["junkDealerStock"] = GameState.generate_junk_dealer_stock(int(s["totalDays"]))
-	s["nightRace"] = GameState.roll_night_race()
+	s["nightRace"] = Underground.roll_night_race()
 	if int(s["totalDays"]) % 2 == 0:
 		s["carDemand"] = GameState.roll_car_demand(str(s["season"]))
 		s["usedMarket"] = GameState.generate_used_market(int(s["totalDays"]))
 		s["rivalPrices"] = GameState.roll_rival_prices()
 	s["todayStats"] = {"incomeJobs": 0, "incomeSales": 0, "incomeRaces": 0, "expenseParts": 0, "expenseFoodFuel": 0, "jobsCompleted": 0}
 	ensure_welcome_customer()
+	Business.morning_news()
+	if DesertMile.notice() != "": GameState.notify(DesertMile.notice(), "good")
+	if TrackDay.is_race_day(): GameState.notify("Bugün pist günü! Kayıt 09:00 - 16:00 arası, KoçVadisi Pisti'nde.", "info")
+	elif MotorLeague.is_open_day("rally"): GameState.notify("Bugün pistte rallikros var, 09:00 - 20:00 arası.", "info")
+	else: GameState.notify("Bugün pistin düzlüğünde drag var, 09:00 - 20:00 arası.", "info")
 
 	if passed_out:
 		s["drivingVehicleUid"] = ""

@@ -1,0 +1,4313 @@
+{
+	"main": [
+		{
+			"id": "c1",
+			"title": "İlk Yağ Lekesi",
+			"summary": "Dedenin kepengini açtın. Muhtar defteri verdi, Ayşe Abla çorba getirdi, Usta Hasan iki hafta süre biçti.",
+			"beats": [
+				{
+					"id": "c1a",
+					"title": "Kepenk Açılıyor",
+					"need": [],
+					"take": {},
+					"gain": [
+						[
+							"xp",
+							"",
+							20
+						]
+					],
+					"lines": [
+						{
+							"note": "Paslı kepenk gıcırdayarak kalkar. İçeriden motor yağı ve eski toz kokusu gelir."
+						},
+						{
+							"who": "muhtar_kemal",
+							"mood": "smile",
+							"say": "Günaydın evlat! Nihayet kilit döndü ha? Bu kepengi aylardır kapalı görmek sanayinin tadını kaçırıyordu."
+						},
+						{
+							"who": "muhtar_kemal",
+							"mood": "calm",
+							"say": "Dükkanın evrakı burada. Bir de dedenin çekmecesinden şu yağlı defter çıktı. Kim hangi arabayı getirmiş, neresi ağrıyormuş, hepsi içinde."
+						},
+						{
+							"note": "Koç Ali Usta’nın Defteri artık sende. Görevlerin bu deftere yazılacak."
+						},
+						{
+							"who": "ayse_abla",
+							"mood": "smile",
+							"say": "Durun durun, aç karnına bismillah denmez! Hoş geldin kuzum, ben lokantacı Ayşe. Mercimek yeni indi ocaktan, bazlaması da yanında."
+						},
+						{
+							"picks": [
+								{
+									"pick": "Ellerine sağlık Ayşe Abla, tam da acıkmıştım!",
+									"gain": [
+										[
+											"hearts",
+											"ayse_abla",
+											2
+										]
+									],
+									"then": [
+										{
+											"who": "ayse_abla",
+											"mood": "laugh",
+											"say": "Afiyet bal şeker olsun! Deden de böyleydi, çorbayı görünce İngiliz anahtarını bırakırdı."
+										}
+									]
+								},
+								{
+									"pick": "Zahmet etmişsin abla. Önce şu dükkanı bir toparlayayım.",
+									"gain": [
+										[
+											"hearts",
+											"ayse_abla",
+											1
+										]
+									],
+									"then": [
+										{
+											"who": "ayse_abla",
+											"mood": "stern",
+											"say": "Olmaz öyle şey! Sanayide aç kalanın eli titrer, somunu yalama yapar. Masaya bırakıyorum, mutlaka ye."
+										}
+									]
+								}
+							]
+						},
+						{
+							"note": "Yan dükkanın kapısı sertçe açılır. Kapıda kolları kavuşmuş, eli bezli bir usta durur."
+						},
+						{
+							"who": "hasan_usta",
+							"mood": "stern",
+							"say": "Demek Ali’nin torunu sensin. Dışarıdaki scooter da senin herhalde."
+						},
+						{
+							"who": "muhtar_kemal",
+							"mood": "sad",
+							"say": "Hasan, ilk günden başlama gözünü seveyim."
+						},
+						{
+							"who": "hasan_usta",
+							"mood": "stern",
+							"say": "Yalan mı? Ekrana bakıp video izlemekle usta olunmaz. Burada yağ eline siner, tırnağından üç gün çıkmaz. İki haftaya kepengi kapatıp kaçmazsan o zaman konuşuruz."
+						},
+						{
+							"picks": [
+								{
+									"pick": "İki hafta sonra çayını içmeye gelirim o zaman usta.",
+									"gain": [
+										[
+											"hearts",
+											"hasan_usta",
+											2
+										]
+									],
+									"then": [
+										{
+											"who": "hasan_usta",
+											"mood": "wow",
+											"say": "Hıh. Dili de dedesi gibi sivriymiş. Göreceğiz bakalım."
+										}
+									]
+								},
+								{
+									"pick": "Dedemin adını yere düşürmeyeceğim, göreceksin.",
+									"gain": [
+										[
+											"hearts",
+											"hasan_usta",
+											1
+										]
+									],
+									"then": [
+										{
+											"who": "hasan_usta",
+											"mood": "stern",
+											"say": "Büyük laf etme yeğen. Bu sanayi çok büyük laf yuttu."
+										}
+									]
+								},
+								{
+									"pick": "Haklısın usta, öğrenecek çok şeyim var.",
+									"gain": [
+										[
+											"hearts",
+											"hasan_usta",
+											1
+										]
+									],
+									"then": [
+										{
+											"who": "hasan_usta",
+											"mood": "calm",
+											"say": "En azından haddini biliyorsun. Hadi, ilk müşterin yolda, oyalanma."
+										}
+									]
+								}
+							]
+						},
+						{
+							"who": "muhtar_kemal",
+							"mood": "sad",
+							"say": "Kusuruna bakma. Dedenle otuz yıl omuz omuza çalıştılar, sonra aralarına kara kedi girdi. Üç iş bitir de yanıma uğra, sanayi seni konuşuyor mu bir bakalım."
+						}
+					],
+					"goal": "Sanayideki Koç Oto Tamir’e git, dükkanın kepengini aç.",
+					"place": "Koç Oto Tamir",
+					"at": {
+						"scene": "repair_shop"
+					}
+				},
+				{
+					"id": "c1b",
+					"title": "Sanayi Seni Konuşuyor",
+					"need": [
+						[
+							"jobs",
+							"",
+							3
+						]
+					],
+					"take": {},
+					"gain": [
+						[
+							"money",
+							"",
+							600
+						],
+						[
+							"xp",
+							"",
+							50
+						],
+						[
+							"rep",
+							"",
+							2
+						],
+						[
+							"perk",
+							"lokma",
+							1
+						],
+						[
+							"hearts",
+							"muhtar_kemal",
+							1
+						]
+					],
+					"lines": [
+						{
+							"who": "muhtar_kemal",
+							"mood": "smile",
+							"say": "Gel evlat gel! Balatasını değiştirdiğin adam kahvede üç masa gezdi, “Ali Usta’nın eli geri gelmiş” diye anlattı."
+						},
+						{
+							"who": "me",
+							"mood": "calm",
+							"say": "Daha yağ ve balata işi yapıyorum muhtarım."
+						},
+						{
+							"who": "muhtar_kemal",
+							"mood": "calm",
+							"say": "Deden de öyle başladı. Al, bu onun ilk takımı. Lokmaların kromu gitti ama dişleri sapasağlam."
+						},
+						{
+							"note": "Dedenin lokma takımını aldın. Elin alıştı: müşteri işleri artık daha az enerji istiyor."
+						},
+						{
+							"who": "muhtar_kemal",
+							"mood": "sad",
+							"say": "Bir de evinin garajında, brandanın altında bir araba yatar. Yıllardır kimse adını anmaz. Sen de usul usul bak olur mu?"
+						}
+					],
+					"goal": "Kasaba merkezinde ya da sanayide Muhtar Kemal’i bul, ilk işleri anlat.",
+					"place": "KoçVadisi",
+					"at": {
+						"npc": "muhtar_kemal"
+					}
+				}
+			]
+		},
+		{
+			"id": "c2",
+			"title": "Brandanın Altındaki Sır",
+			"summary": "Brandanın altından 1994 model bordo bir Doğan SLX çıktı. Torpidoda dedenin notu vardı: önce Rıza’ya uğra.",
+			"beats": [
+				{
+					"id": "c2a",
+					"title": "Gece Kuşu",
+					"need": [],
+					"take": {},
+					"gain": [
+						[
+							"xp",
+							"",
+							25
+						]
+					],
+					"lines": [
+						{
+							"note": "Gri brandayı çekersin, toz bulutu dağılır. Altında çamurluğu ezik, farı kırık ama hatları hala heybetli bir araba durur: 1994 model bordo Doğan SLX."
+						},
+						{
+							"note": "Torpidodan sararmış bir harita ile katlanmış bir kağıt düşer. Haritada tek bir viraj daire içine alınmış."
+						},
+						{
+							"note": "“Sisli Viraj, 1999. Şasi sağlam, kalbi bekliyor. Bir gün bunu toplayacak el çıkarsa önce Rıza’ya uğrasın. A. K.”"
+						},
+						{
+							"who": "me",
+							"mood": "wow",
+							"say": "Dede, sen ne sakladın bu arabada?"
+						}
+					],
+					"goal": "Evinin garajına gir, brandanın altındaki arabaya bak.",
+					"place": "Ev Garajı",
+					"at": {
+						"scene": "home_garage"
+					}
+				},
+				{
+					"id": "c2b",
+					"title": "Ölü Demirler",
+					"need": [],
+					"take": {},
+					"gain": [
+						[
+							"xp",
+							"",
+							25
+						],
+						[
+							"part",
+							"filter_kit",
+							1
+						],
+						[
+							"part",
+							"motor_oil",
+							1
+						]
+					],
+					"lines": [
+						{
+							"who": "hurdaci_riza",
+							"mood": "stern",
+							"say": "Yanlış yere geldin evlat. Sıfır parça arıyorsan Parçacı Tarık sanayide. Burada sadece ölü demir var."
+						},
+						{
+							"who": "me",
+							"mood": "calm",
+							"say": "Dedemin garajındaki 94 model bordo Doğan için geldim. Notta senin adın yazıyor."
+						},
+						{
+							"note": "Rıza’nın elindeki çay bardağı havada kalır. Uzun bir sessizlik olur."
+						},
+						{
+							"who": "hurdaci_riza",
+							"mood": "wow",
+							"say": "Bordo SLX. Demek brandayı kaldırdın. Kimsenin adını anmadığı Gece Kuşu’nu uyandırmaya niyetlisin."
+						},
+						{
+							"picks": [
+								{
+									"pick": "Bu araba neden kaza yaptı Rıza Amca? Herkes bir şey saklıyor.",
+									"gain": [
+										[
+											"hearts",
+											"hurdaci_riza",
+											1
+										]
+									],
+									"then": [
+										{
+											"who": "hurdaci_riza",
+											"mood": "sad",
+											"say": "Her sırrın bir zamanı var. Daha anahtar tutalı kaç gün oldu? Önce arabayı ayağa kaldır, sonra konuşuruz."
+										}
+									]
+								},
+								{
+									"pick": "Ben sadece dedemin arabasını yeniden yürütmek istiyorum.",
+									"gain": [
+										[
+											"hearts",
+											"hurdaci_riza",
+											2
+										]
+									],
+									"then": [
+										{
+											"who": "hurdaci_riza",
+											"mood": "smile",
+											"say": "İyi dedin. Demir çürür ama niyet sağlamsa yeniden can bulur."
+										}
+									]
+								}
+							]
+						},
+						{
+							"who": "hurdaci_riza",
+							"mood": "calm",
+							"say": "Al şu yağla filtreyi, donmuş motora ilk ilaç budur. Lazım olanı yığınların dibinde ara, iyi parça hep en dipte kalır. Bir de bundan şimdilik kimseye bahsetme."
+						}
+					],
+					"goal": "Hurdalığa git, Hurdacı Rıza’ya notu göster.",
+					"place": "Rıza Hurda",
+					"at": {
+						"npc": "hurdaci_riza"
+					}
+				},
+				{
+					"id": "c2c",
+					"title": "İlk Nefes",
+					"need": [
+						[
+							"stage",
+							"",
+							1
+						]
+					],
+					"take": {},
+					"gain": [
+						[
+							"money",
+							"",
+							700
+						],
+						[
+							"xp",
+							"",
+							60
+						],
+						[
+							"part",
+							"brake_pad",
+							1
+						],
+						[
+							"hearts",
+							"hurdaci_riza",
+							1
+						]
+					],
+					"lines": [
+						{
+							"who": "me",
+							"mood": "smile",
+							"say": "Pasını temizledim, yağını değiştirdim. Motor kilitli değilmiş Rıza Amca, elle dönüyor."
+						},
+						{
+							"who": "hurdaci_riza",
+							"mood": "wow",
+							"say": "Dönüyor ha? Yirmi küsur yıldır yatan motor. Deden her ay gizlice gidip krankı çevirirdi, demek boşa değilmiş."
+						},
+						{
+							"who": "hurdaci_riza",
+							"mood": "calm",
+							"say": "Sırada fren var. Al, bu balata takımını onun için ayırmıştım. Frenini kimseye bırakma, kendi elinle yap. Bu arabanın freni önemlidir."
+						},
+						{
+							"who": "me",
+							"mood": "calm",
+							"say": "Neden özellikle freni?"
+						},
+						{
+							"who": "hurdaci_riza",
+							"mood": "sad",
+							"say": "Dedim ya evlat, zamanı var."
+						}
+					],
+					"goal": "Hurdacı Rıza’ya arabanın ilk nefesini aldığını söyle.",
+					"place": "Rıza Hurda",
+					"at": {
+						"npc": "hurdaci_riza"
+					}
+				}
+			]
+		},
+		{
+			"id": "c3",
+			"title": "Sanayide Rüştünü İspat",
+			"summary": "Şimşek Servis’in geri çevirdiği traktörü sen çalıştırdın. Şimşek Kemal bozuldu, Çırak Arda kapıya dayandı.",
+			"beats": [
+				{
+					"id": "c3a",
+					"title": "Bilgisayarın Okumadığı Traktör",
+					"need": [
+						[
+							"tools",
+							"",
+							1
+						],
+						[
+							"stage",
+							"",
+							2
+						],
+						[
+							"jobs",
+							"",
+							8
+						]
+					],
+					"take": {},
+					"gain": [
+						[
+							"money",
+							"",
+							1000
+						],
+						[
+							"xp",
+							"",
+							90
+						],
+						[
+							"rep",
+							"",
+							4
+						]
+					],
+					"lines": [
+						{
+							"note": "Kapıda dumanlar içinde eski bir traktör durur. Yanında Şimşek Kemal, elinde tabletiyle."
+						},
+						{
+							"who": "simsek_usta",
+							"mood": "stern",
+							"say": "Boşuna uğraşma. Cihazı bağlayacak soketi bile yok. Bu hurdanın yeri müze, benim servisim değil."
+						},
+						{
+							"who": "muhtar_kemal",
+							"mood": "sad",
+							"say": "Hasat kapıda Şimşek. Köylü bu traktörsüz ne yapsın?"
+						},
+						{
+							"picks": [
+								{
+									"pick": "Soketi yoksa sesi vardır. Bir marşa basın bakayım.",
+									"gain": [
+										[
+											"hearts",
+											"simsek_usta",
+											1
+										]
+									],
+									"then": [
+										{
+											"note": "Kulağını bloğa dayarsın. Mazot hortumunda ince bir hava tıslaması var. Bir kelepçe sıkarsın, motor tok tok çalışır."
+										}
+									]
+								},
+								{
+									"pick": "Müze dediğin şey bu vadiyi doyuruyor Şimşek.",
+									"gain": [
+										[
+											"hearts",
+											"muhtar_kemal",
+											1
+										]
+									],
+									"then": [
+										{
+											"note": "Mazot hattını elinle takip edersin. Çatlamış bir kelepçe hava emiyormuş. Değiştirirsin, motor tok tok çalışır."
+										}
+									]
+								}
+							]
+						},
+						{
+							"who": "muhtar_kemal",
+							"mood": "laugh",
+							"say": "Hay eline sağlık! On dakikada, tek kelepçeyle!"
+						},
+						{
+							"who": "simsek_usta",
+							"mood": "stern",
+							"say": "Şans. Eski kafayla bir iki iş daha tutarsın, sonra müşteri hız ister."
+						},
+						{
+							"note": "Şimşek Kemal gider. Kapının kenarında tabure taşıyan bir genç, demin beri her hareketini izliyormuş."
+						},
+						{
+							"who": "cirak_arda",
+							"mood": "wow",
+							"say": "Usta, ben çay ocağından Arda. Ne olur beni yanına al. Dört yıldır tabure taşıyorum, elime bir kere anahtar verseler dünyalar benim olur."
+						},
+						{
+							"picks": [
+								{
+									"pick": "Panoya adını yazdır Arda, seninle konuşacağız.",
+									"gain": [
+										[
+											"hearts",
+											"cirak_arda",
+											2
+										]
+									],
+									"then": [
+										{
+											"who": "cirak_arda",
+											"mood": "laugh",
+											"say": "Yazdırdım bile usta! İlk günden beri orada!"
+										}
+									]
+								},
+								{
+									"pick": "Önce şu yeri bir süpür, elinin düzenini göreyim.",
+									"gain": [
+										[
+											"hearts",
+											"cirak_arda",
+											1
+										]
+									],
+									"then": [
+										{
+											"who": "cirak_arda",
+											"mood": "smile",
+											"say": "Süpürge nerede usta? Buldum! Adımı panoya da yazdırdım, haberin olsun!"
+										}
+									]
+								}
+							]
+						},
+						{
+							"note": "Arda artık çırak panosunda. İstersen işe alabilirsin."
+						}
+					],
+					"goal": "Dükkanına uğra. Kapıda seni bekleyen biri var.",
+					"place": "Koç Oto Tamir",
+					"at": {
+						"scene": "repair_shop"
+					},
+					"time": [
+						480,
+						1200
+					],
+					"energy": 12
+				}
+			]
+		},
+		{
+			"id": "c4",
+			"title": "Gece 21:00’den Sonra",
+			"summary": "Memo’nun tezgahından gelen sesin peşine düştün. Berk’in diferansiyelini topladın, asfaltın üçlüsü seni aralarına aldı.",
+			"beats": [
+				{
+					"id": "c4a",
+					"title": "İkinci Vardiya",
+					"need": [],
+					"take": {},
+					"gain": [
+						[
+							"xp",
+							"",
+							25
+						],
+						[
+							"hearts",
+							"memo_satici",
+							1
+						]
+					],
+					"lines": [
+						{
+							"who": "memo_satici",
+							"mood": "laugh",
+							"say": "Oo kimler gelmiş! Usta, mesai bitti mi? Yarım ekmek bol kimyonlu yapayım, yağ elinde kalmasın midene insin!"
+						},
+						{
+							"note": "Uzaktan tiz bir turbo ıslığı, ardından lastik sesi gelir."
+						},
+						{
+							"who": "memo_satici",
+							"mood": "smile",
+							"say": "Duydun mu? Kasabanın ikinci vardiyası başlıyor. Emre’nin tayfası her akşam vadi yolunda toplanır. Bir uğra, ama Nuri Amca’ya yakalanma."
+						},
+						{
+							"who": "me",
+							"mood": "calm",
+							"say": "Nuri Amca kim?"
+						},
+						{
+							"who": "memo_satici",
+							"mood": "smile",
+							"say": "Emekli trafik komiseri. Her şeyi bilir, hiçbir şeyi görmez. Dedenin satranç arkadaşıydı, sana kıyamaz."
+						}
+					],
+					"goal": "Akşam 18:00’den sonra meydanda Sokakçı Memo’nun tezgahına uğra.",
+					"place": "Memo’nun Tezgahı",
+					"at": {
+						"npc": "memo_satici"
+					},
+					"time": [
+						1080,
+						1560
+					]
+				},
+				{
+					"id": "c4b",
+					"title": "Berk’in Diferansiyeli",
+					"need": [],
+					"take": {
+						"clutch_kit": 1
+					},
+					"gain": [
+						[
+							"money",
+							"",
+							1800
+						],
+						[
+							"xp",
+							"",
+							90
+						]
+					],
+					"lines": [
+						{
+							"note": "Farları açık üç araba yarım daire park etmiş. Berk arabasının altında söylenir, Kaan kaputa yaslanmış çekirdek çitler."
+						},
+						{
+							"who": "yarisci_emre",
+							"mood": "stern",
+							"say": "Burası çay bahçesi değil. Yolunu mu şaşırdın?"
+						},
+						{
+							"who": "driftci_berk",
+							"mood": "sad",
+							"say": "Emre bırak şimdi onu! Diferansiyel yine kilitledi, yarınki buluşmaya yetişmeyecek bu araba!"
+						},
+						{
+							"who": "turbo_kaan",
+							"mood": "laugh",
+							"say": "Dur dur, bu Koç Ali Usta’nın torunu değil mi? Hani scooterla sanayiyi turlayan!"
+						},
+						{
+							"note": "Emre’nin yüzündeki sert ifade bir an kaybolur."
+						},
+						{
+							"who": "yarisci_emre",
+							"mood": "wow",
+							"say": "Ali Usta’nın torunu musun? Deden bu vadide direksiyonu en temiz tutan insandı. Ama soyadı burada bilet kesmez."
+						},
+						{
+							"who": "yarisci_emre",
+							"mood": "calm",
+							"say": "Tamircisin madem, göster kendini. Gece yarısından önce şu arabayı yürüt. Yürütürsen bizdensin."
+						},
+						{
+							"picks": [
+								{
+									"pick": "Kriko getirin, feneri de biriniz tutsun.",
+									"gain": [
+										[
+											"hearts",
+											"driftci_berk",
+											2
+										],
+										[
+											"hearts",
+											"yarisci_emre",
+											1
+										]
+									],
+									"then": [
+										{
+											"who": "driftci_berk",
+											"mood": "laugh",
+											"say": "Lafa bak! Feneri ben tutuyorum usta, buyur!"
+										}
+									]
+								},
+								{
+									"pick": "Karşılığında bana gece yarışlarının düzenini anlatacaksınız.",
+									"gain": [
+										[
+											"hearts",
+											"turbo_kaan",
+											2
+										],
+										[
+											"hearts",
+											"yarisci_emre",
+											1
+										]
+									],
+									"then": [
+										{
+											"who": "turbo_kaan",
+											"mood": "laugh",
+											"say": "Tam sanayi esnafı çıktı bu! Sevdim seni."
+										}
+									]
+								}
+							]
+						},
+						{
+							"note": "Getirdiğin debriyaj balatalarını kilitli diferansiyele uydurursun. İki saat sonra Berk’in arabası boş alanda kusursuz bir daire çizer."
+						},
+						{
+							"who": "yarisci_emre",
+							"mood": "smile",
+							"say": "Tamam. Üç lig var: Mahalle, Sanayi, Gece. Her gece 21:00’de bir yarış olur, yerini haritadan görürsün. Kimse kimseye vurmaz, vuran bir daha gelmez."
+						}
+					],
+					"goal": "Akşam 20:00’den sonra vadi yolunda Yarışçı Emre’yi bul. Çantanda bir debriyaj takımı olsun.",
+					"place": "Vadi Yolu",
+					"at": {
+						"npc": "yarisci_emre"
+					},
+					"time": [
+						1200,
+						1560
+					],
+					"energy": 14
+				},
+				{
+					"id": "c4c",
+					"title": "Bizdensin",
+					"need": [
+						[
+							"league",
+							"",
+							1
+						]
+					],
+					"take": {},
+					"gain": [
+						[
+							"money",
+							"",
+							1200
+						],
+						[
+							"xp",
+							"",
+							80
+						],
+						[
+							"part",
+							"body_kit_parts",
+							1
+						]
+					],
+					"lines": [
+						{
+							"who": "yarisci_emre",
+							"mood": "smile",
+							"say": "Seni izledim. Virajda frene geç basıyorsun ama çizgini bozmuyorsun. Bunu kimden öğrendin?"
+						},
+						{
+							"who": "me",
+							"mood": "calm",
+							"say": "Kimseden. Elim kendi gidiyor."
+						},
+						{
+							"who": "yarisci_emre",
+							"mood": "sad",
+							"say": "Deden de aynen böyle söylerdi."
+						},
+						{
+							"note": "Emre bir şey söyleyecek gibi olur, vazgeçer."
+						},
+						{
+							"who": "yarisci_emre",
+							"mood": "calm",
+							"say": "Garajdaki Doğan’ı duydum. Kaportası için şu saç takımını al. Bizden olsun. Kaportayı da kahvedeki Cemil Usta’ya sor, vadide ondan iyisi yok."
+						}
+					],
+					"goal": "Mahalle Ligi’nde bir yarış bitir, sonra Yarışçı Emre ile konuş.",
+					"place": "KoçVadisi",
+					"at": {
+						"npc": "yarisci_emre"
+					}
+				}
+			]
+		},
+		{
+			"id": "c5",
+			"title": "Fırça’nın Dönüşü",
+			"summary": "Cemil Usta küstüğü mesleğe Doğan için döndü. Ezik çamurluk ona bir şey fısıldadı: bu araba duvara frensiz girmiş.",
+			"beats": [
+				{
+					"id": "c5a",
+					"title": "Kahvedeki Usta",
+					"need": [],
+					"take": {},
+					"gain": [
+						[
+							"xp",
+							"",
+							30
+						]
+					],
+					"lines": [
+						{
+							"who": "cemil_usta",
+							"mood": "stern",
+							"say": "Boya işi mi? Ben o defteri kapattım. Fırın borca gitti, fırça da çöpe."
+						},
+						{
+							"who": "ayse_abla",
+							"mood": "smile",
+							"say": "Yalan söylüyor kuzum. Fırçası cebinde, her sabah masada kurutuyor."
+						},
+						{
+							"picks": [
+								{
+									"pick": "Usta, araba 94 model bordo bir Doğan SLX.",
+									"gain": [
+										[
+											"hearts",
+											"cemil_usta",
+											2
+										]
+									],
+									"then": [
+										{
+											"who": "cemil_usta",
+											"mood": "wow",
+											"say": "Bordo SLX mi? O rengi Ali’ye ben karmıştım. Üç gün uğraştım tutturana kadar."
+										}
+									]
+								},
+								{
+									"pick": "Senin gibi bir ustanın kahvede oturması yazık değil mi?",
+									"gain": [
+										[
+											"hearts",
+											"cemil_usta",
+											1
+										]
+									],
+									"then": [
+										{
+											"who": "cemil_usta",
+											"mood": "sad",
+											"say": "Yazık tabii. Kimin arabası bu? Ali’nin mi? O bordoyu ona ben karmıştım."
+										}
+									]
+								}
+							]
+						},
+						{
+							"who": "cemil_usta",
+							"mood": "calm",
+							"say": "Sen sacı düzelt, şasiyi doğrult, ben gelir bir bakarım. Macun sürme! Macun yalan söyler, sac söylemez."
+						}
+					],
+					"goal": "Gündüz KoçVadisi Lokantası’nda oturan Cemil Usta ile konuş.",
+					"place": "KoçVadisi Lokantası",
+					"at": {
+						"npc": "cemil_usta"
+					}
+				},
+				{
+					"id": "c5b",
+					"title": "Sac Yalan Söylemez",
+					"need": [
+						[
+							"stage",
+							"",
+							3
+						]
+					],
+					"take": {},
+					"gain": [
+						[
+							"xp",
+							"",
+							60
+						],
+						[
+							"hearts",
+							"cemil_usta",
+							1
+						]
+					],
+					"lines": [
+						{
+							"note": "Cemil Usta parmaklarını çamurluğun iç kıvrımında gezdirir, sonra yere çömelip uzun uzun bakar."
+						},
+						{
+							"who": "cemil_usta",
+							"mood": "wow",
+							"say": "Tuhaf. Frene basan arabanın burnu yere kapanır, ezik aşağıdan başlar. Bu dümdüz girmiş."
+						},
+						{
+							"who": "me",
+							"mood": "calm",
+							"say": "Yani?"
+						},
+						{
+							"who": "cemil_usta",
+							"mood": "stern",
+							"say": "Yani bu araba duvara çarparken hiç yavaşlamamış. Ali Usta gibi adam frene basmaz mı? Basmış da tutmamış."
+						},
+						{
+							"note": "Garajda bir süre yalnızca ampulün cızırtısı duyulur."
+						},
+						{
+							"who": "cemil_usta",
+							"mood": "sad",
+							"say": "Herkese “hata bendeydi” dedi. Değilmiş işte. Bunu kim biliyorsa yıllardır içinde taşıyor."
+						}
+					],
+					"goal": "Doğan’ın kaportasını bitir, sonra garajda Cemil Usta’yı dinle.",
+					"place": "Ev Garajı",
+					"at": {
+						"scene": "home_garage"
+					}
+				},
+				{
+					"id": "c5c",
+					"title": "Doğru Bordo",
+					"need": [],
+					"take": {},
+					"gain": [
+						[
+							"money",
+							"",
+							900
+						],
+						[
+							"xp",
+							"",
+							70
+						],
+						[
+							"part",
+							"suspension_kit",
+							1
+						],
+						[
+							"hearts",
+							"terzi_seda",
+							1
+						]
+					],
+					"lines": [
+						{
+							"who": "terzi_seda",
+							"mood": "smile",
+							"say": "Doksanlar döşemesi mi? Bir dakika, bende o kumaşın son topu var. Kareli, ortasında ince kırmızı iplik."
+						},
+						{
+							"who": "terzi_seda",
+							"mood": "calm",
+							"say": "Cemil Usta bordoyu bana da anlattı. “Vişne değil, şarap değil, akşam güneşi vurmuş kiremit” dedi. Adam şair, haberi yok."
+						},
+						{
+							"picks": [
+								{
+									"pick": "Döşemeyi aslına uygun yapalım, dedem görse tanısın.",
+									"gain": [
+										[
+											"hearts",
+											"terzi_seda",
+											2
+										]
+									],
+									"then": [
+										{
+											"who": "terzi_seda",
+											"mood": "smile",
+											"say": "Tanıyacak. Dikişi bile aynı sıklıkta atacağım."
+										}
+									]
+								},
+								{
+									"pick": "Aslına uysun ama biraz da benden bir şey olsun.",
+									"gain": [
+										[
+											"hearts",
+											"terzi_seda",
+											2
+										]
+									],
+									"then": [
+										{
+											"who": "terzi_seda",
+											"mood": "laugh",
+											"say": "İşte bunu seviyorum! Tavan döşemesine küçük bir yıldız işlerim, sadece sen bilirsin."
+										}
+									]
+								}
+							]
+						},
+						{
+							"who": "terzi_seda",
+							"mood": "calm",
+							"say": "Kumaş hazır olunca haber veririm. Bu arada Tarık’ın bana borcu vardı, amortisör takımıyla ödedi. Ben ne yapayım amortisörü, al götür."
+						}
+					],
+					"goal": "Modacı Seda’ya döşeme kumaşını ve bordo tonunu sor.",
+					"place": "Seda Moda",
+					"at": {
+						"npc": "terzi_seda"
+					}
+				}
+			]
+		},
+		{
+			"id": "c6",
+			"title": "Kırık Pirinç Somun",
+			"summary": "Rıza yirmi küsur yıldır sakladığı fren rekorunu verdi. Usta Hasan’la yüzleştin; suçlu o değildi, anahtarı o gece ortada kalmıştı.",
+			"beats": [
+				{
+					"id": "c6a",
+					"title": "Çelik Kutu",
+					"need": [
+						[
+							"stage",
+							"",
+							4
+						],
+						[
+							"hearts",
+							"hurdaci_riza",
+							4
+						]
+					],
+					"take": {},
+					"gain": [
+						[
+							"xp",
+							"",
+							60
+						]
+					],
+					"lines": [
+						{
+							"who": "me",
+							"mood": "stern",
+							"say": "Rıza Amca, Cemil Usta çamurluğa baktı. Fren tutmamış. Zamanı geldi mi artık?"
+						},
+						{
+							"note": "Rıza kapıyı kilitler, sobanın arkasından küçük bir çelik kutu çıkarır."
+						},
+						{
+							"who": "hurdaci_riza",
+							"mood": "sad",
+							"say": "Kaza sabahı çamurun içinde buldum. Fren hortumunun pirinç rekoru. Bak dişlerine, kendi kendine gevşememiş, biri anahtarla açmış."
+						},
+						{
+							"who": "hurdaci_riza",
+							"mood": "sad",
+							"say": "Ali’ye götürdüm. “Sakla” dedi. “O şirket bir daha bu vadiye göz dikerse çıkarırsın. Dikmezse bir gün torunum gelir, ona verirsin.”"
+						},
+						{
+							"picks": [
+								{
+									"pick": "Bunca yıl nasıl taşıdın bunu tek başına?",
+									"gain": [
+										[
+											"hearts",
+											"hurdaci_riza",
+											2
+										]
+									],
+									"then": [
+										{
+											"who": "hurdaci_riza",
+											"mood": "calm",
+											"say": "Taşımadım evlat, o beni taşıdı. Al artık, sırtım rahat etsin."
+										}
+									]
+								},
+								{
+									"pick": "Bu ağız ölçüsü sıradan bir anahtara benzemiyor.",
+									"gain": [
+										[
+											"hearts",
+											"hurdaci_riza",
+											1
+										]
+									],
+									"then": [
+										{
+											"who": "hurdaci_riza",
+											"mood": "stern",
+											"say": "Benzemez. Vadide o ölçü tek kişide vardı. Usta Hasan’ın duvarında."
+										}
+									]
+								}
+							]
+						},
+						{
+							"who": "hurdaci_riza",
+							"mood": "calm",
+							"say": "Hasan’a gitmeden önce iki kere düşün. Bazı sorular sorulduktan sonra geri alınmaz."
+						}
+					],
+					"goal": "Hurdacı Rıza’nın güvenini kazan, sonra fren meselesini ona sor.",
+					"place": "Rıza Hurda",
+					"at": {
+						"npc": "hurdaci_riza"
+					}
+				},
+				{
+					"id": "c6b",
+					"title": "Usta Hasan’ın Tezgahı",
+					"need": [],
+					"take": {},
+					"gain": [
+						[
+							"xp",
+							"",
+							90
+						],
+						[
+							"perk",
+							"hasan",
+							1
+						],
+						[
+							"part",
+							"engine_parts",
+							1
+						]
+					],
+					"lines": [
+						{
+							"who": "hasan_usta",
+							"mood": "calm",
+							"say": "Kapatıyorum yeğen. Yağın mı bitti?"
+						},
+						{
+							"note": "Pirinç somunu masanın ortasına bırakırsın. Metalin sesi dükkanda yankılanır. Usta Hasan’ın eli havada kalır."
+						},
+						{
+							"who": "hasan_usta",
+							"mood": "wow",
+							"say": "Bunu nereden buldun?"
+						},
+						{
+							"who": "me",
+							"mood": "stern",
+							"say": "Rıza 1999 gecesinden beri saklıyormuş. Doğan’ın arka fren rekoru, biri bilerek gevşetmiş. Ve bu ölçü yalnız senin duvardaki anahtara uyuyor."
+						},
+						{
+							"note": "Usta Hasan gözlüğünü çıkarıp masaya koyar. İlk kez yaşlı görünür."
+						},
+						{
+							"who": "hasan_usta",
+							"mood": "sad",
+							"say": "Demek sen de benden şüphelendin. Otuz yıllık kardeşimin frenine dokunur muyum ben?"
+						},
+						{
+							"who": "hasan_usta",
+							"mood": "stern",
+							"say": "O gece tartıştık, doğru! Çünkü direksiyona ben geçmek istedim. “Ali, dizin ağrıyor, bırak ben süreyim” dedim. Beni garajdan çıkarıp kapıyı yüzüme kapattı."
+						},
+						{
+							"who": "hasan_usta",
+							"mood": "sad",
+							"say": "“Senin küçük kızın evde bekliyor Hasan” dedi. “Bu riski ben alırım.” Ben de sinirden takımı tezgahta bırakıp kahveye yürüdüm. Dükkanın kapısı açıktı. Sabah o anahtar yerinde yoktu."
+						},
+						{
+							"picks": [
+								{
+									"pick": "Özür dilerim usta. O gece senin canın da dedem kadar yanmış.",
+									"gain": [
+										[
+											"hearts",
+											"hasan_usta",
+											3
+										]
+									],
+									"then": [
+										{
+											"who": "hasan_usta",
+											"mood": "sad",
+											"say": "Geçti evlat. Deden bana hiç küsmedi. Ben kendime küstüm, onu durduramadım diye."
+										}
+									]
+								},
+								{
+									"pick": "O açık kapıdan kim girdi usta?",
+									"gain": [
+										[
+											"hearts",
+											"hasan_usta",
+											2
+										]
+									],
+									"then": [
+										{
+											"who": "hasan_usta",
+											"mood": "stern",
+											"say": "O akşam sanayide takım elbiseli şirket adamları vardı. Bir de borçtan başını kaldıramayan biri. Adını günahını almadan söylemem."
+										}
+									]
+								}
+							]
+						},
+						{
+							"who": "hasan_usta",
+							"mood": "calm",
+							"say": "Motoru getir. Ali’nin yarım bıraktığını beraber bitireceğiz. Şu piston takımını da onun için saklamıştım. Bu sefer kapı kilitli olacak."
+						},
+						{
+							"note": "Usta Hasan motor sırlarını açtı: motor ve şanzıman işlerinde daha çok bahşiş alacaksın."
+						}
+					],
+					"goal": "Öğleden sonra Usta Hasan’ın dükkanına git, somunu masaya koy.",
+					"place": "Usta Hasan’ın Dükkanı",
+					"at": {
+						"npc": "hasan_usta",
+						"scene": "rival_hasan"
+					},
+					"time": [
+						840,
+						1110
+					]
+				},
+				{
+					"id": "c6c",
+					"title": "Tutanakta Yazmayan",
+					"need": [],
+					"take": {},
+					"gain": [
+						[
+							"money",
+							"",
+							1500
+						],
+						[
+							"xp",
+							"",
+							80
+						],
+						[
+							"hearts",
+							"nuri_amca",
+							1
+						]
+					],
+					"lines": [
+						{
+							"who": "nuri_amca",
+							"mood": "calm",
+							"say": "Geleceğini biliyordum. O geceki tutanağı ben tuttum. Şah mı, at mı?"
+						},
+						{
+							"note": "Önündeki satranç tahtasını sana doğru iter."
+						},
+						{
+							"picks": [
+								{
+									"pick": "At. Kimsenin beklemediği yerden gelir.",
+									"gain": [
+										[
+											"hearts",
+											"nuri_amca",
+											2
+										]
+									],
+									"then": [
+										{
+											"who": "nuri_amca",
+											"mood": "smile",
+											"say": "Deden de atı severdi. Beni kaç kere köşeden mat etti."
+										}
+									]
+								},
+								{
+									"pick": "Bana tutanağı anlat Nuri Amca.",
+									"gain": [
+										[
+											"hearts",
+											"nuri_amca",
+											1
+										]
+									],
+									"then": [
+										{
+											"who": "nuri_amca",
+											"mood": "calm",
+											"say": "Sabırsızsın. Deden de öyleydi, hep vezirle açardı."
+										}
+									]
+								}
+							]
+						},
+						{
+							"who": "nuri_amca",
+							"mood": "sad",
+							"say": "Yolda tek metre fren izi yoktu. “Fren tutmadı mı Ali?” dedim. “Hata bende, öyle yaz” dedi. Israr ettim, “Yazarsan bir gencin hayatı biter” dedi."
+						},
+						{
+							"who": "me",
+							"mood": "wow",
+							"say": "Bir genç mi? Kim?"
+						},
+						{
+							"who": "nuri_amca",
+							"mood": "sad",
+							"say": "Söylemedi. Ama hastane kapısında üç gün bekleyen iki çocuk vardı. Emre ile Berk. Deden o duvarı onlara çarpmamak için seçti. Bunu bil yeter."
+						}
+					],
+					"goal": "Nuri Amca’yı bul, 1999 kazasını sor.",
+					"place": "KoçVadisi",
+					"at": {
+						"npc": "nuri_amca"
+					}
+				}
+			]
+		},
+		{
+			"id": "c7",
+			"title": "Karanlıktaki Kıvılcım",
+			"summary": "Zeynep tesisatı yenilerken torpidonun arkasında bir kaset buldu. Dedenin sesi, Galerici Selim’in adını söyledi.",
+			"beats": [
+				{
+					"id": "c7a",
+					"title": "Lehimci",
+					"need": [
+						[
+							"stage",
+							"",
+							5
+						]
+					],
+					"take": {
+						"battery_plugs": 1
+					},
+					"gain": [
+						[
+							"xp",
+							"",
+							50
+						]
+					],
+					"lines": [
+						{
+							"who": "lehimci_zeynep",
+							"mood": "calm",
+							"say": "Motor yürüyor ama farlar göz kırpıyor, değil mi? Sokaktan geçerken duydum. Şarj dinamosu şarkı söylüyor."
+						},
+						{
+							"who": "me",
+							"mood": "wow",
+							"say": "Bunu sesinden mi anladın?"
+						},
+						{
+							"who": "lehimci_zeynep",
+							"mood": "smile",
+							"say": "Usta Hasan kulağıyla motor dinler, ben kablo dinlerim. Büyük şehirde bin satır kod yazıyordum, kimse yüzüme bakmıyordu. Burada röle değiştiriyorum, dua ediyorlar."
+						},
+						{
+							"picks": [
+								{
+									"pick": "Tesisatı baştan döşeyelim. Yarım iş istemem.",
+									"gain": [
+										[
+											"hearts",
+											"lehimci_zeynep",
+											2
+										]
+									],
+									"then": [
+										{
+											"who": "lehimci_zeynep",
+											"mood": "smile",
+											"say": "İşte benim müşterim! Her kabloyu ayrı renk çekeceğim."
+										}
+									]
+								},
+								{
+									"pick": "Farlar yansın yeter, gerisi idare eder.",
+									"gain": [
+										[
+											"hearts",
+											"lehimci_zeynep",
+											1
+										]
+									],
+									"then": [
+										{
+											"who": "lehimci_zeynep",
+											"mood": "stern",
+											"say": "“İdare eder” diyen arabalar gece yolda kalır. Baştan döşüyorum, itiraz istemem."
+										}
+									]
+								}
+							]
+						},
+						{
+							"who": "lehimci_zeynep",
+							"mood": "calm",
+							"say": "Akü sende, kablo bende. Akşam garajına gelirim, torpidoyu sökmemiz lazım."
+						}
+					],
+					"goal": "Sanayideki Yıldız Elektrik’in önünde Lehimci Zeynep ile konuş. Çantanda bir akü ve buji seti olsun.",
+					"place": "Yıldız Elektrik",
+					"at": {
+						"npc": "lehimci_zeynep"
+					}
+				},
+				{
+					"id": "c7b",
+					"title": "Torpidonun Arkası",
+					"need": [],
+					"take": {},
+					"gain": [
+						[
+							"xp",
+							"",
+							50
+						]
+					],
+					"lines": [
+						{
+							"who": "lehimci_zeynep",
+							"mood": "wow",
+							"say": "Dur, fenere bak hele. Torpidonun arkasında bantlanmış bir şey var."
+						},
+						{
+							"note": "Sarı bir koli bandının altından eski bir kaset çıkar. Üzerinde kurşun kalemle tek kelime: “Torunuma.”"
+						},
+						{
+							"who": "me",
+							"mood": "wow",
+							"say": "Bu dedemin yazısı."
+						},
+						{
+							"who": "lehimci_zeynep",
+							"mood": "sad",
+							"say": "Bant rutubet görmüş, böyle çalarsak kopar. Önce temizlemek lazım. İspirto, pamuk, bir de çalışan eski bir teyp kafası. Bakkal Ahmet’in deposunda vardır, o hiçbir şeyi atmaz."
+						}
+					],
+					"goal": "Akşam evinin garajında Zeynep’e yardım et.",
+					"place": "Ev Garajı",
+					"at": {
+						"scene": "home_garage"
+					},
+					"time": [
+						1020,
+						1560
+					]
+				},
+				{
+					"id": "c7c",
+					"title": "Hiçbir Şeyi Atmayan Adam",
+					"need": [],
+					"take": {},
+					"gain": [
+						[
+							"xp",
+							"",
+							30
+						],
+						[
+							"hearts",
+							"bakkal_ahmet",
+							1
+						]
+					],
+					"lines": [
+						{
+							"who": "bakkal_ahmet",
+							"mood": "smile",
+							"say": "Teyp mi? Var tabii. Karım “at şunları” dedi, “bir gün biri gelir” dedim. Yirmi beş yıl bekledim, haklı çıktım!"
+						},
+						{
+							"picks": [
+								{
+									"pick": "Borcum ne kadar Ahmet Abi?",
+									"gain": [
+										[
+											"hearts",
+											"bakkal_ahmet",
+											1
+										]
+									],
+									"then": [
+										{
+											"who": "bakkal_ahmet",
+											"mood": "smile",
+											"say": "Borç mu? Eve gidip “bak, lazım oldu” diyeceğim. Ondan büyük kazanç mı olur?"
+										}
+									]
+								},
+								{
+									"pick": "Yengeye benden selam söyle, haklıymışsın.",
+									"gain": [
+										[
+											"hearts",
+											"bakkal_ahmet",
+											2
+										]
+									],
+									"then": [
+										{
+											"who": "bakkal_ahmet",
+											"mood": "laugh",
+											"say": "Söylerim! Hatta gel sen söyle, bana inanmaz!"
+										}
+									]
+								}
+							]
+						},
+						{
+							"note": "Eski teybi, ispirtoyu ve pamuğu aldın."
+						}
+					],
+					"goal": "Bakkal Ahmet’ten eski teybi iste.",
+					"place": "Bereket Market",
+					"at": {
+						"npc": "bakkal_ahmet"
+					}
+				},
+				{
+					"id": "c7d",
+					"title": "Torunuma",
+					"need": [],
+					"take": {},
+					"gain": [
+						[
+							"money",
+							"",
+							2000
+						],
+						[
+							"xp",
+							"",
+							120
+						],
+						[
+							"hearts",
+							"lehimci_zeynep",
+							1
+						]
+					],
+					"lines": [
+						{
+							"note": "Zeynep bandı pamukla siler, kaseti yerine oturtur. Cızırtı, bir öksürük, sonra tanıdık bir ses."
+						},
+						{
+							"who": "ali_usta",
+							"mood": "calm",
+							"say": "Torunum, bunu dinliyorsan arabayı yürütmüşsün. Aferin. Demek inadın bana çekmiş."
+						},
+						{
+							"who": "ali_usta",
+							"mood": "calm",
+							"say": "Kazadan bir ay sonra dolduruyorum bunu. O gece frenim boşaldı. Kimin yaptırdığını biliyorum. O somunu masaya koydum, “Sanayiden elinizi çekin, ben de susayım” dedim. Çektiler."
+						},
+						{
+							"who": "ali_usta",
+							"mood": "calm",
+							"say": "Garajın anahtarını onlara veren çocuk ise borca batmıştı, ne yapacaklarını bilmiyordu. Hastaneye geldi, kapıda ağladı. Adını yazdırsam ömrü biterdi. Yazdırmadım."
+						},
+						{
+							"note": "Bantta uzaktan ikinci bir ses duyulur: “Ali Usta, geçmiş olsun demeye geldim. Ben, Selim.”"
+						},
+						{
+							"who": "lehimci_zeynep",
+							"mood": "wow",
+							"say": "Selim mi? Galerici Selim mi?"
+						},
+						{
+							"who": "ali_usta",
+							"mood": "calm",
+							"say": "Ona kızma. Ama borcunu da unutturma. Ha, bir de Hasan’a söyle, kapıyı yüzüne kapattığım için hakkını helal etsin."
+						},
+						{
+							"note": "Teyp “tık” diye durur. Garajda uzun süre kimse konuşmaz."
+						}
+					],
+					"goal": "Akşam garajda kaseti dinle.",
+					"place": "Ev Garajı",
+					"at": {
+						"scene": "home_garage"
+					},
+					"time": [
+						1020,
+						1560
+					]
+				}
+			]
+		},
+		{
+			"id": "c8",
+			"title": "Selim’in Borcu",
+			"summary": "Selim her şeyi anlattı ve sözünü tuttu: parçaların artık daha ucuz. Aynı gün Büyük Gece Yarışı duyuruldu.",
+			"beats": [
+				{
+					"id": "c8a",
+					"title": "Selim’in İtirafı",
+					"need": [],
+					"take": {},
+					"gain": [
+						[
+							"xp",
+							"",
+							110
+						],
+						[
+							"perk",
+							"selim",
+							1
+						]
+					],
+					"lines": [
+						{
+							"note": "Teybi kaputun üstüne koyup tuşa basarsın. Selim gülerek dinlemeye başlar. Kendi sesini duyunca güneş gözlüğünü çıkarır."
+						},
+						{
+							"who": "galerici_selim",
+							"mood": "wow",
+							"say": "Ali Usta bunu kasete mi çekmiş? Demek baştan beri biliyordu.",
+							"bare": true
+						},
+						{
+							"who": "me",
+							"mood": "stern",
+							"say": "Seni kimseye söylememiş Selim. Neden yaptın?"
+						},
+						{
+							"who": "galerici_selim",
+							"mood": "sad",
+							"say": "Gençtim, ahmaktım. Borcum boyumu aşmıştı. “Yedek anahtarı ver, motorun fotoğrafını çekeceğiz” dediler. Yemin ederim sadece fotoğraf sandım.",
+							"bare": true
+						},
+						{
+							"who": "galerici_selim",
+							"mood": "sad",
+							"say": "Hastanede yüzüne bakamadım. O bana ne dedi biliyor musun? “Borcunu bana değil, bir gün bu dükkana gelecek torunuma ödeyeceksin.”",
+							"bare": true
+						},
+						{
+							"picks": [
+								{
+									"pick": "Dedem affettiyse bana kin tutmak düşmez. Ama artık dürüst olacaksın.",
+									"gain": [
+										[
+											"hearts",
+											"galerici_selim",
+											3
+										]
+									],
+									"then": [
+										{
+											"who": "galerici_selim",
+											"mood": "sad",
+											"say": "Söz. Bu sefer gerçekten söz.",
+											"bare": true
+										}
+									]
+								},
+								{
+									"pick": "Bunu unutmayacağım. Şimdi dedeme verdiğin sözü tutma vakti.",
+									"gain": [
+										[
+											"hearts",
+											"galerici_selim",
+											1
+										]
+									],
+									"then": [
+										{
+											"who": "galerici_selim",
+											"mood": "sad",
+											"say": "Unutma zaten. Ben de unutmuyorum.",
+											"bare": true
+										}
+									]
+								}
+							]
+						},
+						{
+							"who": "galerici_selim",
+							"mood": "calm",
+							"say": "Şehirdeki bütün toptancılarla konuştum. Bundan sonra parçayı geliş fiyatına yakın alacaksın. Bir de kulağını aç: o şirket geri dönüyor. Bu sefer kapıdan, takım elbiseyle.",
+							"bare": true
+						},
+						{
+							"note": "Selim sözünü tuttu: yedek parçalar kalıcı olarak yüzde 10 indirimli."
+						}
+					],
+					"goal": "Akşamüstü oto pazarında, el ayak çekilince Galerici Selim’e kaseti dinlet.",
+					"place": "İkinci El Oto Pazarı",
+					"at": {
+						"npc": "galerici_selim",
+						"scene": "industrial_zone"
+					},
+					"time": [
+						1020,
+						1170
+					]
+				},
+				{
+					"id": "c8b",
+					"title": "Büyük Gece Yarışı",
+					"need": [
+						[
+							"slept",
+							"",
+							1
+						]
+					],
+					"take": {},
+					"gain": [
+						[
+							"money",
+							"",
+							2500
+						],
+						[
+							"xp",
+							"",
+							80
+						]
+					],
+					"lines": [
+						{
+							"who": "muhtar_kemal",
+							"mood": "sad",
+							"say": "Haberler kötü evlat. Şehirden bir yatırımcı geldi, sanayinin yenileme ihalesini istiyor. Kağıtta “yenileme” yazıyor, planda depo çizili."
+						},
+						{
+							"who": "simsek_usta",
+							"mood": "smile",
+							"say": "Abartma muhtar. Sponsor bir gece yarışı düzenliyor, adı Büyük Gece Yarışı. Kazanan, ihalenin kime gideceğini söyleyecek. Direksiyonda da ben varım."
+						},
+						{
+							"who": "hasan_usta",
+							"mood": "stern",
+							"say": "1999’da da böyle başlamıştı. Aynı şirket, aynı iddia, aynı viraj."
+						},
+						{
+							"who": "simsek_usta",
+							"mood": "wow",
+							"say": "Ne şirketi? Bana spor markası dediler."
+						},
+						{
+							"picks": [
+								{
+									"pick": "Sana ne dediklerini boş ver Şimşek. Ben de yarışacağım.",
+									"gain": [
+										[
+											"hearts",
+											"simsek_usta",
+											1
+										]
+									],
+									"then": [
+										{
+											"who": "simsek_usta",
+											"mood": "stern",
+											"say": "Neyle? Garajdaki Doğan’la mı? Peki. Rakibim olsun yeter ki."
+										}
+									]
+								},
+								{
+									"pick": "Gece Kuşu yarım kalan turunu tamamlayacak.",
+									"gain": [
+										[
+											"hearts",
+											"hasan_usta",
+											1
+										],
+										[
+											"hearts",
+											"muhtar_kemal",
+											1
+										]
+									],
+									"then": [
+										{
+											"who": "muhtar_kemal",
+											"mood": "wow",
+											"say": "Aynı arabayla, aynı virajda. Ali bunu duysa bıyığını burardı."
+										}
+									]
+								}
+							]
+						},
+						{
+							"who": "hasan_usta",
+							"mood": "calm",
+							"say": "O zaman lafı bırakıp işe bakalım. Liglerde bir kupa kaldır ki seni çizgiye alsınlar. Arabanın da boyası, döşemesi bitsin. Sonrasını bana bırak."
+						}
+					],
+					"goal": "Ertesi gün dükkanına uğra. Sanayide bir duyuru var.",
+					"place": "Koç Oto Tamir",
+					"at": {
+						"scene": "repair_shop"
+					}
+				}
+			]
+		},
+		{
+			"id": "c9",
+			"title": "Eski Toprak, Yeni Turbo",
+			"summary": "Bütün sanayi bir gece Koç Oto Tamir’de toplandı. Hasan dinledi, Kaan turboyu taktı, Zeynep haritayı yazdı. Gece Kuşu uyandı.",
+			"beats": [
+				{
+					"id": "c9a",
+					"title": "Işıkları Sönmeyen Dükkan",
+					"need": [
+						[
+							"stage",
+							"",
+							6
+						],
+						[
+							"cups",
+							"",
+							1
+						]
+					],
+					"take": {},
+					"gain": [
+						[
+							"xp",
+							"",
+							250
+						],
+						[
+							"perk",
+							"gece_kusu",
+							1
+						]
+					],
+					"lines": [
+						{
+							"note": "Doğan SLX dükkanın ortasında parlar. Kaputu açık, etrafı kalabalık. Çay buharı motor sıcağına karışır."
+						},
+						{
+							"who": "lehimci_zeynep",
+							"mood": "smile",
+							"say": "Ateşleme haritası tamam! 4.500 devirden sonra bu araba kanatlanıyor. Yalnız Kaan, basıncı bir tık kıs, pistonları uzaya yollamayalım."
+						},
+						{
+							"who": "turbo_kaan",
+							"mood": "laugh",
+							"say": "Korkma Zeynep, bu döküm blok taş gibidir, taş! Hasan Usta, doğru söylemiyor muyum?"
+						},
+						{
+							"who": "hasan_usta",
+							"mood": "stern",
+							"say": "Susun bakayım iki saniye."
+						},
+						{
+							"note": "Usta Hasan uzun tornavidayı motora dayar, sapını kulağına yaslar."
+						},
+						{
+							"who": "hasan_usta",
+							"mood": "smile",
+							"say": "Hah! Üçüncü silindirdeki şıkırtı kesildi. İşte bu, Ali’nin ayarı!"
+						},
+						{
+							"who": "ayse_abla",
+							"mood": "laugh",
+							"say": "Saat üç olmuş, hala buradasınız deli fişekler! Bırakın anahtarları da iki lokma sıcak börek yiyin."
+						},
+						{
+							"who": "cirak_arda",
+							"mood": "wow",
+							"say": "Usta, bu araba canlı gibi duruyor."
+						},
+						{
+							"who": "cemil_usta",
+							"mood": "sad",
+							"say": "Bordo tuttu. Akşam güneşi vurmuş kiremit. Tam o renk."
+						},
+						{
+							"who": "hasan_usta",
+							"mood": "calm",
+							"say": "Al anahtarı evlat. İlk marş senin hakkın."
+						},
+						{
+							"picks": [
+								{
+									"pick": "Gel usta, beraber çevirelim.",
+									"gain": [
+										[
+											"hearts",
+											"hasan_usta",
+											3
+										]
+									],
+									"then": [
+										{
+											"note": "Usta Hasan’ın eli elinin üstüne gelir. Kontak döner."
+										}
+									]
+								},
+								{
+									"pick": "Bu sana dede.",
+									"gain": [
+										[
+											"hearts",
+											"hasan_usta",
+											1
+										],
+										[
+											"hearts",
+											"ayse_abla",
+											1
+										],
+										[
+											"hearts",
+											"hurdaci_riza",
+											1
+										]
+									],
+									"then": [
+										{
+											"note": "Kontağı çevirirsin. Herkes nefesini tutar."
+										}
+									]
+								}
+							]
+						},
+						{
+							"note": "Kısa bir marş sesi, ardından tok, derin bir kükreme. Raftaki anahtarlar şıngırdar. Gece Kuşu uyandı!"
+						},
+						{
+							"note": "Doğan SLX’e turbo, nitro ve özel motor haritası takıldı."
+						}
+					],
+					"goal": "Akşam 19:00’dan sonra dükkanına gel. Bütün ekip orada olacak.",
+					"place": "Koç Oto Tamir",
+					"at": {
+						"scene": "repair_shop"
+					},
+					"time": [
+						1140,
+						1560
+					],
+					"energy": 10
+				}
+			]
+		},
+		{
+			"id": "c10",
+			"title": "Sisli Viraj’da Büyük Final",
+			"summary": "1999’da yarım kalan tur tamamlandı. Sanayi yerinde duruyor, girişinde de bir plaket var.",
+			"beats": [
+				{
+					"id": "c10a",
+					"title": "Başlangıç Çizgisi",
+					"need": [
+						[
+							"slept",
+							"",
+							1
+						],
+						[
+							"dogan",
+							"",
+							1
+						]
+					],
+					"take": {},
+					"gain": [
+						[
+							"xp",
+							"",
+							50
+						]
+					],
+					"lines": [
+						{
+							"note": "Yol kenarına fenerler dizilmiş. Sis, farların önünde pamuk gibi durur. Kasabanın yarısı burada, öbür yarısı yolda."
+						},
+						{
+							"who": "simsek_usta",
+							"mood": "calm",
+							"say": "İtiraf edeyim, 94 model bir arabayı bu hale getirmek büyük iş. Ama nostalji kronometreden saniye silmez. Hazır mısın?"
+						},
+						{
+							"picks": [
+								{
+									"pick": "Bu araba sadece demir değil Şimşek. Arkasında bütün sanayi var.",
+									"gain": [
+										[
+											"hearts",
+											"simsek_usta",
+											1
+										]
+									],
+									"then": [
+										{
+											"who": "simsek_usta",
+											"mood": "wow",
+											"say": "Benim arkamda da bir sponsor var. Garip, seninki daha kalabalık duruyor."
+										}
+									]
+								},
+								{
+									"pick": "Konuşmayı bırak, ışığı bekle.",
+									"gain": [
+										[
+											"hearts",
+											"turbo_kaan",
+											1
+										]
+									],
+									"then": [
+										{
+											"who": "simsek_usta",
+											"mood": "smile",
+											"say": "İşte bu! Gaz kesmek yok, anlaştık."
+										}
+									]
+								}
+							]
+						},
+						{
+							"who": "yarisci_emre",
+							"mood": "sad",
+							"say": "Bir şey söylemem lazım. O gece yolun kenarındaki çocuk bendim. Yanımda da Berk vardı. Deden bizi gördü, direksiyonu duvara kırdı."
+						},
+						{
+							"who": "driftci_berk",
+							"mood": "sad",
+							"say": "Yarışta sana kıyak geçmeyeceğiz. O bunu istemezdi. Ama o virajı bu sefer sen alacaksın."
+						},
+						{
+							"who": "nuri_amca",
+							"mood": "stern",
+							"say": "Bana bakın çocuklar! Bu gece resmen burada değilim, gözlüğüm de evde kaldı. Tek kural var: birbirinize değmek yok!"
+						},
+						{
+							"who": "nuri_amca",
+							"mood": "smile",
+							"say": "Deden yukarıdan izliyor. Üç, iki, bir..."
+						}
+					],
+					"goal": "Ertesi geceden itibaren 21:00’den sonra Doğan SLX ile vadi yoluna git.",
+					"place": "Sisli Viraj",
+					"at": {
+						"scene": "valley_highway"
+					},
+					"time": [
+						1260,
+						1500
+					],
+					"race": true
+				},
+				{
+					"id": "c10b",
+					"title": "Yarım Kalan Tur",
+					"need": [
+						[
+							"final",
+							"",
+							1
+						]
+					],
+					"take": {},
+					"gain": [
+						[
+							"xp",
+							"",
+							300
+						],
+						[
+							"rep",
+							"",
+							10
+						]
+					],
+					"lines": [
+						{
+							"note": "Kornalar çalar, fenerler havaya kalkar. Şimşek Kemal arabasından iner, Doğan’ın kaputuna usulca elini koyar.",
+							"if": "won"
+						},
+						{
+							"who": "simsek_usta",
+							"mood": "smile",
+							"say": "Sisli Viraj’ın çıkışında beni geçtin. Bir Doğan’la! Sözümü geri alıyorum. Bu vadinin en iyi tamircisi sensin.",
+							"if": "won"
+						},
+						{
+							"note": "Çizgiyi önde geçemedin. Yine de kornalar çalar, fenerler havaya kalkar: Gece Kuşu bu kez virajı dönmüştür.",
+							"if": "lost"
+						},
+						{
+							"who": "simsek_usta",
+							"mood": "wow",
+							"say": "Milyonluk motorla 94 model arabaya karşı ecel terleri döktüm. Bu iş kronometreye yazılmaz ama ben biliyorum. Rövanşı ne zaman istersen gece buradayım.",
+							"if": "lost"
+						},
+						{
+							"note": "Usta Hasan pirinç somunu Şimşek Kemal’in avucuna bırakır, 1999 gecesini üç cümleyle anlatır."
+						},
+						{
+							"who": "simsek_usta",
+							"mood": "stern",
+							"say": "Yani beni aynı oyunun direksiyonuna oturttular. İhale kağıdını yırtacağım. Bu sanayiye benim imzamla kimse dokunamaz."
+						},
+						{
+							"who": "yarisci_emre",
+							"mood": "laugh",
+							"say": "Vadinin yarım kalan turu bitti!"
+						},
+						{
+							"who": "hasan_usta",
+							"mood": "sad",
+							"say": "Bitti Ali. Bitti kardeşim."
+						}
+					],
+					"goal": "Büyük Gece Yarışı’nı bitir.",
+					"place": "Sisli Viraj",
+					"at": {
+						"scene": "valley_highway"
+					}
+				},
+				{
+					"id": "c10c",
+					"title": "Altın Anahtar",
+					"need": [
+						[
+							"slept",
+							"",
+							1
+						]
+					],
+					"take": {},
+					"gain": [
+						[
+							"money",
+							"",
+							10000
+						],
+						[
+							"xp",
+							"",
+							300
+						],
+						[
+							"rep",
+							"",
+							15
+						],
+						[
+							"perk",
+							"altin_anahtar",
+							1
+						]
+					],
+					"lines": [
+						{
+							"note": "Bütün kasaba sanayinin girişinde. Muhtar Kemal son vidayı sıkar, elindeki bezle pirinç plaketi parlatır."
+						},
+						{
+							"note": "“Koç Ali Usta ve Torunu. Vadinin Altın Anahtarı.”"
+						},
+						{
+							"who": "muhtar_kemal",
+							"mood": "smile",
+							"say": "Fırsat bu fırsat, konuşma hazırlamıştım. Dört sayfa!"
+						},
+						{
+							"who": "ayse_abla",
+							"mood": "laugh",
+							"say": "Sonra okursun muhtar, börek soğuyor!"
+						},
+						{
+							"who": "galerici_selim",
+							"mood": "smile",
+							"say": "Plaketin vidaları benden. Bu sefer faturasız."
+						},
+						{
+							"who": "hasan_usta",
+							"mood": "smile",
+							"say": "İyi iş çıkardın yeğen. Ama havaya girme. Dükkanın önünde üç müşteri var, biri şanzıman kaçırıyor. Hadi iş başına!"
+						},
+						{
+							"note": "Altın Anahtar: işletmelerin artık yüzde 25 daha çok kazandırıyor. Hikaye bitti, vadi devam ediyor."
+						}
+					],
+					"goal": "Ertesi sabah sanayiye gel, herkes seni bekliyor.",
+					"place": "Sanayi Girişi",
+					"at": {
+						"scene": "industrial_zone"
+					},
+					"time": [
+						420,
+						1200
+					]
+				}
+			]
+		}
+	],
+	"side": [
+		{
+			"id": "y_hasan",
+			"title": "Paslı Çaydanlık",
+			"summary": "Beli tutulan Usta Hasan’ın radyatörünü gizlice bitirdin. Ertesi gün iki bardak çayla geldi.",
+			"beats": [
+				{
+					"id": "y_hasan_a",
+					"title": "Tutulan Bel",
+					"need": [],
+					"take": {
+						"antifreeze_can": 1
+					},
+					"gain": [
+						[
+							"xp",
+							"",
+							40
+						]
+					],
+					"lines": [
+						{
+							"note": "Usta Hasan eli belinde, yarım sökülmüş bir radyatörün başında durur."
+						},
+						{
+							"who": "hasan_usta",
+							"mood": "stern",
+							"say": "Ne bakıyorsun? Dinleniyorum. İnsan dinlenemez mi?"
+						},
+						{
+							"picks": [
+								{
+									"pick": "Sen otur usta, ben şu yerleri bir süpüreyim.",
+									"gain": [
+										[
+											"hearts",
+											"hasan_usta",
+											1
+										]
+									],
+									"then": [
+										{
+											"note": "Usta Hasan homurdanarak oturur, beş dakika sonra uyuklar. Radyatörü takar, antifrizini doldurur, dükkanı süpürürsün."
+										}
+									]
+								},
+								{
+									"pick": "Belin tutulmuş usta. Radyatörü ben bitiriyorum.",
+									"gain": [
+										[
+											"hearts",
+											"hasan_usta",
+											1
+										]
+									],
+									"then": [
+										{
+											"note": "“Bitiremezsin” der, sonra sandalyeye çöker. Uyandığında radyatör takılı, dükkan süpürülmüş olur."
+										}
+									]
+								}
+							]
+						}
+					],
+					"goal": "Usta Hasan’ın dükkanına uğra. Çantanda bir antifriz olsun.",
+					"place": "Usta Hasan’ın Dükkanı",
+					"at": {
+						"npc": "hasan_usta",
+						"scene": "rival_hasan"
+					},
+					"energy": 10
+				},
+				{
+					"id": "y_hasan_b",
+					"title": "İki Bardak Çay",
+					"need": [
+						[
+							"slept",
+							"",
+							1
+						]
+					],
+					"take": {},
+					"gain": [
+						[
+							"money",
+							"",
+							500
+						],
+						[
+							"xp",
+							"",
+							60
+						],
+						[
+							"hearts",
+							"hasan_usta",
+							2
+						]
+					],
+					"lines": [
+						{
+							"note": "Usta Hasan kapıda, elinde iki bardak tavşan kanı çay."
+						},
+						{
+							"who": "hasan_usta",
+							"mood": "calm",
+							"say": "Radyatör kendi kendine takılmış dün. Tuhaf iş."
+						},
+						{
+							"who": "me",
+							"mood": "smile",
+							"say": "Olur öyle şeyler usta."
+						},
+						{
+							"who": "hasan_usta",
+							"mood": "smile",
+							"say": "Çaydanlık paslı ama çayı iyidir. Bir daha tek başına radyatör takma. Beni uyandır, en azından küfrederek yardım ederim."
+						}
+					],
+					"goal": "Ertesi gün kendi dükkanına uğra.",
+					"place": "Koç Oto Tamir",
+					"at": {
+						"scene": "repair_shop"
+					}
+				}
+			],
+			"npc": "hasan_usta",
+			"open": [
+				[
+					"chapter",
+					"c1",
+					1
+				],
+				[
+					"hearts",
+					"hasan_usta",
+					3
+				]
+			]
+		},
+		{
+			"id": "y_simsek",
+			"title": "Arıza Kodu P0000",
+			"summary": "Şimşek Kemal’in cihazı karbüratörlü bir klasiği okuyamadı. Kararı sen verdin.",
+			"beats": [
+				{
+					"id": "y_simsek_a",
+					"title": "Okunmayan Araba",
+					"need": [],
+					"take": {},
+					"gain": [
+						[
+							"xp",
+							"",
+							60
+						]
+					],
+					"lines": [
+						{
+							"who": "simsek_usta",
+							"mood": "sad",
+							"say": "Cihaz “arıza yok” diyor. Araba da çalışmıyor. Yaşlı koleksiyoncu yarım saattir bana bakıyor."
+						},
+						{
+							"note": "Kaputun altında pırıl pırıl bir karbüratör durur. Bilgisayara bağlanacak hiçbir şeyi yok."
+						},
+						{
+							"picks": [
+								{
+									"pick": "Jiklesi yapışmış. Gel, elinle hisset.",
+									"gain": [
+										[
+											"hearts",
+											"simsek_usta",
+											3
+										],
+										[
+											"money",
+											"",
+											600
+										]
+									],
+									"then": [
+										{
+											"who": "simsek_usta",
+											"mood": "wow",
+											"say": "Tık etti. Şu küçücük şey mi durdurmuş koca arabayı? Bunu bana kimse göstermemişti."
+										}
+									]
+								},
+								{
+									"pick": "Tabletine sorsaydın ya Şimşek.",
+									"gain": [
+										[
+											"hearts",
+											"simsek_usta",
+											-1
+										],
+										[
+											"rep",
+											"",
+											1
+										]
+									],
+									"then": [
+										{
+											"who": "simsek_usta",
+											"mood": "stern",
+											"say": "Hak ettim galiba. Müşteri senin dükkana gidiyor, güle güle kullan."
+										}
+									]
+								}
+							]
+						}
+					],
+					"goal": "Şimşek Servis’e uğra, Şimşek Kemal’in yüzü asık.",
+					"place": "Şimşek Servis",
+					"at": {
+						"npc": "simsek_usta",
+						"scene": "rival_simsek"
+					},
+					"energy": 8
+				}
+			],
+			"npc": "simsek_usta",
+			"open": [
+				[
+					"chapter",
+					"c3",
+					1
+				],
+				[
+					"hearts",
+					"simsek_usta",
+					2
+				]
+			]
+		},
+		{
+			"id": "y_ayse",
+			"title": "Sanayinin Öğle Zili",
+			"summary": "Ayşe Abla’nın üç tekerlekli yemek arabasını topladın, kırmızıya boyadın. Sanayi yine sıcak yemek yiyor.",
+			"beats": [
+				{
+					"id": "y_ayse_a",
+					"title": "Susan Zil",
+					"need": [],
+					"take": {},
+					"gain": [
+						[
+							"xp",
+							"",
+							20
+						]
+					],
+					"lines": [
+						{
+							"who": "ayse_abla",
+							"mood": "sad",
+							"say": "Üç tekerlekli motorum yattı kuzum. Yıllardır onunla sanayiye yemek taşırdım, zilini duyan çırak koşardı."
+						},
+						{
+							"who": "me",
+							"mood": "calm",
+							"say": "Ben bir bakayım mı?"
+						},
+						{
+							"who": "ayse_abla",
+							"mood": "smile",
+							"say": "Bakarsan akü ölmüş diyorlar, kasası da çürümüş. Eline geçerse bir akü seti, bir de saç boya takımı getir. Gerisi sende."
+						}
+					],
+					"goal": "Lokantada Ayşe Abla ile konuş.",
+					"place": "KoçVadisi Lokantası",
+					"at": {
+						"npc": "ayse_abla"
+					}
+				},
+				{
+					"id": "y_ayse_b",
+					"title": "Kırmızı Üç Teker",
+					"need": [],
+					"take": {
+						"battery_plugs": 1,
+						"body_kit_parts": 1
+					},
+					"gain": [
+						[
+							"money",
+							"",
+							2600
+						],
+						[
+							"xp",
+							"",
+							110
+						],
+						[
+							"rep",
+							"",
+							3
+						],
+						[
+							"hearts",
+							"ayse_abla",
+							2
+						]
+					],
+					"lines": [
+						{
+							"note": "Arka avluda aküyü takar, kasayı düzeltip kıpkırmızı boyarsın. Zili de zımparalarsın."
+						},
+						{
+							"who": "ayse_abla",
+							"mood": "wow",
+							"say": "Bu benim motorum mu? Gelin arabası olmuş bu!"
+						},
+						{
+							"picks": [
+								{
+									"pick": "Zilini bir çal da sanayi duysun abla.",
+									"gain": [
+										[
+											"hearts",
+											"ayse_abla",
+											1
+										]
+									],
+									"then": [
+										{
+											"note": "Zil çalar. Sanayinin öbür ucundan bir çırak “Yemek geldi!” diye bağırır."
+										}
+									]
+								},
+								{
+									"pick": "İlk servis benden olsun, kasaya ben bineyim.",
+									"gain": [
+										[
+											"hearts",
+											"ayse_abla",
+											1
+										],
+										[
+											"hearts",
+											"memo_satici",
+											1
+										]
+									],
+									"then": [
+										{
+											"note": "Kasada kuru fasulye tenceresine sarılıp sanayiyi turlarsın. Memo kahkahadan tezgahı düşürür."
+										}
+									]
+								}
+							]
+						},
+						{
+							"who": "ayse_abla",
+							"mood": "smile",
+							"say": "Deden her perşembe kuru fasulye isterdi. Senin tabağın da artık ocakta hep hazır."
+						}
+					],
+					"goal": "Ayşe Abla’ya akü seti ve kaporta seti götür.",
+					"place": "KoçVadisi Lokantası",
+					"at": {
+						"npc": "ayse_abla"
+					},
+					"energy": 15
+				}
+			],
+			"npc": "ayse_abla",
+			"open": [
+				[
+					"chapter",
+					"c1",
+					1
+				],
+				[
+					"hearts",
+					"ayse_abla",
+					4
+				]
+			]
+		},
+		{
+			"id": "y_riza",
+			"title": "Sarmaşıklı Minibüs",
+			"summary": "Rıza’nın kimseyi yaklaştırmadığı minibüsü bir kez daha çalıştırdın. Sırf sesini duysun diye.",
+			"beats": [
+				{
+					"id": "y_riza_a",
+					"title": "En Arka Köşe",
+					"need": [],
+					"take": {
+						"motor_oil": 1,
+						"battery_plugs": 1
+					},
+					"gain": [
+						[
+							"xp",
+							"",
+							120
+						],
+						[
+							"rep",
+							"",
+							2
+						],
+						[
+							"part",
+							"gearbox_parts",
+							1
+						]
+					],
+					"lines": [
+						{
+							"who": "hurdaci_riza",
+							"mood": "sad",
+							"say": "O satılık değil. Hanımla o minibüsle bütün Türkiye’yi gezdik. O gideli marşına basmadım."
+						},
+						{
+							"picks": [
+								{
+									"pick": "Satın almaya değil, sesini duymaya geldim.",
+									"gain": [
+										[
+											"hearts",
+											"hurdaci_riza",
+											2
+										]
+									],
+									"then": [
+										{
+											"note": "Rıza uzun uzun yüzüne bakar, sonra sarmaşıkları eliyle aralar."
+										}
+									]
+								},
+								{
+									"pick": "İstersen sadece aküsünü takarım, sen basarsın.",
+									"gain": [
+										[
+											"hearts",
+											"hurdaci_riza",
+											2
+										]
+									],
+									"then": [
+										{
+											"note": "Rıza cebinden bir anahtar çıkarır. Demek hep yanında taşıyormuş."
+										}
+									]
+								}
+							]
+						},
+						{
+							"note": "Yağını değiştirir, aküsünü bağlarsın. Marş iki kere öksürür, üçüncüde motor mırıldanmaya başlar."
+						},
+						{
+							"who": "hurdaci_riza",
+							"mood": "sad",
+							"say": "Bu sesi duyunca o yan koltukta haritayı ters tutardı. Hep ters tutardı."
+						},
+						{
+							"who": "hurdaci_riza",
+							"mood": "smile",
+							"say": "Sağ ol evlat. Şu şanzıman dişlilerini al, yeni gibidir. En iyi parçalar en dipte kalır demiştim."
+						}
+					],
+					"goal": "Hurdacı Rıza’ya arka köşedeki sarmaşıklı minibüsü sor. Çantanda bir motor yağı ve bir akü seti olsun.",
+					"place": "Rıza Hurda",
+					"at": {
+						"npc": "hurdaci_riza"
+					},
+					"energy": 15
+				}
+			],
+			"npc": "hurdaci_riza",
+			"open": [
+				[
+					"chapter",
+					"c6",
+					1
+				],
+				[
+					"hearts",
+					"hurdaci_riza",
+					6
+				]
+			]
+		},
+		{
+			"id": "y_memo",
+			"title": "İki Vardiya Tek Yürek",
+			"summary": "Ayakta uyuyan Memo’nun tezgahına akülü bir ısıtıcı ve lamba kurdun. O da sana gecenin haberlerini taşıyor.",
+			"beats": [
+				{
+					"id": "y_memo_a",
+					"title": "Ayakta Uyuyan Adam",
+					"need": [],
+					"take": {
+						"battery_plugs": 1
+					},
+					"gain": [
+						[
+							"money",
+							"",
+							1500
+						],
+						[
+							"xp",
+							"",
+							80
+						],
+						[
+							"hearts",
+							"memo_satici",
+							2
+						]
+					],
+					"lines": [
+						{
+							"note": "Memo elinde maşa, ayakta uyuyor. Bir simit yavaşça tepsiden kayar."
+						},
+						{
+							"who": "memo_satici",
+							"mood": "wow",
+							"say": "Simit! Kokoreç! Hangisiydi? Sabah altıda simit, gece birde kokoreç, arada bir yerde uyku olacaktı."
+						},
+						{
+							"picks": [
+								{
+									"pick": "Sana akülü bir ısıtıcı kuruyorum. Ateş bekleme, otur.",
+									"gain": [
+										[
+											"hearts",
+											"memo_satici",
+											1
+										]
+									],
+									"then": [
+										{
+											"who": "memo_satici",
+											"mood": "laugh",
+											"say": "Oturmak mı? O neydi, unutmuşum!"
+										}
+									]
+								},
+								{
+									"pick": "Şu lambayı da takayım, seni karanlıkta bulsunlar.",
+									"gain": [
+										[
+											"hearts",
+											"memo_satici",
+											1
+										]
+									],
+									"then": [
+										{
+											"who": "memo_satici",
+											"mood": "smile",
+											"say": "Usta bu tezgah artık uzaydan görünür!"
+										}
+									]
+								}
+							]
+						},
+						{
+							"who": "memo_satici",
+							"mood": "smile",
+							"say": "Dün gece Kaan egzozu patlatınca Nuri Amca’nın balkondan terlik uçtu. Bundan sonra gecenin haberi önce sana."
+						}
+					],
+					"goal": "Sokakçı Memo’ya bir akü seti götür.",
+					"place": "Memo’nun Tezgahı",
+					"at": {
+						"npc": "memo_satici"
+					},
+					"energy": 8
+				}
+			],
+			"npc": "memo_satici",
+			"open": [
+				[
+					"chapter",
+					"c4",
+					1
+				],
+				[
+					"hearts",
+					"memo_satici",
+					3
+				]
+			]
+		},
+		{
+			"id": "y_vitrin",
+			"title": "Kasabanın Vitrini",
+			"summary": "Salih ile Seda’nın bitmeyen vitrin kavgasını, ikisini aynı işe ortak ederek bitirdin.",
+			"beats": [
+				{
+					"id": "y_vitrin_a",
+					"title": "Salih’in Derdi",
+					"need": [],
+					"take": {},
+					"gain": [
+						[
+							"xp",
+							"",
+							25
+						]
+					],
+					"lines": [
+						{
+							"who": "berber_salih",
+							"mood": "stern",
+							"say": "Seda Hanım meydandaki vitrine manken koymuş. Mankenin saçı berbat! Karşımda sabahtan akşama o saç duruyor, müşterim kaçıyor."
+						},
+						{
+							"picks": [
+								{
+									"pick": "Mankenin saçını sen yap o zaman.",
+									"gain": [
+										[
+											"hearts",
+											"berber_salih",
+											2
+										]
+									],
+									"then": [
+										{
+											"who": "berber_salih",
+											"mood": "wow",
+											"say": "Ben mi? Dur bir dakika. Fena fikir değil bu."
+										}
+									]
+								},
+								{
+									"pick": "Seda da senin tabelandan şikayetçiydi.",
+									"gain": [
+										[
+											"hearts",
+											"berber_salih",
+											1
+										]
+									],
+									"then": [
+										{
+											"who": "berber_salih",
+											"mood": "wow",
+											"say": "Tabelamın nesi varmış! Peki, git sor bakalım ne istiyormuş."
+										}
+									]
+								}
+							]
+						}
+					],
+					"goal": "Berber Salih’e uğra.",
+					"place": "Ustura Salih",
+					"at": {
+						"npc": "berber_salih"
+					}
+				},
+				{
+					"id": "y_vitrin_b",
+					"title": "Tek Vitrin",
+					"need": [],
+					"take": {},
+					"gain": [
+						[
+							"money",
+							"",
+							1600
+						],
+						[
+							"xp",
+							"",
+							90
+						],
+						[
+							"rep",
+							"",
+							3
+						],
+						[
+							"hearts",
+							"berber_salih",
+							1
+						],
+						[
+							"hearts",
+							"terzi_seda",
+							1
+						]
+					],
+					"lines": [
+						{
+							"who": "terzi_seda",
+							"mood": "stern",
+							"say": "Salih mi yollamış seni? Söyle ona, mankenin saçı bilerek öyle. Adı “dağınık modern”."
+						},
+						{
+							"picks": [
+								{
+									"pick": "Ortak vitrin yapın: kıyafet senden, saç ondan, direksiyon benden.",
+									"gain": [
+										[
+											"hearts",
+											"terzi_seda",
+											2
+										]
+									],
+									"then": [
+										{
+											"who": "terzi_seda",
+											"mood": "laugh",
+											"say": "Direksiyon mu? Retro sürücü köşesi! Bunu şehirde yapsalar kapıda kuyruk olur."
+										}
+									]
+								},
+								{
+									"pick": "Salih mankeni tıraş etmek istiyor, bence de haklı.",
+									"gain": [
+										[
+											"hearts",
+											"berber_salih",
+											2
+										]
+									],
+									"then": [
+										{
+											"who": "terzi_seda",
+											"mood": "laugh",
+											"say": "Peki tamam, getirsin makasını. Ama kahküle dokunursa ustura bende kalır."
+										}
+									]
+								}
+							]
+						},
+						{
+							"note": "Akşama meydanda yeni vitrin hazırdır: deri mont, eldiven, direksiyon ve saçı kusursuz bir manken."
+						}
+					],
+					"goal": "Modacı Seda’ya ortak vitrin fikrini anlat.",
+					"place": "Seda Moda",
+					"at": {
+						"npc": "terzi_seda"
+					}
+				}
+			],
+			"npc": "berber_salih",
+			"open": [
+				[
+					"chapter",
+					"c5",
+					1
+				],
+				[
+					"hearts",
+					"berber_salih",
+					2
+				]
+			]
+		},
+		{
+			"id": "y_uclu",
+			"title": "Asfaltın Üçlüsü",
+			"summary": "Berk’in tek hayali gerçek bir pistte yan gitmekti. Onu KoçVadisi Pisti’ne sen yazdırdın.",
+			"beats": [
+				{
+					"id": "y_uclu_a",
+					"title": "Işıkların Altında",
+					"need": [],
+					"take": {
+						"tire_set": 1
+					},
+					"gain": [
+						[
+							"money",
+							"",
+							2200
+						],
+						[
+							"xp",
+							"",
+							130
+						],
+						[
+							"rep",
+							"",
+							2
+						]
+					],
+					"lines": [
+						{
+							"who": "driftci_berk",
+							"mood": "sad",
+							"say": "Hep boş alanda dönüyorum usta. Bir kere tribünün önünde, hakemin karşısında yan gitsem. Ama kayıt parası, lastik derken olmuyor."
+						},
+						{
+							"picks": [
+								{
+									"pick": "Lastikler benden, kaydını da yaptırdım. Sıradaki pist gününde çizgidesin.",
+									"gain": [
+										[
+											"hearts",
+											"driftci_berk",
+											3
+										]
+									],
+									"then": [
+										{
+											"who": "driftci_berk",
+											"mood": "wow",
+											"say": "Şaka yapıyorsun. Yapmıyorsun. Emre! EMRE! Duydun mu!"
+										}
+									]
+								},
+								{
+									"pick": "Lastik benden, cesaret senden. Git kaydını kendin yaptır.",
+									"gain": [
+										[
+											"hearts",
+											"driftci_berk",
+											2
+										]
+									],
+									"then": [
+										{
+											"who": "driftci_berk",
+											"mood": "smile",
+											"say": "Haklısın. Elimin titrediğini kimseye söyleme ama."
+										}
+									]
+								}
+							]
+						},
+						{
+							"who": "yarisci_emre",
+							"mood": "smile",
+							"say": "Hastane kapısında üç gün bekleyen iki çocuktuk. Deden çıkınca “Size bir şey olmadıysa araba da düzelir” demişti. Düzeldi işte."
+						},
+						{
+							"who": "turbo_kaan",
+							"mood": "laugh",
+							"say": "Tribünde en çok ben bağıracağım, haberiniz olsun!"
+						}
+					],
+					"goal": "Driftçi Berk ile konuş. Çantanda bir lastik takımı olsun.",
+					"place": "Morötesi",
+					"at": {
+						"npc": "driftci_berk"
+					},
+					"energy": 10
+				}
+			],
+			"npc": "driftci_berk",
+			"open": [
+				[
+					"chapter",
+					"c6",
+					1
+				],
+				[
+					"track",
+					"",
+					1
+				],
+				[
+					"hearts",
+					"driftci_berk",
+					3
+				]
+			]
+		},
+		{
+			"id": "y_zeynep",
+			"title": "Kablonun Ucundaki Hayat",
+			"summary": "Zeynep’in babası, kızının sanayide kablo bağlamasını kabullenemiyordu. Bir gün kapıdan içeri baktı.",
+			"beats": [
+				{
+					"id": "y_zeynep_a",
+					"title": "Kapıdaki Adam",
+					"need": [],
+					"take": {
+						"tuning_kit": 1
+					},
+					"gain": [
+						[
+							"money",
+							"",
+							4200
+						],
+						[
+							"xp",
+							"",
+							140
+						],
+						[
+							"rep",
+							"",
+							3
+						],
+						[
+							"hearts",
+							"lehimci_zeynep",
+							2
+						]
+					],
+					"lines": [
+						{
+							"who": "lehimci_zeynep",
+							"mood": "sad",
+							"say": "Babam yine aradı. “Kızım, sen mühendissin, o yağın içinde işin ne” dedi. Haklı mı bilmiyorum artık."
+						},
+						{
+							"picks": [
+								{
+									"pick": "Gel, ona yaptığın işi gösterelim. Bir teşhis köşesi kuralım.",
+									"gain": [
+										[
+											"hearts",
+											"lehimci_zeynep",
+											2
+										]
+									],
+									"then": [
+										{
+											"who": "lehimci_zeynep",
+											"mood": "wow",
+											"say": "Eski arabaya yeni beyin okutan bir köşe mi? Vadide yok böyle bir şey!"
+										}
+									]
+								},
+								{
+									"pick": "Sen yağın içinde değil, işin içindesin.",
+									"gain": [
+										[
+											"hearts",
+											"lehimci_zeynep",
+											2
+										]
+									],
+									"then": [
+										{
+											"who": "lehimci_zeynep",
+											"mood": "smile",
+											"say": "Bunu tişörte yazdıracağım. Hadi, aklımda bir teşhis köşesi var, yardım et."
+										}
+									]
+								}
+							]
+						},
+						{
+							"note": "İki saatte kabloları çeker, ekranı asarsınız. Kapıda, şapkası elinde yaşlı bir adam durur. Ne zamandır oradaymış, bilmezsiniz."
+						},
+						{
+							"note": "Adam ekrana bakar, sonra kızının lehim kokan ellerine. “Çay içer misiniz?” der. “Ben ısmarlıyorum.”"
+						},
+						{
+							"who": "lehimci_zeynep",
+							"mood": "sad",
+							"say": "Duydun mu? Çay ısmarladı. Babam sanayide çay ısmarladı."
+						}
+					],
+					"goal": "Lehimci Zeynep’e akşam yemeğinde ya da işinin başında uğra. Çantanda bir modifiye kiti olsun.",
+					"place": "Yıldız Elektrik",
+					"at": {
+						"npc": "lehimci_zeynep"
+					},
+					"energy": 12
+				}
+			],
+			"npc": "lehimci_zeynep",
+			"open": [
+				[
+					"chapter",
+					"c7",
+					1
+				],
+				[
+					"hearts",
+					"lehimci_zeynep",
+					4
+				]
+			]
+		}
+	],
+	"events": [
+		{
+			"id": "e_ilkbahar",
+			"title": "Bahar Bakımı Şenliği",
+			"summary": "Meydan eski traktörler ve klasiklerle doldu.",
+			"beats": [
+				{
+					"id": "e_ilkbahar_a",
+					"title": "Meydanda Klasikler",
+					"need": [],
+					"take": {},
+					"gain": [
+						[
+							"xp",
+							"",
+							60
+						],
+						[
+							"rep",
+							"",
+							2
+						]
+					],
+					"lines": [
+						{
+							"note": "Meydanda traktörler, yetmişlerden kalma sedanlar, sepetli motorlar yan yana dizilmiş."
+						},
+						{
+							"who": "muhtar_kemal",
+							"mood": "smile",
+							"say": "Hoş geldin evlat! Bir köşe sana ayırdım. Ne yapmak istersin?"
+						},
+						{
+							"picks": [
+								{
+									"pick": "Hızlı bakım standı açayım, kim ne getirirse.",
+									"gain": [
+										[
+											"money",
+											"",
+											1200
+										]
+									],
+									"then": [
+										{
+											"note": "Gün boyu yağ, buji, far ampulü değiştirirsin. Kuyruğun sonu akşama kadar görünmez."
+										}
+									]
+								},
+								{
+									"pick": "Köylünün traktörlerine bedava bakayım.",
+									"gain": [
+										[
+											"rep",
+											"",
+											5
+										],
+										[
+											"hearts",
+											"muhtar_kemal",
+											2
+										]
+									],
+									"then": [
+										{
+											"note": "Akşama tezgahın üstü yumurta, peynir ve kavanoz kavanoz reçelle dolar."
+										}
+									]
+								}
+							]
+						},
+						{
+							"who": "ayse_abla",
+							"mood": "smile",
+							"say": "En iyi klasik ödülünü kim aldı dersin? Bakkal Ahmet’in dedesinden kalma bisiklet!"
+						}
+					],
+					"goal": "Bugün kasaba meydanında Bahar Bakımı Şenliği var. Akşam 18:00’e kadar uğra.",
+					"place": "Kasaba Meydanı",
+					"at": {
+						"scene": "town_center"
+					},
+					"time": [
+						540,
+						1080
+					]
+				}
+			],
+			"season": "spring",
+			"day": 7,
+			"open": [
+				[
+					"chapter",
+					"c1",
+					1
+				]
+			]
+		},
+		{
+			"id": "e_yagmur",
+			"title": "Yağmurun Çıkardığı Sandık",
+			"summary": "Yağmur, hurdalığın yamacından bir sandık çıkardı.",
+			"beats": [
+				{
+					"id": "e_yagmur_a",
+					"title": "Yağlı Kağıt",
+					"need": [],
+					"take": {},
+					"gain": [
+						[
+							"xp",
+							"",
+							40
+						],
+						[
+							"part",
+							"timing_kit",
+							1
+						],
+						[
+							"hearts",
+							"hurdaci_riza",
+							1
+						]
+					],
+					"lines": [
+						{
+							"who": "hurdaci_riza",
+							"mood": "wow",
+							"say": "Dün gece yamaç kaydı, altından şu sandık çıktı. Yağlı kağıda sarılı, doksanlardan kalma sıfır parça!"
+						},
+						{
+							"who": "hurdaci_riza",
+							"mood": "smile",
+							"say": "Benim işime yaramaz. Sen kullan, sandığı bana bırak. Kediye yatak olur."
+						}
+					],
+					"goal": "Hurdacı Rıza seni çağırıyor: yağmur yamacı kaydırmış, altından bir şey çıkmış.",
+					"place": "Rıza Hurda",
+					"at": {
+						"npc": "hurdaci_riza"
+					}
+				}
+			],
+			"season": "spring",
+			"day": 4,
+			"open": [
+				[
+					"chapter",
+					"c2",
+					1
+				]
+			]
+		},
+		{
+			"id": "e_yaz",
+			"title": "Gece Pazarı ve Neon Şov",
+			"summary": "Sanayi caddesi bir geceliğine pazar yeri oldu.",
+			"beats": [
+				{
+					"id": "e_yaz_a",
+					"title": "Işıklar Yanınca",
+					"need": [],
+					"take": {},
+					"gain": [
+						[
+							"xp",
+							"",
+							70
+						],
+						[
+							"rep",
+							"",
+							3
+						]
+					],
+					"lines": [
+						{
+							"note": "Cadde boyunca neonlar yanmış. Memo iki mangalı birden yelliyor, Ayşe Abla soğuk şerbet dağıtıyor."
+						},
+						{
+							"who": "driftci_berk",
+							"mood": "laugh",
+							"say": "Usta, neon yarışmasında jüri eksik! Oyun kime?"
+						},
+						{
+							"picks": [
+								{
+									"pick": "Berk’in moru. Arabanın altı gece gibi.",
+									"gain": [
+										[
+											"hearts",
+											"driftci_berk",
+											2
+										],
+										[
+											"money",
+											"",
+											700
+										]
+									],
+									"then": [
+										{
+											"who": "driftci_berk",
+											"mood": "laugh",
+											"say": "Duydunuz mu! Usta söyledi, itiraz yok!"
+										}
+									]
+								},
+								{
+									"pick": "Zeynep’in yanıp sönen haritası. Bu el işi.",
+									"gain": [
+										[
+											"hearts",
+											"lehimci_zeynep",
+											2
+										],
+										[
+											"money",
+											"",
+											700
+										]
+									],
+									"then": [
+										{
+											"who": "lehimci_zeynep",
+											"mood": "wow",
+											"say": "Ben yarışmaya girmemiştim ki! O tabelanın devresiydi!"
+										}
+									]
+								}
+							]
+						},
+						{
+							"who": "turbo_kaan",
+							"mood": "smile",
+							"say": "Ses yarışmasını ben kazandım. Kimse duymadı ama, kulaklar gitti."
+						}
+					],
+					"goal": "Bu akşam 20:00’den sonra sanayide Gece Pazarı var.",
+					"place": "Sanayi Bölgesi",
+					"at": {
+						"scene": "industrial_zone"
+					},
+					"time": [
+						1200,
+						1500
+					]
+				}
+			],
+			"season": "summer",
+			"day": 9,
+			"open": [
+				[
+					"chapter",
+					"c4",
+					1
+				]
+			]
+		},
+		{
+			"id": "e_hararet",
+			"title": "Hararet Dalgası",
+			"summary": "Sıcakta yolda kalan turist konvoyunu kurtardın.",
+			"beats": [
+				{
+					"id": "e_hararet_a",
+					"title": "Üç Kaput Birden",
+					"need": [],
+					"take": {
+						"antifreeze_can": 1
+					},
+					"gain": [
+						[
+							"money",
+							"",
+							2200
+						],
+						[
+							"xp",
+							"",
+							90
+						],
+						[
+							"rep",
+							"",
+							4
+						]
+					],
+					"lines": [
+						{
+							"note": "Yol kenarında üç kaput açık, üç buhar bulutu, elinde haritayla bir rehber."
+						},
+						{
+							"picks": [
+								{
+									"pick": "Kimse kapağı açmasın! Önce motor soğuyacak.",
+									"gain": [
+										[
+											"rep",
+											"",
+											1
+										]
+									],
+									"then": [
+										{
+											"note": "Yirmi dakika gölgede beklersiniz. Sonra suyu, antifrizi, sabırla doldurursun."
+										}
+									]
+								},
+								{
+									"pick": "Suyu olan getirsin, ben hortumlara bakayım.",
+									"gain": [
+										[
+											"rep",
+											"",
+											1
+										]
+									],
+									"then": [
+										{
+											"note": "Turistler şişelerini uzatır. Çatlak hortumu bulup sararsın, üç motor da susuzluğunu giderir."
+										}
+									]
+								}
+							]
+						},
+						{
+							"note": "Rehber dükkanının adını defterine yazar: “Koç Oto Tamir. Vadide durulacak yer.”"
+						}
+					],
+					"goal": "Vadi yolunda üç araç hararet yapmış. 19:00’a kadar bir antifrizle yetiş.",
+					"place": "Vadi Yolu",
+					"at": {
+						"scene": "valley_highway"
+					},
+					"time": [
+						480,
+						1140
+					],
+					"energy": 14
+				}
+			],
+			"season": "summer",
+			"day": 5,
+			"open": [
+				[
+					"chapter",
+					"c1",
+					1
+				]
+			]
+		},
+		{
+			"id": "e_sonbahar",
+			"title": "Arabalı Sinema",
+			"summary": "Hasat konvoyundan sonra boş tarlaya beyaz perde gerildi.",
+			"beats": [
+				{
+					"id": "e_sonbahar_a",
+					"title": "Beyaz Perde",
+					"need": [],
+					"take": {},
+					"gain": [
+						[
+							"xp",
+							"",
+							70
+						]
+					],
+					"lines": [
+						{
+							"note": "Traktörler ve kamyonetler yan yana. Perde rüzgarda hafifçe dalgalanır, film eski bir aşk hikayesi."
+						},
+						{
+							"who": "ayse_abla",
+							"mood": "sad",
+							"say": "Bu sahnede hep ağlarım. Mendili olan var mı?"
+						},
+						{
+							"picks": [
+								{
+									"pick": "Ayşe Abla’nın yanına otur, mendili uzat.",
+									"gain": [
+										[
+											"hearts",
+											"ayse_abla",
+											2
+										]
+									],
+									"then": [
+										{
+											"who": "ayse_abla",
+											"mood": "smile",
+											"say": "Sağ ol kuzum. Bak şimdi kavuşacaklar."
+										}
+									]
+								},
+								{
+									"pick": "Usta Hasan’la çekirdek paylaş.",
+									"gain": [
+										[
+											"hearts",
+											"hasan_usta",
+											2
+										]
+									],
+									"then": [
+										{
+											"who": "hasan_usta",
+											"mood": "stern",
+											"say": "Bu filmdeki arabanın rölantisi bozuk. Bütün film boyunca buna baktım."
+										}
+									]
+								},
+								{
+									"pick": "Emre’nin arabasının tavanına çık.",
+									"gain": [
+										[
+											"hearts",
+											"yarisci_emre",
+											2
+										]
+									],
+									"then": [
+										{
+											"who": "yarisci_emre",
+											"mood": "smile",
+											"say": "Tavana dikkat et, yeni pasta attım. Yıldızlar da filmden güzel zaten."
+										}
+									]
+								}
+							]
+						}
+					],
+					"goal": "Bu akşam 19:00’dan sonra vadi yolunda arabalı sinema var.",
+					"place": "Vadi Yolu",
+					"at": {
+						"scene": "valley_highway"
+					},
+					"time": [
+						1140,
+						1500
+					]
+				}
+			],
+			"season": "autumn",
+			"day": 8,
+			"open": [
+				[
+					"chapter",
+					"c4",
+					1
+				]
+			]
+		},
+		{
+			"id": "e_yabanci",
+			"title": "Sisli Gecenin Yabancısı",
+			"summary": "Plakası çamurlu bir araba geldi, yüzünü göstermeden gitti.",
+			"beats": [
+				{
+					"id": "e_yabanci_a",
+					"title": "Dedenin Selamı",
+					"need": [],
+					"take": {
+						"motor_oil": 1
+					},
+					"gain": [
+						[
+							"xp",
+							"",
+							100
+						],
+						[
+							"part",
+							"tuning_kit",
+							1
+						]
+					],
+					"lines": [
+						{
+							"note": "Sisin içinden siyah bir spor araba çıkar. Plakası çamurlu. Cam iki parmak aralanır."
+						},
+						{
+							"who": "stranger",
+							"mood": "calm",
+							"say": "Yağ ve fren. Çabuk olursa iyi olur."
+						},
+						{
+							"note": "Yağını değiştirir, frenini ayarlarsın. Şoför kaputun açılışını, elinin hareketini dikkatle izler."
+						},
+						{
+							"picks": [
+								{
+									"pick": "Seni bir yerden tanıyor muyum?",
+									"gain": [
+										[
+											"rep",
+											"",
+											1
+										]
+									],
+									"then": [
+										{
+											"who": "stranger",
+											"mood": "calm",
+											"say": "Stop lambamı tanırsın belki."
+										}
+									]
+								},
+								{
+									"pick": "Fren tamam. Virajlarda sisi kolla.",
+									"gain": [
+										[
+											"rep",
+											"",
+											1
+										]
+									],
+									"then": [
+										{
+											"who": "stranger",
+											"mood": "calm",
+											"say": "Bana bunu en son yıllar önce biri söylemişti."
+										}
+									]
+								}
+							]
+						},
+						{
+							"note": "Araba sise karışır. Tezgahta sarılı bir paket ve bir not kalır: “Dedenin selamı var.”"
+						}
+					],
+					"goal": "Bu gece 20:00’den sonra dükkanında ol. Kapıda bir far ışığı var.",
+					"place": "Koç Oto Tamir",
+					"at": {
+						"scene": "repair_shop"
+					},
+					"time": [
+						1200,
+						1560
+					],
+					"energy": 8
+				}
+			],
+			"season": "autumn",
+			"day": 11,
+			"open": [
+				[
+					"chapter",
+					"c2",
+					1
+				]
+			]
+		},
+		{
+			"id": "e_kis",
+			"title": "Sobabaşı Çay Gecesi",
+			"summary": "Bütün sanayi Usta Hasan’ın sobasının etrafında toplandı.",
+			"beats": [
+				{
+					"id": "e_kis_a",
+					"title": "Kestaneler Patlarken",
+					"need": [],
+					"take": {},
+					"gain": [
+						[
+							"xp",
+							"",
+							80
+						],
+						[
+							"rep",
+							"",
+							2
+						]
+					],
+					"lines": [
+						{
+							"note": "Kuzine soba kıpkırmızı. Kestaneler patlar, dışarıda kar sessizce birikir."
+						},
+						{
+							"who": "bakkal_ahmet",
+							"mood": "smile",
+							"say": "Yıl sonu çekilişi! Herkes birine hediye alacak. Kağıdı çek bakalım!"
+						},
+						{
+							"picks": [
+								{
+									"pick": "Muhtar Kemal çıktı. Kasket hediye edeyim.",
+									"gain": [
+										[
+											"hearts",
+											"muhtar_kemal",
+											2
+										]
+									],
+									"then": [
+										{
+											"who": "muhtar_kemal",
+											"mood": "laugh",
+											"say": "Yedinci kasketim! Haftanın her gününe bir tane oldu!"
+										}
+									]
+								},
+								{
+									"pick": "Şimşek Kemal çıktı. Ona bir jikle hediye edeyim.",
+									"gain": [
+										[
+											"hearts",
+											"simsek_usta",
+											2
+										]
+									],
+									"then": [
+										{
+											"who": "simsek_usta",
+											"mood": "smile",
+											"say": "Duvara asacağım bunu. Tabletin yanına."
+										}
+									]
+								},
+								{
+									"pick": "Nuri Amca çıktı. Satranç atı oyayım.",
+									"gain": [
+										[
+											"hearts",
+											"nuri_amca",
+											2
+										]
+									],
+									"then": [
+										{
+											"who": "nuri_amca",
+											"mood": "wow",
+											"say": "Kaybettiğim atın aynısı. Bunu Ali çalmıştı, biliyor musun?"
+										}
+									]
+								}
+							]
+						},
+						{
+							"note": "Çekilişte sana da bir zarf çıkar. İçinde bütün esnafın elinden birer satır yazı var."
+						}
+					],
+					"goal": "Bu akşam 18:00’den sonra Usta Hasan’ın dükkanında çay gecesi var.",
+					"place": "Usta Hasan’ın Dükkanı",
+					"at": {
+						"scene": "rival_hasan"
+					},
+					"time": [
+						1080,
+						1500
+					]
+				}
+			],
+			"season": "winter",
+			"day": 12,
+			"open": [
+				[
+					"chapter",
+					"c4",
+					1
+				]
+			]
+		},
+		{
+			"id": "e_kar",
+			"title": "Buzlu Geçit",
+			"summary": "Karda kalan erzak kamyonetini kurtardın.",
+			"beats": [
+				{
+					"id": "e_kar_a",
+					"title": "Ahmet’in Kamyoneti",
+					"need": [],
+					"take": {},
+					"gain": [
+						[
+							"money",
+							"",
+							1500
+						],
+						[
+							"xp",
+							"",
+							100
+						],
+						[
+							"rep",
+							"",
+							5
+						],
+						[
+							"hearts",
+							"bakkal_ahmet",
+							2
+						]
+					],
+					"lines": [
+						{
+							"who": "bakkal_ahmet",
+							"mood": "sad",
+							"say": "Kasabanın bir haftalık unu bu kasada! Tekerler boşa dönüyor!"
+						},
+						{
+							"picks": [
+								{
+									"pick": "Zinciri ön tekere takalım, ben halatı bağlarım.",
+									"gain": [
+										[
+											"hearts",
+											"bakkal_ahmet",
+											1
+										]
+									],
+									"then": [
+										{
+											"note": "Halat gerilir, kamyonet bir öne bir arkaya sallanır, sonra kardan sıyrılır."
+										}
+									]
+								},
+								{
+									"pick": "Kasadaki kum torbası nerede? Tekerin altına dökelim.",
+									"gain": [
+										[
+											"hearts",
+											"bakkal_ahmet",
+											1
+										]
+									],
+									"then": [
+										{
+											"note": "Kum buzu tutar. Kamyonet homurdanarak yola çıkar."
+										}
+									]
+								}
+							]
+						},
+						{
+							"who": "bakkal_ahmet",
+							"mood": "laugh",
+							"say": "Yarın bütün kasaba ekmek yerken seni konuşacak!"
+						}
+					],
+					"goal": "Bakkal Ahmet’in kamyoneti vadi yolunda kara saplandı. Bugün yetiş.",
+					"place": "Vadi Yolu",
+					"at": {
+						"scene": "valley_highway"
+					},
+					"time": [
+						540,
+						1500
+					],
+					"energy": 18
+				}
+			],
+			"season": "winter",
+			"day": 6,
+			"open": [
+				[
+					"chapter",
+					"c1",
+					1
+				]
+			]
+		}
+	],
+	"hearts": {
+		"hasan_usta": [
+			{
+				"at": 1,
+				"mood": "stern",
+				"say": "Elin yağa bulaştı diye usta oldun sanma. Şu on üçlük anahtarı ver, ne kadar sıkıyorsun görelim."
+			},
+			{
+				"at": 4,
+				"mood": "calm",
+				"say": "Deden de senin gibi inatçıydı. Bir gün şanzıman indirdik, sabaha kadar uyumadık. Neyse, çay koydum, iki dakika soluklan."
+			},
+			{
+				"at": 8,
+				"mood": "smile",
+				"say": "Bakma sana ters baktığıma yeğen. Bu sanayinin ışığı sen gelince yeniden yandı. Dükkanımın anahtarı sende dursun, ne olur ne olmaz."
+			}
+		],
+		"simsek_usta": [
+			{
+				"at": 1,
+				"mood": "stern",
+				"say": "Hala elle yağ mı boşaltıyorsun? Hız çağındayız. Müşteri beklemeyi sevmez."
+			},
+			{
+				"at": 4,
+				"mood": "calm",
+				"say": "Dün gönderdiğin müşterinin rot ayarı fena olmamış. Hakkını yemeyeyim, elin yatkın."
+			},
+			{
+				"at": 8,
+				"mood": "smile",
+				"say": "Ben parça değiştiriyorum, sen arabaya ruh üflüyorsun. Çizgide karşılaşırsak gaz kesmek yok ama, anlaşalım!"
+			}
+		],
+		"ayse_abla": [
+			{
+				"at": 1,
+				"mood": "smile",
+				"say": "Hoş geldin kuzum, yüzün gözün hep is olmuş. Gel otur şuraya, mercimek yeni indi ocaktan."
+			},
+			{
+				"at": 4,
+				"mood": "smile",
+				"say": "Deden her perşembe kuru fasulye isterdi, yanına da bol turşu. Sen de aynısın, tabağı sıyırıyorsun maşallah."
+			},
+			{
+				"at": 8,
+				"mood": "smile",
+				"say": "Bu kasabanın en büyük zenginliği ne biliyor musun? Akşam kepengi indirince kapını çalacak birinin olması. Sen bizim evladımızsın artık."
+			}
+		],
+		"hurdaci_riza": [
+			{
+				"at": 1,
+				"mood": "calm",
+				"say": "Buraya herkes çöp diye bakar. Halbuki her hurdanın içinde yarım kalmış bir hikaye yatar. Ayağına dikkat et, çivi çok."
+			},
+			{
+				"at": 4,
+				"mood": "smile",
+				"say": "Senin gözün keskin. Çoğu kişi tenekeye bakar geçer, sen temiz bloğu üç metreden seçiyorsun."
+			},
+			{
+				"at": 8,
+				"mood": "smile",
+				"say": "Deden “Rıza, en iyi parçalar en dipte kalır” derdi. Haklıymış. Geceleri rahat uyuyorum artık."
+			}
+		],
+		"memo_satici": [
+			{
+				"at": 1,
+				"mood": "laugh",
+				"say": "Sabah çıtır simit, gece bol kimyonlu kokoreç! İkisinin arası mı? Arası yok, uyku zayıflara göre!"
+			},
+			{
+				"at": 4,
+				"mood": "smile",
+				"say": "Gel hele. Dün gece Kaan egzozu patlatınca Nuri Amca’nın balkondan terlik uçtu, görmen lazımdı!"
+			},
+			{
+				"at": 8,
+				"mood": "smile",
+				"say": "Sana yarım değil üç çeyrek ekmek yapıyorum, baharatı da benden. Bu kasabada gece lambası yanan iki kişi biziz zaten."
+			}
+		],
+		"berber_salih": [
+			{
+				"at": 1,
+				"mood": "smile",
+				"say": "Bu saçla mı geziyorsun? Otur hele, ayıp olmuş sana."
+			},
+			{
+				"at": 4,
+				"mood": "smile",
+				"say": "Enseni toparlarken anlatayım. Selim dün akşam şehirden iki tane temiz jant indirmiş. Benden duymuş olma!"
+			},
+			{
+				"at": 8,
+				"mood": "calm",
+				"say": "Bu koltukta herkes konuşur, ben dinlerim. Senin arkandan bir kere kötü laf duymadım. Bunu da benden duymuş ol."
+			}
+		],
+		"terzi_seda": [
+			{
+				"at": 1,
+				"mood": "smile",
+				"say": "Tulumun bile bir duruşu var. Yakasını düzelt, müşteri önce onu görür."
+			},
+			{
+				"at": 4,
+				"mood": "calm",
+				"say": "Araba dediğin sadece demir değil. Rengi, dikişi, döşemesi sahibini anlatır."
+			},
+			{
+				"at": 8,
+				"mood": "smile",
+				"say": "Şehirdeki defilelerde herkes birbirine bakardı. Burada insanlar birbirini görüyor. Dönmeyeceğim galiba."
+			}
+		],
+		"yarisci_emre": [
+			{
+				"at": 1,
+				"mood": "calm",
+				"say": "Hız kolay. Zor olan, ne zaman yavaşlayacağını bilmek."
+			},
+			{
+				"at": 4,
+				"mood": "smile",
+				"say": "Yanıma çizgiye geliyorsun, aynamda seni görünce rahatlıyorum. Bunu her rakibe söylemem."
+			},
+			{
+				"at": 8,
+				"mood": "sad",
+				"say": "O gece farlar üzerimize geliyordu. Deden direksiyonu kırmasa bugün burada olmazdım. O Doğan yürüyorsa önünde kimse duramaz."
+			}
+		],
+		"driftci_berk": [
+			{
+				"at": 1,
+				"mood": "smile",
+				"say": "Lastik kokusu parfüm gibidir! Yalnız annem öyle düşünmüyor."
+			},
+			{
+				"at": 4,
+				"mood": "smile",
+				"say": "Şu arka kampanalara bir el atsan da virajda yüzümüzü kara çıkarmasa?"
+			},
+			{
+				"at": 8,
+				"mood": "calm",
+				"say": "Yan giderken her şey yavaşlıyor, biliyor musun? Korkmuyorum artık. O gece korkmuştum."
+			}
+		],
+		"turbo_kaan": [
+			{
+				"at": 1,
+				"mood": "laugh",
+				"say": "Sessiz araba mı olur? Sessiz arabanın derdi vardır!"
+			},
+			{
+				"at": 4,
+				"mood": "smile",
+				"say": "Basıncı 1,2 bara çekersek blok ağlar mı? Ağlasın, biz de kulağımızla dinleriz!"
+			},
+			{
+				"at": 8,
+				"mood": "calm",
+				"say": "Dükkanımın tabelasında ateş var ama içimi ısıtan sizin tayfa. Bunu Berk’e söyleme, dalga geçer."
+			}
+		],
+		"galerici_selim": [
+			{
+				"at": 1,
+				"mood": "smile",
+				"say": "Bu araba mı? Pazarda tek! Yani, bu renkte. Bu kapıyla."
+			},
+			{
+				"at": 4,
+				"mood": "calm",
+				"say": "Sana bir sır: kaputu parlak arabanın altına mutlaka bak. Bunu müşteriye söylemem."
+			},
+			{
+				"at": 8,
+				"mood": "smile",
+				"say": "Eskiden kimsenin gözüne bakamazdım. Şimdi sabahları aynaya bakıp gülüyorum. Dişim de güzelmiş."
+			}
+		],
+		"muhtar_kemal": [
+			{
+				"at": 1,
+				"mood": "smile",
+				"say": "Muhtarlık dediğin iki mühür, bin dert. Dertsiz gelen ilk kişi sensin."
+			},
+			{
+				"at": 4,
+				"mood": "smile",
+				"say": "Dedenle ben aynı sıradaydık. Sınavda ona bakardım. Hep yanlış yazmış."
+			},
+			{
+				"at": 8,
+				"mood": "calm",
+				"say": "Bu kasabayı tabelalar değil, akşam yanan ışıklar ayakta tutar. Seninki en geç sönen."
+			}
+		],
+		"bakkal_ahmet": [
+			{
+				"at": 1,
+				"mood": "smile",
+				"say": "Veresiye defterim var ama kalemim yok. Kalemi kaybettim diyorum, herkes anlıyor."
+			},
+			{
+				"at": 4,
+				"mood": "smile",
+				"say": "Dedenin eski hesabı duruyor bende: iki ekmek, bir gazoz. Silmedim, hatırası var."
+			},
+			{
+				"at": 8,
+				"mood": "calm",
+				"say": "Dükkanı oğluma bırakacaktım, o şehri seçti. Sen bu vadiyi seçtin ya, içim rahatladı."
+			}
+		],
+		"parcaci_tarik": [
+			{
+				"at": 1,
+				"mood": "calm",
+				"say": "Parçanın doğrusu, numarasıyla konuşur. Müşterinin tarifiyle değil."
+			},
+			{
+				"at": 4,
+				"mood": "smile",
+				"say": "Biri “şöyle yuvarlak bir şey” dedi, doğru parçayı verdim. Otuz yıllık tecrübe!"
+			},
+			{
+				"at": 8,
+				"mood": "smile",
+				"say": "Sana ayırdığım rafa kimse dokunamaz. Üstüne adını yazdım, tozunu bile ben alıyorum."
+			}
+		],
+		"lehimci_zeynep": [
+			{
+				"at": 1,
+				"mood": "smile",
+				"say": "Kırmızı kablo artı, siyah kablo eksi. Gerisi cesaret."
+			},
+			{
+				"at": 4,
+				"mood": "calm",
+				"say": "Büyük şehirde bin satır kod yazıyordum, kimse yüzüme bakmıyordu. Burada bir far yanıyor, amca dua edip gidiyor."
+			},
+			{
+				"at": 8,
+				"mood": "smile",
+				"say": "Gece Kuşu’nun haritasını sakladım. Bir gün senin torunun gelirse ona da bir harita lazım olur."
+			}
+		],
+		"cemil_usta": [
+			{
+				"at": 1,
+				"mood": "stern",
+				"say": "Zımparayı dairesel değil, düz vuracaksın! Kim öğretti sana bunu?"
+			},
+			{
+				"at": 4,
+				"mood": "calm",
+				"say": "Küsmüştüm ben. Mesleğe değil, telaşa. Sen acele etmiyorsun, sevdim onu."
+			},
+			{
+				"at": 8,
+				"mood": "smile",
+				"say": "Fırçalarımı sana bırakacağım. Yok, ölmüyorum. Emekli olup balığa gideceğim."
+			}
+		],
+		"cirak_arda": [
+			{
+				"at": 1,
+				"mood": "smile",
+				"say": "Usta, anahtarları boy sırasına dizdim. Sonra bir de renk sırasına dizdim."
+			},
+			{
+				"at": 4,
+				"mood": "wow",
+				"say": "Bugün bir motorun sesini dinledim, triger dedim. Trigermiş! Ben dedim, trigermiş!"
+			},
+			{
+				"at": 8,
+				"mood": "smile",
+				"say": "Bir gün benim de dükkanım olursa kapısına seni yazacağım. Küçük harfle, havalanma diye."
+			}
+		],
+		"nuri_amca": [
+			{
+				"at": 1,
+				"mood": "calm",
+				"say": "Ben emekliyim evlat. Gördüğümü yazmam, duyduğumu unuturum. Kemerini tak yeter."
+			},
+			{
+				"at": 4,
+				"mood": "smile",
+				"say": "Dün gece on bir araba geçti. Üçünün sol farı sönüktü. Söyle de yaptırsınlar."
+			},
+			{
+				"at": 8,
+				"mood": "sad",
+				"say": "Dedenle yarım kalan bir oyunumuz var, tahta hala kurulu. Hamle sırası ondaydı. Gel bir gün sen oyna."
+			}
+		]
+	}
+}

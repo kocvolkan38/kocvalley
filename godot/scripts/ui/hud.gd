@@ -1,16 +1,15 @@
 extends CanvasLayer
 class_name GameHUD
-## 1:1 Port of src/ui/uiManager.ts + styles.css + touchControls.ts
-## Stardew Valley parchment & wood aesthetic, Milestone Tracker, Corner Minimap, Touch Controls,
-## Android Phone (4 themes, 12 apps), Car Trading & Offers, 6 Business Types, Scenarios, Gifting, Cargo.
+## Oyun arayüzü: göstergeler, menü pencereleri, harita, duraklatma ve giriş ekranı.
+## Görünüm UiKit parçalarından kurulur, bütün metinler Loc üzerinden geçer.
 
 @export var world_stage_path: NodePath
 
-const WOOD_DARK := Color("#3b2314")
-const WOOD_LIGHT := Color("#9e653a")
-const PARCHMENT := Color("#f5e6c8")
-const PARCHMENT_DARK := Color("#e3cca1")
-const INK := Color("#2b1a0e")
+## Veride kimlik olarak duran değerlerin ekrandaki adları
+const APPLIANCES := {"stove": "Ocak", "oven": "Fırın", "toaster": "Tost makinesi", "espresso": "Kahve makinesi"}
+const PART_KINDS := {"maintenance": "Bakım", "mechanical": "Mekanik", "restoration": "Restorasyon", "tuning": "Modifiye"}
+const SLOT_STATES := {"vacant": "Boş", "ai_open": "Kiracılı", "player_rented": "Kiraladın", "player_owned": "Senin"}
+const MAP_SIZE := Vector2(792, 400)
 
 var world_stage: WorldStage
 var minigame: RepairMinigame
@@ -19,13 +18,17 @@ var dialogue_box: StardewDialogueBox
 var minimap: CornerMinimap
 var fade_rect: ColorRect
 var atmosphere_rect: ColorRect
-var touch_layer: Control
-var _root_theme: Theme
+var _night_glow: Control
+var touch_layer: TouchControls
+var hints: WorldHints
+var _root: Control       ## boyutu ayarlanan arayüz
+var _back: Control       ## boyuttan etkilenmeyen katman: hava rengi, ışıklar, nesne üstü işaretler, dokunmatik
 
 var title_overlay: ColorRect
+var intro_player: IntroPlayer
+var _intro_played: bool = false
 var loc_label: Label
-var milestone_panel: PanelContainer
-var milestone_label: Label
+var quest_box: QuestBox
 var date_label: Label
 var money_label: Label
 var level_label: Label
@@ -37,22 +40,44 @@ var hunger_val_label: Label
 var hunger_bar: ProgressBar
 var fuel_bar: ProgressBar
 var fuel_row: VBoxContainer
-var race_panel: PanelContainer
-var race_label: Label
-var prompt_panel: PanelContainer
-var prompt_label: Label
+var race_hud: RaceHud
+var _calm_hud: Array[Control] = []  ## Yarışta ve yürürken gizlenen kasaba göstergeleri
+var _quick_row: HBoxContainer
+var _side: VBoxContainer
+var _arrange_btn: QuickButton
+var _menu_btn: QuickButton
+var _move_sec: float = 0.0          ## Dinamik arayüz: ne zamandır hareket halinde
+var _calm_alpha: float = 1.0
+var _racing_view: bool = false
+var _abandon_btn: Button
+var _calm_pause_btns: Array[Button] = []
 var speedo_panel: Control
 var speedo_widget: SpeedoWidget
 var season_icon_rect: TextureRect
 var clock_label: Label
 var toast_panel: PanelContainer
 var toast_label: Label
-var _silkscreen_font: Font
+var _test_drive_bar: PanelContainer
+var _test_drive_lbl: Label
+var _fuel_val_label: Label
+var _toast_icon: TextureRect
+var _title_career: HFlowContainer
+var _title_left: VBoxContainer
+var _title_board: PanelContainer
+var _title_anim_t: float = -1.0
+var _from_title: bool = false  ## Ayarlar giriş ekranından açıldı, kapanınca oraya dönülür
+var _dark: bool = false        ## Açık pencere koyu (yarış/yeraltı) görünümde mi
 
 var modal_overlay: ColorRect
+var story_scene: StoryScene
 var modal_panel: PanelContainer
 var modal_title: Label
 var modal_body: VBoxContainer
+var _modal_head: PanelContainer
+var _modal_icon: TextureRect
+var _modal_sub: Label
+var _modal_money: Label
+var _modal_scroll: ScrollContainer
 var pause_overlay: ColorRect
 var _toast_timer: float = 0.0
 var _last_toast_text: String = ""
@@ -60,6 +85,8 @@ var _toast_repeat_count: int = 0
 var _pending_minigame_cb: Callable
 
 func _ready() -> void:
+	Loc.setup()
+	UiPrefs.setup()
 	if world_stage_path != NodePath():
 		world_stage = get_node(world_stage_path) as WorldStage
 	_build_ui()
@@ -68,20 +95,45 @@ func _ready() -> void:
 	GameState.time_changed.connect(func(_m): _refresh_hud())
 	GameState.notification_pushed.connect(_show_toast)
 	GameState.daily_report_ready.connect(_open_daily_report)
-	RetroAudio.track_changed.connect(func(t): _show_toast("♪ Şimdi Çalıyor: " + t, "info"))
+	RetroAudio.track_changed.connect(func(t): _show_toast(Loc.f("♪ Şimdi çalıyor: %s", [t]), "info"))
 	SceneRouter.scene_loaded.connect(func(_s, _p): _refresh_hud())
 
 	if world_stage:
-		world_stage.prompt_changed.connect(_on_prompt_changed)
-		world_stage.race_banner_changed.connect(_on_race_banner_changed)
+		world_stage.hints_changed.connect(func(list): hints.show_hints(list))
+		world_stage.race_offer_requested.connect(_open_race_info_modal)
+		world_stage.race_finished.connect(_open_race_results)
+		world_stage.race_session.pit_called.connect(_on_pit_called)
 		world_stage.interact_action_triggered.connect(_on_interact_action)
 		world_stage.npc_talk_requested.connect(_open_npc_modal)
 
+	get_viewport().size_changed.connect(_fit_root)
 	_refresh_hud()
 	_set_paused(true)
+	if not _intro_played and intro_player:
+		_intro_played = true
+		_start_intro_playback()
+
+func change_language(code: String) -> void:
+	Loc.set_language(code)
+	Catalog.clear_localized_sprites()
+	_rebuild_ui()
+
+## Dil ya da boyut değişince arayüz baştan kurulur, ayarlar penceresi açık kalır.
+func _rebuild_ui() -> void:
+	var was_title: bool = title_overlay.visible
+	var back: bool = _from_title or was_title
+	_root.queue_free(); _back.queue_free()
+	_calm_hud.clear(); _calm_pause_btns.clear(); _racing_view = false
+	_build_ui()
+	title_overlay.visible = was_title
+	_from_title = back
+	_refresh_hud()
+	_open_settings_modal()
 
 func _process(delta: float) -> void:
-	if _toast_timer > 0.0:
+	if story_scene.visible or (intro_player and intro_player.visible): toast_panel.visible = false   # bildirimler sahne/jenerik bitince görünür
+	elif _toast_timer > 0.0:
+		toast_panel.visible = true
 		_toast_timer -= delta
 		if _toast_timer <= 0.0 and toast_panel:
 			toast_panel.visible = false
@@ -102,14 +154,35 @@ func _process(delta: float) -> void:
 				tint = Color(0.05, 0.09, 0.26, 0.20 + minf(1.0, (hr - 20.0) / 1.8) * 0.34)
 		atmosphere_rect.color = tint
 		atmosphere_rect.visible = tint.a > 0.005
-	if touch_layer and world_stage and world_stage.player and touch_layer.has_method("set_touch_enabled"):
-		world_stage.player.touch_vector = touch_layer.get("joy_vector") if touch_layer.visible else Vector2.ZERO
+		_night_glow.visible = world_stage != null and world_stage.has_night_glow()
+		if _night_glow.visible: _night_glow.queue_redraw()
+	if world_stage and world_stage.player:
+		world_stage.player.touch_vector = touch_layer.joy_vector if touch_layer.visible else Vector2.ZERO
+	hints.visible = not GameState.time_paused and not Underground.is_racing()
+	if Underground.is_racing() != _racing_view:
+		_racing_view = not _racing_view
+		for b in _calm_pause_btns: b.visible = not _racing_view
+		_abandon_btn.visible = _racing_view
+	_update_calm(delta)
+	_update_title_intro_anim(delta)
+	_story_tick(delta)
+	if _test_drive_bar:
+		var td_on: bool = GameState.is_test_driving()
+		_test_drive_bar.visible = td_on
+		if td_on:
+			var rem: int = maxi(0, int(ceil(GameState.test_drive_timer)))
+			var vname: String = str(GameState.test_drive_vehicle.get("name", ""))
+			_test_drive_lbl.text = Loc.f("TEST SÜRÜŞÜ • %d:%02d • %s  ([F] Bitir)", [rem / 60, rem % 60, vname])
 	if speedo_widget and world_stage and world_stage.player:
 		var driving: bool = str(GameState.s.get("drivingVehicleUid", "")) != ""
-		speedo_widget.visible = driving
+		speedo_widget.visible = driving and world_stage.race_session.drag == null and not story_scene.visible
 		if driving:
 			speedo_widget.speed_kmh = world_stage.player.current_speed_kmh
+			speedo_widget.rpm = world_stage.player.gearbox.rpm
+			speedo_widget.set_gear(world_stage.player.gearbox.label())
 			speedo_widget.nos_active = world_stage.player.nos_active
+			speedo_widget.nos_level = world_stage.player.nitro_level
+			speedo_widget.has_nos = Underground.has_nitro(GameState.get_active_vehicle())
 			speedo_widget.is_drifting = world_stage.player.is_drifting
 			speedo_widget.drift_score = int(world_stage.player.drift_score_chain)
 
@@ -118,9 +191,13 @@ func _unhandled_input(event: InputEvent) -> void:
 		var is_fs := DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN
 		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED if is_fs else DisplayServer.WINDOW_MODE_FULLSCREEN)
 		return
-	if title_overlay and title_overlay.visible: return
+	if intro_player and intro_player.visible: return
+	if title_overlay and title_overlay.visible:
+		if modal_overlay.visible and event.is_action_pressed("ui_cancel"): _close_modal()
+		return
 	if minigame and minigame.visible: return
 	if dialogue_box and dialogue_box.visible: return
+	if story_scene and story_scene.visible: return
 	if pause_overlay and pause_overlay.visible:
 		if event.is_action_pressed("ui_cancel"):
 			_toggle_pause_menu(false)
@@ -128,6 +205,9 @@ func _unhandled_input(event: InputEvent) -> void:
 	if android_phone and android_phone.visible:
 		if event.is_action_pressed("open_phone") or event.is_action_pressed("ui_cancel"):
 			android_phone.close_phone()
+		return
+	if Underground.is_racing():
+		if event.is_action_pressed("ui_cancel"): _toggle_pause_menu(true)
 		return
 	if event.is_action_pressed("open_map"):
 		if modal_overlay.visible: _close_modal()
@@ -142,467 +222,156 @@ func _unhandled_input(event: InputEvent) -> void:
 		if modal_overlay.visible: _close_modal()
 		else: _toggle_pause_menu(true)
 
+## Dinamik arayüz: 3 saniye hareketten sonra göstergeler çekilir, durunca hemen döner.
+func _update_calm(delta: float) -> void:
+	var pl: PlayerController = world_stage.player if world_stage else null
+	var moving: bool = pl != null and not GameState.time_paused and (pl.is_moving or pl.velocity.length() > 12.0)
+	_move_sec = _move_sec + delta if moving else 0.0
+	var telling: bool = story_scene.visible
+	var hide_now: bool = _racing_view or telling or (UiPrefs.dynamic and _move_sec > 3.0)
+	_calm_alpha = move_toward(_calm_alpha, 0.0 if hide_now else 1.0, delta * (4.0 if hide_now else 6.0))
+	if _racing_view or telling: _calm_alpha = 0.0
+	for c in _calm_hud:
+		c.modulate.a = _calm_alpha
+		c.visible = _calm_alpha > 0.02
+	quest_box.modulate.a = maxf(_calm_alpha, 1.0 if quest_box.is_new() and not _racing_view and not telling else 0.0)
+	quest_box.shown = quest_box.modulate.a > 0.02
+	# Araç kullanırken harita yön bulmak için kalır
+	var driving: bool = str(GameState.s.get("drivingVehicleUid", "")) != ""
+	minimap.modulate.a = 1.0 if _racing_view or driving else _calm_alpha
+	if story_scene.visible: minimap.modulate.a = 0.0
+	minimap.visible = minimap.modulate.a > 0.02
+	if UiPrefs.is_touch():
+		minimap.offset_top = _side.offset_top + _side.size.y + 8.0; minimap.offset_bottom = minimap.offset_top + 128.0
+	_arrange_btn.visible = world_stage != null and world_stage.can_arrange()
+	_menu_btn.visible = UiPrefs.is_touch()
+
 func _set_paused(p: bool) -> void:
 	GameState.time_paused = p
 	if world_stage and world_stage.player:
 		world_stage.player.input_blocked = p
 
-func _stardew_box(bg: Color = PARCHMENT, border: Color = WOOD_DARK, radius: int = 8, pad: int = 10) -> StyleBoxFlat:
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = bg
-	sb.border_color = border
-	sb.set_border_width_all(3)
-	sb.set_corner_radius_all(radius)
-	sb.set_content_margin_all(pad)
-	return sb
+## Arayüz boyutu: kök küçültülüp büyütülür, pencereler ekrana sığacak kadar kalır.
+func _fit_root() -> void:
+	var view := size_of_view()
+	_root.scale = Vector2.ONE * UiPrefs.scale
+	_root.size = view / UiPrefs.scale
+	android_phone.fit_height(_root.size.y)
+	modal_panel.custom_minimum_size = Vector2(minf(900.0, _root.size.x - 24.0), minf(640.0, _root.size.y - 20.0))
 
-func _ui_9slice(png_name: String, pad_h: int = 12, pad_v: int = 8) -> StyleBox:
-	# Razor-sharp, crisp Stardew Valley parchment & walnut StyleBoxFlat palette
-	# (replaces muddy stretched 9-slice PNGs with clean bevels, warm wood borders & soft shadows!)
-	var sb := StyleBoxFlat.new()
-	sb.content_margin_left = pad_h
-	sb.content_margin_right = pad_h
-	sb.content_margin_top = pad_v
-	sb.content_margin_bottom = pad_v
-	match png_name:
-		"panel_parchment":
-			sb.bg_color = Color("#f5e7c8")
-			sb.border_color = Color("#5a3218")
-			sb.border_width_left = 3; sb.border_width_right = 3; sb.border_width_top = 3; sb.border_width_bottom = 4
-			sb.set_corner_radius_all(8)
-			sb.shadow_color = Color(0.08, 0.04, 0.02, 0.36); sb.shadow_size = 5; sb.shadow_offset = Vector2(0, 3)
-		"panel_inset":
-			sb.bg_color = Color("#fbf2dc")
-			sb.border_color = Color("#c4a06a")
-			sb.set_border_width_all(2)
-			sb.set_corner_radius_all(6)
-		"panel_header":
-			sb.bg_color = Color("#5e3419")
-			sb.border_color = Color("#361b0b")
-			sb.border_width_left = 2; sb.border_width_right = 2; sb.border_width_top = 2; sb.border_width_bottom = 3
-			sb.set_corner_radius_all(7)
-			sb.shadow_color = Color(0.06, 0.03, 0.01, 0.30); sb.shadow_size = 3; sb.shadow_offset = Vector2(0, 2)
-		"panel_dock":
-			sb.bg_color = Color("#734222")
-			sb.border_color = Color("#381d0c")
-			sb.border_width_left = 3; sb.border_width_right = 3; sb.border_width_top = 3; sb.border_width_bottom = 4
-			sb.set_corner_radius_all(10)
-			sb.shadow_color = Color(0.06, 0.03, 0.01, 0.42); sb.shadow_size = 6; sb.shadow_offset = Vector2(0, 3)
-		"panel_tuner":
-			sb.bg_color = Color("#4a2915")
-			sb.border_color = Color("#d99c38")
-			sb.set_border_width_all(3)
-			sb.set_corner_radius_all(8)
-			sb.shadow_color = Color(0.06, 0.03, 0.01, 0.38); sb.shadow_size = 5; sb.shadow_offset = Vector2(0, 2)
-		"btn_normal":
-			sb.bg_color = Color("#f7e8c6")
-			sb.border_color = Color("#754624")
-			sb.border_width_left = 2; sb.border_width_right = 2; sb.border_width_top = 2; sb.border_width_bottom = 3
-			sb.set_corner_radius_all(6)
-		"btn_hover":
-			sb.bg_color = Color("#fff3d4")
-			sb.border_color = Color("#9c5f2d")
-			sb.border_width_left = 2; sb.border_width_right = 2; sb.border_width_top = 2; sb.border_width_bottom = 3
-			sb.set_corner_radius_all(6)
-		"btn_pressed":
-			sb.bg_color = Color("#e0c896")
-			sb.border_color = Color("#593218")
-			sb.set_border_width_all(2)
-			sb.set_corner_radius_all(6)
-		"btn_green":
-			sb.bg_color = Color("#449450")
-			sb.border_color = Color("#225229")
-			sb.border_width_left = 2; sb.border_width_right = 2; sb.border_width_top = 2; sb.border_width_bottom = 3
-			sb.set_corner_radius_all(6)
-		"btn_red":
-			sb.bg_color = Color("#c43f35")
-			sb.border_color = Color("#691c16")
-			sb.border_width_left = 2; sb.border_width_right = 2; sb.border_width_top = 2; sb.border_width_bottom = 3
-			sb.set_corner_radius_all(6)
-		_:
-			sb.bg_color = PARCHMENT
-			sb.border_color = WOOD_DARK
-			sb.set_border_width_all(2)
-			sb.set_corner_radius_all(6)
-	return sb
-
-func _ui_icon(ic_name: String, sz: int = 18) -> TextureRect:
-	var tr := TextureRect.new()
-	var tex: Texture2D = load("res://assets/ui/" + ic_name + ".png")
-	if tex: tr.texture = tex
-	tr.custom_minimum_size = Vector2(sz, sz)
-	tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	return tr
-
-func _make_dock_btn(ic_name: String, label_txt: String, key_txt: String, cb: Callable) -> Button:
-	var btn := Button.new()
-	btn.custom_minimum_size = Vector2(88 if label_txt != "" else 50, 46)
-	btn.focus_mode = Control.FOCUS_NONE
-	btn.add_theme_stylebox_override("normal", _ui_9slice("btn_normal", 6, 4))
-	btn.add_theme_stylebox_override("hover", _ui_9slice("btn_hover", 6, 4))
-	btn.add_theme_stylebox_override("pressed", _ui_9slice("btn_pressed", 6, 4))
-	btn.pressed.connect(func(): RetroAudio.click(); cb.call())
-
-	var hb := HBoxContainer.new()
-	hb.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	hb.alignment = BoxContainer.ALIGNMENT_CENTER
-	hb.add_theme_constant_override("separation", 5)
-	hb.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	btn.add_child(hb)
-	hb.add_child(_ui_icon(ic_name, 20))
-	if label_txt != "":
-		var l := Label.new()
-		l.text = label_txt
-		l.add_theme_font_size_override("font_size", 12)
-		l.add_theme_color_override("font_color", INK)
-		l.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		hb.add_child(l)
-	if key_txt != "":
-		var kb := Label.new()
-		kb.text = key_txt
-		kb.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-		kb.offset_left = -20; kb.offset_right = -4; kb.offset_top = 2; kb.offset_bottom = 14
-		kb.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-		kb.add_theme_font_size_override("font_size", 9)
-		kb.add_theme_color_override("font_color", Color("#6b3c18"))
-		kb.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		btn.add_child(kb)
-	return btn
+func _full_rect() -> Control:
+	var c := Control.new()
+	c.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	c.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	c.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+	c.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	return c
 
 func _build_ui() -> void:
+	_back = _full_rect()
+	add_child(_back)
 	var root := Control.new()
-	root.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_root = root
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	# Hand-crafted 9-Slice Stardew Oak & Parchment Theme + Google Fonts (Nunito + Silkscreen!)
-	var th := Theme.new()
-	var nunito: Font = load("res://assets/fonts/Nunito.ttf")
-	_silkscreen_font = load("res://assets/fonts/Silkscreen-Bold.ttf")
-	if nunito:
-		th.default_font = nunito
-		th.default_font_size = 15 if bool(GameState.s.get("highContrastFont", false)) else 13
-	th.set_stylebox("normal", "Button", _ui_9slice("btn_normal", 10, 6))
-	th.set_stylebox("hover", "Button", _ui_9slice("btn_hover", 10, 6))
-	th.set_stylebox("pressed", "Button", _ui_9slice("btn_pressed", 10, 6))
-	th.set_stylebox("disabled", "Button", _stardew_box(Color("#b8a894"), Color("#6e5d4f"), 6, 6))
-	th.set_color("font_color", "Button", INK)
-	th.set_color("font_hover_color", "Button", INK)
-	th.set_color("font_pressed_color", "Button", INK)
-	th.set_color("font_disabled_color", "Button", Color("#5e4f42"))
-	_root_theme = th
-	root.theme = th
+	root.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+	root.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	UiKit.big_text = bool(GameState.s.get("highContrastFont", false))
+	root.theme = UiKit.theme()
 	add_child(root)
 
-	# Ultra-lightweight Zero-Shader Day/Sunset/Night Tint Layer (locked 60+ FPS!)
+	# Gün batımı ve gece renk örtüsü
 	atmosphere_rect = ColorRect.new()
 	atmosphere_rect.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	atmosphere_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	atmosphere_rect.color = Color(0, 0, 0, 0)
 	atmosphere_rect.visible = false
-	root.add_child(atmosphere_rect)
+	_back.add_child(atmosphere_rect)
 
-	# --- TOP LEFT: Carved Wood Location Plaque + Cozy Quest Banner ---
-	var tl_col := VBoxContainer.new()
-	tl_col.position = Vector2(14, 14)
-	tl_col.add_theme_constant_override("separation", 8)
-	root.add_child(tl_col)
+	# Işıklar karanlık örtüsünün üstünde, arayüzün altında durur
+	_night_glow = Control.new()
+	_night_glow.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_night_glow.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var glow_mat := CanvasItemMaterial.new()
+	glow_mat.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
+	_night_glow.material = glow_mat
+	_night_glow.visible = false
+	_night_glow.draw.connect(func() -> void: world_stage.draw_night_glow(_night_glow))
+	_back.add_child(_night_glow)
 
-	var loc_panel := PanelContainer.new()
-	loc_panel.add_theme_stylebox_override("panel", _ui_9slice("panel_parchment", 12, 8))
-	tl_col.add_child(loc_panel)
-	var loc_hb := HBoxContainer.new()
-	loc_hb.add_theme_constant_override("separation", 7)
-	loc_panel.add_child(loc_hb)
-	loc_hb.add_child(_ui_icon("ic_pin", 20))
-	loc_label = Label.new()
-	if _silkscreen_font: loc_label.add_theme_font_override("font", _silkscreen_font)
-	loc_label.add_theme_font_size_override("font_size", 13)
-	loc_label.add_theme_color_override("font_color", INK)
-	loc_hb.add_child(loc_label)
+	hints = WorldHints.new()
+	hints.stage = world_stage
+	_back.add_child(hints)
+	touch_layer = TouchControls.new()
+	touch_layer.hints = hints; touch_layer.stage = world_stage
+	touch_layer.edit_finished.connect(func(): _root.visible = true; _open_settings_modal())
+	_back.add_child(touch_layer)
 
-	milestone_panel = PanelContainer.new()
-	milestone_panel.custom_minimum_size = Vector2(278, 0)
-	milestone_panel.add_theme_stylebox_override("panel", _ui_9slice("panel_inset", 12, 8))
-	tl_col.add_child(milestone_panel)
-	var ms_hb := HBoxContainer.new()
-	ms_hb.add_theme_constant_override("separation", 8)
-	milestone_panel.add_child(ms_hb)
-	ms_hb.add_child(_ui_icon("ic_quest", 20))
-	milestone_label = Label.new()
-	milestone_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	milestone_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	milestone_label.add_theme_font_size_override("font_size", 12)
-	milestone_label.add_theme_color_override("font_color", INK)
-	ms_hb.add_child(milestone_label)
+	_build_status(root)
 
-	# --- TOP RIGHT: Clean Stardew Valley Parchment Status Card ---
-	var tr := PanelContainer.new()
-	tr.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-	tr.offset_left = -256
-	tr.offset_top = 14
-	tr.offset_right = -14
-	tr.offset_bottom = 196
-	tr.add_theme_stylebox_override("panel", _ui_9slice("panel_parchment", 12, 10))
-	root.add_child(tr)
-	var trv := VBoxContainer.new()
-	trv.add_theme_constant_override("separation", 5)
-	tr.add_child(trv)
-
-	# Header Row: Season Icon + Date + Clock Icon + Time
-	var dt_row := HBoxContainer.new()
-	dt_row.add_theme_constant_override("separation", 5)
-	trv.add_child(dt_row)
-	season_icon_rect = _ui_icon("ic_spring", 16)
-	dt_row.add_child(season_icon_rect)
-	date_label = Label.new()
-	date_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	date_label.add_theme_font_size_override("font_size", 12)
-	date_label.add_theme_color_override("font_color", INK)
-	dt_row.add_child(date_label)
-	dt_row.add_child(_ui_icon("ic_clock", 15))
-	clock_label = Label.new()
-	if _silkscreen_font: clock_label.add_theme_font_override("font", _silkscreen_font)
-	clock_label.add_theme_font_size_override("font_size", 12)
-	clock_label.add_theme_color_override("font_color", Color("#5c2e0e"))
-	dt_row.add_child(clock_label)
-
-	# Recessed Brass/Leather Money Counter with Crisp Coin Pixel Icon
-	var mbox := PanelContainer.new()
-	mbox.add_theme_stylebox_override("panel", _ui_9slice("panel_inset", 10, 5))
-	trv.add_child(mbox)
-	var mhb := HBoxContainer.new()
-	mhb.add_theme_constant_override("separation", 6)
-	mbox.add_child(mhb)
-	mhb.add_child(_ui_icon("ic_coin", 20))
-	money_label = Label.new()
-	money_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	money_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	if _silkscreen_font: money_label.add_theme_font_override("font", _silkscreen_font)
-	money_label.add_theme_font_size_override("font_size", 15)
-	money_label.add_theme_color_override("font_color", Color("#1d6b28"))
-	mhb.add_child(money_label)
-
-	# Row: Star Icon + Level + Rep + Sapphire XP Bar
-	var lv_row := HBoxContainer.new()
-	lv_row.add_theme_constant_override("separation", 5)
-	trv.add_child(lv_row)
-	lv_row.add_child(_ui_icon("ic_star", 15))
-	level_label = Label.new()
-	level_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	level_label.add_theme_font_size_override("font_size", 11)
-	level_label.add_theme_color_override("font_color", INK)
-	lv_row.add_child(level_label)
-	rep_label = Label.new()
-	rep_label.add_theme_font_size_override("font_size", 11)
-	rep_label.add_theme_color_override("font_color", Color("#6b3c18"))
-	lv_row.add_child(rep_label)
-	xp_bar = _make_thin_bar(trv, Color("#3482dc"))
-
-	# Row: Energy Bolt Icon + Energy + Emerald Bar
-	var en_row := HBoxContainer.new()
-	en_row.add_theme_constant_override("separation", 5)
-	trv.add_child(en_row)
-	en_row.add_child(_ui_icon("ic_energy", 15))
-	var enl := Label.new(); enl.text = "Enerji"; enl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	enl.add_theme_font_size_override("font_size", 11); enl.add_theme_color_override("font_color", INK)
-	en_row.add_child(enl)
-	energy_val_label = Label.new(); energy_val_label.add_theme_font_size_override("font_size", 11); energy_val_label.add_theme_color_override("font_color", INK)
-	en_row.add_child(energy_val_label)
-	energy_bar = _make_thin_bar(trv, Color("#3ec454"))
-
-	# Row: Hunger Icon + Tokluk + Warm Honey-Amber Bar
-	var hu_row := HBoxContainer.new()
-	hu_row.add_theme_constant_override("separation", 5)
-	trv.add_child(hu_row)
-	hu_row.add_child(_ui_icon("ic_hunger", 15))
-	var hul := Label.new(); hul.text = "Tokluk"; hul.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	hul.add_theme_font_size_override("font_size", 11); hul.add_theme_color_override("font_color", INK)
-	hu_row.add_child(hul)
-	hunger_val_label = Label.new(); hunger_val_label.add_theme_font_size_override("font_size", 11); hunger_val_label.add_theme_color_override("font_color", INK)
-	hu_row.add_child(hunger_val_label)
-	hunger_bar = _make_thin_bar(trv, Color("#e27c24"))
-
-	# Fuel (only visible while driving)
-	fuel_row = VBoxContainer.new()
-	var f_hb := HBoxContainer.new(); f_hb.add_theme_constant_override("separation", 5)
-	f_hb.add_child(_ui_icon("ic_fuel", 15))
-	var fl := Label.new(); fl.text = "Yakıt"; fl.add_theme_font_size_override("font_size", 11); fl.add_theme_color_override("font_color", INK)
-	f_hb.add_child(fl); fuel_row.add_child(f_hb)
-	fuel_bar = _make_thin_bar(fuel_row, Color("#e04434"))
-	fuel_row.visible = false
-	trv.add_child(fuel_row)
-
-	# --- BOTTOM RIGHT: Cached Wooden Corner Minimap ---
 	minimap = CornerMinimap.new()
-	minimap.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
-	minimap.offset_left = -184
-	minimap.offset_right = -14
-	minimap.offset_top = -126
-	minimap.offset_bottom = -14
+	minimap.map_clicked.connect(func(): if not GameState.time_paused and not Underground.is_racing(): _open_world_map())
+	# Dokunmatikte sağ alt köşe başparmağındır; harita kısayolların altına çıkar
+	var touch: bool = UiPrefs.is_touch()
+	minimap.set_anchors_preset(Control.PRESET_TOP_RIGHT if touch else Control.PRESET_BOTTOM_RIGHT)
+	minimap.offset_left = -204; minimap.offset_right = -14; minimap.offset_top = 262.0 if touch else -144.0; minimap.offset_bottom = minimap.offset_top + 130.0
 	root.add_child(minimap)
 
-	# --- RACE BANNER ---
-	race_panel = PanelContainer.new()
-	race_panel.set_anchors_preset(Control.PRESET_CENTER_TOP)
-	race_panel.offset_left = -280
-	race_panel.offset_right = 280
-	race_panel.offset_top = 60
-	race_panel.offset_bottom = 98
-	race_panel.visible = false
-	race_panel.add_theme_stylebox_override("panel", _ui_9slice("panel_tuner", 14, 8))
-	root.add_child(race_panel)
-	race_label = Label.new()
-	race_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	if _silkscreen_font: race_label.add_theme_font_override("font", _silkscreen_font)
-	race_label.add_theme_color_override("font_color", Color("#7df9ff"))
-	race_panel.add_child(race_label)
+	race_hud = RaceHud.new()
+	if world_stage: race_hud.session = world_stage.race_session
+	root.add_child(race_hud)
 
-	# --- INTERACTION PROMPT (Carved Dark Oak + Gold Glow Pill) ---
-	prompt_panel = PanelContainer.new()
-	prompt_panel.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
-	prompt_panel.offset_left = -280
-	prompt_panel.offset_right = 280
-	prompt_panel.offset_top = -122
-	prompt_panel.offset_bottom = -80
-	prompt_panel.visible = false
-	prompt_panel.add_theme_stylebox_override("panel", _ui_9slice("panel_header", 16, 8))
-	root.add_child(prompt_panel)
-	prompt_label = Label.new()
-	prompt_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	prompt_label.add_theme_font_size_override("font_size", 14)
-	prompt_label.add_theme_color_override("font_color", Color("#ffefc7"))
-	prompt_panel.add_child(prompt_label)
-
-	# --- BOTTOM CENTER: Hand-crafted Wooden Hotbar Dock with Crisp Pixel Icons & Keycaps! ---
-	var bot_bar := PanelContainer.new()
-	bot_bar.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
-	bot_bar.offset_left = -282
-	bot_bar.offset_right = 282
-	bot_bar.offset_top = -70
-	bot_bar.offset_bottom = -12
-	bot_bar.add_theme_stylebox_override("panel", _ui_9slice("panel_dock", 10, 6))
-	root.add_child(bot_bar)
-	var bhbox := HBoxContainer.new()
-	bhbox.alignment = BoxContainer.ALIGNMENT_CENTER
-	bhbox.add_theme_constant_override("separation", 6)
-	bot_bar.add_child(bhbox)
-	bhbox.add_child(_make_dock_btn("ic_phone", "Telefon", "P", _open_phone_home))
-	bhbox.add_child(_make_dock_btn("ic_map", "Harita", "M", _open_world_map))
-	bhbox.add_child(_make_dock_btn("ic_bag", "Çanta", "I", _open_inventory_modal))
-	bhbox.add_child(_make_dock_btn("ic_car", "Araç", "F", func(): if world_stage: world_stage.trigger_toggle_vehicle()))
-	bhbox.add_child(_make_dock_btn("ic_wrench", "", "B", func(): if world_stage: world_stage.toggle_arrange_mode()))
-	bhbox.add_child(_make_dock_btn("ic_gamepad", "", "", func(): GameState.s["forceTouchControls"] = not bool(GameState.s.get("forceTouchControls", false)); GameState.state_changed.emit()))
-
-	# --- BOTTOM LEFT: Stardew Valley × Classic 90s Analog Speedometer! ---
 	speedo_widget = SpeedoWidget.new()
-	speedo_widget.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
-	speedo_widget.offset_left = 14
-	speedo_widget.offset_right = 264
-	speedo_widget.offset_top = -112
-	speedo_widget.offset_bottom = -14
+	speedo_widget.set_anchors_preset(Control.PRESET_CENTER_BOTTOM if touch else Control.PRESET_BOTTOM_LEFT)
+	speedo_widget.offset_left = -104.0 if touch else 14.0; speedo_widget.offset_right = speedo_widget.offset_left + 208.0; speedo_widget.offset_top = -94; speedo_widget.offset_bottom = -14
 	speedo_widget.visible = false
 	root.add_child(speedo_widget)
 	speedo_panel = speedo_widget
 
-	# --- TOAST BANNER ---
-	toast_panel = PanelContainer.new()
-	toast_panel.set_anchors_preset(Control.PRESET_CENTER_TOP)
-	toast_panel.offset_left = -320
-	toast_panel.offset_right = 320
-	toast_panel.offset_top = 14
-	toast_panel.offset_bottom = 54
+	_test_drive_bar = UiKit.panel("hud_dark", [14, 6])
+	var td_row := UiKit.row(10)
+	_test_drive_bar.add_child(td_row)
+	td_row.add_child(UiKit.icon("car", 24))
+	_test_drive_lbl = UiKit.label("", UiKit.F, Color("#ffd98a"))
+	td_row.add_child(_test_drive_lbl)
+	var td_end := UiKit.button("Bitir", "red", func(): GameState.end_test_drive("manual"))
+	td_row.add_child(td_end)
+	_test_drive_bar.visible = false
+	_strip(root, false, 64).add_child(_test_drive_bar)
+
+	toast_panel = UiKit.panel("toast_info")
+	var trow := UiKit.row(14)
+	toast_panel.add_child(trow)
+	_toast_icon = UiKit.icon("help")
+	trow.add_child(_toast_icon)
+	toast_label = UiKit.label("")
+	toast_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	trow.add_child(toast_label)
 	toast_panel.visible = false
-	toast_panel.add_theme_stylebox_override("panel", _ui_9slice("panel_parchment", 14, 8))
-	root.add_child(toast_panel)
-	toast_label = Label.new()
-	toast_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	toast_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	toast_label.add_theme_color_override("font_color", INK)
-	toast_panel.add_child(toast_label)
+	_strip(root, false, 14).add_child(toast_panel)
 
-	# --- MOBILE TOUCH CONTROLS (Android sensorLandscape virtual joystick + action buttons) ---
-	var tc_script: Script = load("res://scripts/ui/touch_controls.gd")
-	if tc_script:
-		touch_layer = tc_script.new()
-		root.add_child(touch_layer)
-	else:
-		_build_touch_controls(root)
+	_build_modal(root)
 
-	# --- STARDEW 9-SLICE PARCHMENT MODAL (dead-center via CenterContainer) ---
-	modal_overlay = ColorRect.new()
-	modal_overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	modal_overlay.color = Color(0.05, 0.03, 0.02, 0.66)
-	modal_overlay.mouse_filter = Control.MOUSE_FILTER_STOP
-	modal_overlay.visible = false
-	root.add_child(modal_overlay)
-
-	var mcenter := CenterContainer.new()
-	mcenter.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	modal_overlay.add_child(mcenter)
-
-	modal_panel = PanelContainer.new()
-	modal_panel.custom_minimum_size = Vector2(820, 560)
-	modal_panel.add_theme_stylebox_override("panel", _ui_9slice("panel_parchment", 10, 10))
-	mcenter.add_child(modal_panel)
-
-	var mvbox := VBoxContainer.new()
-	mvbox.add_theme_constant_override("separation", 6)
-	modal_panel.add_child(mvbox)
-
-	var mhead_panel := PanelContainer.new()
-	mhead_panel.add_theme_stylebox_override("panel", _ui_9slice("panel_header", 14, 10))
-	mvbox.add_child(mhead_panel)
-
-	var mhead := HBoxContainer.new()
-	mhead_panel.add_child(mhead)
-	modal_title = Label.new()
-	modal_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	if _silkscreen_font: modal_title.add_theme_font_override("font", _silkscreen_font)
-	modal_title.add_theme_font_size_override("font_size", 15)
-	modal_title.add_theme_color_override("font_color", Color("#ffefc7"))
-	mhead.add_child(modal_title)
-	var xbtn := Button.new()
-	xbtn.text = "Kapat [ESC]"
-	xbtn.add_theme_stylebox_override("normal", _ui_9slice("btn_red", 10, 5))
-	xbtn.add_theme_stylebox_override("hover", _ui_9slice("btn_red", 10, 5))
-	xbtn.add_theme_color_override("font_color", Color.WHITE)
-	xbtn.add_theme_color_override("font_hover_color", Color.WHITE)
-	xbtn.pressed.connect(_close_modal)
-	mhead.add_child(xbtn)
-
-	var body_pad := MarginContainer.new()
-	body_pad.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	body_pad.add_theme_constant_override("margin_left", 14)
-	body_pad.add_theme_constant_override("margin_right", 14)
-	body_pad.add_theme_constant_override("margin_top", 12)
-	body_pad.add_theme_constant_override("margin_bottom", 12)
-	mvbox.add_child(body_pad)
-
-	var scroll := ScrollContainer.new()
-	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	body_pad.add_child(scroll)
-	modal_body = VBoxContainer.new()
-	modal_body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	modal_body.add_theme_constant_override("separation", 8)
-	scroll.add_child(modal_body)
-
-	# --- REALISTIC ANDROID SMARTPHONE OVERLAY ---
 	android_phone = AndroidPhoneUI.new()
 	android_phone.closed.connect(func(): _set_paused(false))
 	android_phone.open_map_requested.connect(_open_world_map)
 	android_phone.open_underground_requested.connect(func(): _open_underground_hub("crews"))
+	android_phone.open_settings_requested.connect(_open_settings_modal)
+	android_phone.open_league_requested.connect(_open_league_modal)
+	android_phone.open_track_requested.connect(func(): _open_underground_hub("track"))
 	root.add_child(android_phone)
 
-	# --- STARDEW VALLEY COMPACT BOTTOM DIALOGUE BOX ---
 	dialogue_box = StardewDialogueBox.new()
 	dialogue_box.closed.connect(func(): _set_paused(false))
+	dialogue_box.rematch_requested.connect(func(): world_stage.start_story_race(true))
 	root.add_child(dialogue_box)
 
-	# --- ESC PAUSE MENU ---
+	story_scene = StoryScene.new()
+	story_scene.finished.connect(_on_story_finished)
+	story_scene.speaker_changed.connect(func(who: String): world_stage.story_speaker = who)
+	root.add_child(story_scene)
+
 	_build_pause_menu(root)
 
-	# --- MINIGAME LAYER ---
 	minigame = RepairMinigame.new()
 	minigame.finished.connect(func(q):
 		_set_paused(false)
@@ -613,135 +382,223 @@ func _build_ui() -> void:
 	)
 	root.add_child(minigame)
 
-	# --- SCENE TRANSITION FADE ---
+	_build_title_screen(root)
+	root.move_child(modal_overlay, -1) ## Ayarlar giriş ekranından da açılabilsin
+
+	intro_player = IntroPlayer.new()
+	intro_player.logo_reveal_started.connect(_start_title_logo_slide)
+	intro_player.finished.connect(_finish_title_logo_slide)
+	root.add_child(intro_player)
+
 	fade_rect = ColorRect.new()
 	fade_rect.set_anchors_preset(Control.PRESET_FULL_RECT)
 	fade_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	fade_rect.visible = false
 	root.add_child(fade_rect)
+	_fit_root()
 
-	# --- TITLE SCREEN ---
-	_build_title_screen(root)
+func size_of_view() -> Vector2:
+	return get_viewport().get_visible_rect().size
 
-func _build_touch_controls(root: Control) -> void:
-	touch_layer = Control.new()
-	touch_layer.set_anchors_preset(Control.PRESET_FULL_RECT)
-	touch_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	touch_layer.visible = false
-	root.add_child(touch_layer)
+func _strip(root: Control, bottom: bool, margin: float) -> CenterContainer:
+	var c := CenterContainer.new()
+	c.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	c.set_anchors_preset(Control.PRESET_BOTTOM_WIDE if bottom else Control.PRESET_TOP_WIDE)
+	if bottom: c.offset_top = -margin - 44.0; c.offset_bottom = -margin
+	else: c.offset_top = margin; c.offset_bottom = margin + 48.0
+	root.add_child(c)
+	return c
 
-	# D-Pad on bottom-left (above minimap)
-	var dpad := GridContainer.new()
-	dpad.columns = 3
-	dpad.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
-	dpad.offset_left = 20
-	dpad.offset_top = -270
-	dpad.offset_right = 180
-	dpad.offset_bottom = -135
-	touch_layer.add_child(dpad)
-	var dirs := [
-		["", Vector2.ZERO], ["^", Vector2.UP], ["", Vector2.ZERO],
-		["<", Vector2.LEFT], ["", Vector2.ZERO], [">", Vector2.RIGHT],
-		["", Vector2.ZERO], ["v", Vector2.DOWN], ["", Vector2.ZERO]
-	]
-	for d in dirs:
-		if d[0] == "":
-			dpad.add_child(Control.new())
-		else:
-			var b := Button.new()
-			b.text = d[0]
-			b.custom_minimum_size = Vector2(46, 42)
-			var vec: Vector2 = d[1]
-			b.button_down.connect(func(): if world_stage and world_stage.player: world_stage.player.touch_vector = vec)
-			b.button_up.connect(func(): if world_stage and world_stage.player: world_stage.player.touch_vector = Vector2.ZERO)
-			dpad.add_child(b)
+func _build_status(root: Control) -> void:
+	# Sol üst: bölge levhası, altında görev kutusu
+	var tl := UiKit.col(6)
+	tl.position = Vector2(14, 14)
+	root.add_child(tl)
+	_calm_hud.append(tl)
+	var plate := UiKit.panel("plate")
+	plate.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	tl.add_child(plate)
+	loc_label = UiKit.label("", UiKit.F, UiKit.CREAM)
+	plate.add_child(loc_label)
 
-	# Action buttons on bottom-right
-	var acts := HBoxContainer.new()
-	acts.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
-	acts.offset_left = -310
-	acts.offset_right = -16
-	acts.offset_top = -84
-	acts.offset_bottom = -18
-	acts.add_theme_constant_override("separation", 8)
-	touch_layer.add_child(acts)
-	for ap in [
-		["Harita", _open_world_map],
-		["Tel", _open_phone_home],
-		["Bin/İn", func(): if world_stage: world_stage.trigger_toggle_vehicle()],
-		["Etkileş", func(): if world_stage: world_stage.trigger_interact()]
-	]:
-		var b := Button.new()
-		b.text = ap[0]
-		b.custom_minimum_size = Vector2(68, 58)
-		b.pressed.connect(ap[1])
-		acts.add_child(b)
+	quest_box = QuestBox.new()
+	quest_box.position = Vector2(14, 60)
+	root.add_child(quest_box)
+
+	# Sağ üst: tarih, para ve ihtiyaçlar
+	var side := UiKit.col(8)
+	_side = side
+	side.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	side.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	side.offset_left = -278; side.offset_top = 14; side.offset_right = -14; side.offset_bottom = 60
+	root.add_child(side)
+	_calm_hud.append(side)
+	var tr := UiKit.panel("hud")
+	side.add_child(tr)
+	_build_quick(side)
+	var v := UiKit.col(0)
+	tr.add_child(v)
+
+	var dt := UiKit.row(6)
+	v.add_child(dt)
+	season_icon_rect = UiKit.icon("spring")
+	dt.add_child(season_icon_rect)
+	date_label = UiKit.label("")
+	date_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	dt.add_child(date_label)
+	var clock_box := UiKit.panel("inset_dark")
+	clock_box.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	clock_label = UiKit.label("", UiKit.F, Color("#ffd98a"))
+	clock_box.add_child(clock_label)
+	dt.add_child(clock_box)
+
+	var mbox := UiKit.panel("inset", [6, 1])
+	v.add_child(mbox)
+	var mh2 := UiKit.row(6)
+	mbox.add_child(mh2)
+	mh2.add_child(UiKit.icon("coin"))
+	money_label = UiKit.label("", UiKit.F_BIG, UiKit.MONEY)
+	money_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	money_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	mh2.add_child(money_label)
+
+	var lv := UiKit.row(6)
+	v.add_child(lv)
+	lv.add_child(UiKit.icon("star"))
+	level_label = UiKit.label("")
+	lv.add_child(level_label)
+	xp_bar = UiKit.bar("blue", 14)
+	lv.add_child(xp_bar)
+	rep_label = UiKit.label("", UiKit.F, UiKit.SOFT)
+	lv.add_child(rep_label)
+
+	var en := _need_row(v, "energy", "green")
+	energy_bar = en[0]; energy_val_label = en[1]
+	var hu := _need_row(v, "hunger", "orange")
+	hunger_bar = hu[0]; hunger_val_label = hu[1]
+	fuel_row = UiKit.col(0)
+	v.add_child(fuel_row)
+	var fu := _need_row(fuel_row, "fuel", "red")
+	fuel_bar = fu[0]; _fuel_val_label = fu[1]
+	fuel_row.visible = false
+
+func _need_row(parent: Control, icon_name: String, fill: String) -> Array:
+	var h := UiKit.row(6)
+	parent.add_child(h)
+	h.add_child(UiKit.icon(icon_name))
+	var b := UiKit.bar(fill)
+	h.add_child(b)
+	var l := UiKit.label("")
+	l.custom_minimum_size.x = 66
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	h.add_child(l)
+	return [b, l]
+
+## Kısayollar: durum kartının altında küçük düğme sırası
+func _build_quick(parent: Control) -> void:
+	_quick_row = UiKit.row(6)
+	_quick_row.size_flags_horizontal = Control.SIZE_SHRINK_END
+	parent.add_child(_quick_row)
+	_arrange_btn = QuickButton.make("sofa", "Eşya düzenle", "B", func(): if world_stage: world_stage.toggle_arrange_mode())
+	_menu_btn = QuickButton.make("gear", "Menü", "", func(): _toggle_pause_menu(true))
+	for b in [_arrange_btn, QuickButton.make("phone", "Telefon", "P", _open_phone_home), QuickButton.make("map", "Harita", "M", _open_world_map), QuickButton.make("bag", "Çanta", "I", _open_inventory_modal), _menu_btn]:
+		_quick_row.add_child(b)
+
+func _build_modal(root: Control) -> void:
+	modal_overlay = ColorRect.new()
+	modal_overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	modal_overlay.color = Color(0.05, 0.03, 0.02, 0.62)
+	modal_overlay.mouse_filter = Control.MOUSE_FILTER_STOP
+	modal_overlay.visible = false
+	root.add_child(modal_overlay)
+	var center := CenterContainer.new()
+	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	modal_overlay.add_child(center)
+	modal_panel = UiKit.panel("board")
+	modal_panel.custom_minimum_size = Vector2(900, 640)
+	center.add_child(modal_panel)
+	var v := UiKit.col(10)
+	modal_panel.add_child(v)
+
+	_modal_head = UiKit.panel("header")
+	v.add_child(_modal_head)
+	var h := UiKit.row(8)
+	_modal_head.add_child(h)
+	_modal_icon = UiKit.icon("quest")
+	h.add_child(_modal_icon)
+	modal_title = UiKit.label("", UiKit.F_BIG, UiKit.CREAM)
+	h.add_child(modal_title)
+	_modal_sub = UiKit.label("", UiKit.F, Color("#ffd98a"))
+	_modal_sub.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_modal_sub.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_modal_sub.clip_text = true
+	h.add_child(_modal_sub)
+	var purse := UiKit.panel("inset_dark")
+	purse.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_modal_money = UiKit.label("", UiKit.F, Color("#ffd98a"))
+	purse.add_child(_modal_money)
+	h.add_child(purse)
+	var x := UiKit.button("Kapat", "red", _close_modal)
+	x.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	h.add_child(x)
+
+	_modal_scroll = ScrollContainer.new()
+	_modal_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_modal_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	v.add_child(_modal_scroll)
+	var pad := MarginContainer.new()
+	pad.add_theme_constant_override("margin_right", 8)
+	pad.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	pad.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_modal_scroll.add_child(pad)
+	modal_body = UiKit.col(8)
+	modal_body.mouse_filter = Control.MOUSE_FILTER_PASS
+	pad.add_child(modal_body)
 
 func _build_pause_menu(root: Control) -> void:
 	pause_overlay = ColorRect.new()
 	pause_overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	pause_overlay.color = Color(0.05, 0.03, 0.02, 0.72)
+	pause_overlay.color = Color(0.05, 0.03, 0.02, 0.66)
 	pause_overlay.mouse_filter = Control.MOUSE_FILTER_STOP
 	pause_overlay.visible = false
 	root.add_child(pause_overlay)
-
 	var center := CenterContainer.new()
 	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	pause_overlay.add_child(center)
-
-	var panel := PanelContainer.new()
-	panel.custom_minimum_size = Vector2(390, 420)
-	panel.add_theme_stylebox_override("panel", _ui_9slice("panel_parchment", 12, 12))
+	var panel := UiKit.panel("board")
+	panel.custom_minimum_size = Vector2(420, 0)
 	center.add_child(panel)
+	var v := UiKit.col(8)
+	panel.add_child(v)
+	var hdr := UiKit.panel("header")
+	v.add_child(hdr)
+	var hl := UiKit.label("MOLA", UiKit.F_BIG, UiKit.CREAM)
+	hl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	hdr.add_child(hl)
 
-	var outer := VBoxContainer.new()
-	outer.add_theme_constant_override("separation", 10)
-	panel.add_child(outer)
+	# kimlik, simge, yazı, renk, iş
+	for it in [
+		["resume", "car", "Oyuna Dön", "green", func(): _toggle_pause_menu(false)],
+		["abandon", "flag", "Yarışı Bırak (sonuncu sayılırsın)", "red", func(): _toggle_pause_menu(false); if world_stage: world_stage.race_session.forfeit()],
+		["save", "save", "Kaydet", "cream", func(): GameState.save_game(); GameState.notify("Oyun kaydedildi!", "good")],
+		["settings", "gear", "Ayarlar", "cream", func(): _toggle_pause_menu(false); _open_settings_modal()],
+		["controls", "gamepad", "Kontroller", "cream", func(): _toggle_pause_menu(false); _open_controls_modal()],
+		["title", "home", "Ana Menü", "cream", func(): GameState.save_game(); _toggle_pause_menu(false); _show_title()],
+		["quit", "exit", "Kaydet ve Çık", "red", func(): GameState.save_game(); get_tree().quit()]
+	]:
+		var b := UiKit.button(it[2], it[3], it[4], it[1])
+		b.custom_minimum_size = Vector2(0, 48)
+		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		v.add_child(b)
+		if it[0] == "abandon":
+			b.visible = false
+			_abandon_btn = b
+		elif it[0] not in ["resume", "controls"]: _calm_pause_btns.append(b)
 
-	var hdr := PanelContainer.new()
-	hdr.add_theme_stylebox_override("panel", _ui_9slice("panel_header", 12, 10))
-	outer.add_child(hdr)
-	var hlbl := Label.new()
-	hlbl.text = "OYUN DURAKLATILDI"
-	hlbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	if _silkscreen_font: hlbl.add_theme_font_override("font", _silkscreen_font)
-	hlbl.add_theme_font_size_override("font_size", 16)
-	hlbl.add_theme_color_override("font_color", Color("#ffefc7"))
-	hdr.add_child(hlbl)
-
-	var pad := MarginContainer.new()
-	pad.add_theme_constant_override("margin_left", 22); pad.add_theme_constant_override("margin_right", 22)
-	pad.add_theme_constant_override("margin_top", 16); pad.add_theme_constant_override("margin_bottom", 18)
-	outer.add_child(pad)
-
-	var vbox := VBoxContainer.new()
-	vbox.add_theme_constant_override("separation", 10)
-	pad.add_child(vbox)
-
-	var items := [
-		["Oyuna Devam Et [ESC]", func(): _toggle_pause_menu(false), true],
-		["Oyunu Kaydet [F5]", func(): GameState.save_game(); GameState.notify("Oyun kaydedildi!", "good"), false],
-		["Ayarlar (Ses / Ekran / Dokunmatik)", func(): _toggle_pause_menu(false); _open_settings_modal(), false],
-		["Kontroller Rehberi", func(): _toggle_pause_menu(false); _open_controls_modal(), false],
-		["Ana Menüye Dön", func(): GameState.save_game(); _toggle_pause_menu(false); title_overlay.visible = true; _set_paused(true), false],
-		["Oyundan Çık", func(): GameState.save_game(); get_tree().quit(), false]
-	]
-	for it in items:
-		var b := Button.new()
-		b.text = it[0]
-		b.custom_minimum_size = Vector2(300, 42)
-		if bool(it[2]):
-			b.add_theme_stylebox_override("normal", _ui_9slice("btn_green", 10, 6))
-			b.add_theme_stylebox_override("hover", _ui_9slice("btn_green", 10, 6))
-			b.add_theme_color_override("font_color", Color.WHITE)
-			b.add_theme_color_override("font_hover_color", Color.WHITE)
-		elif str(it[0]) == "Oyundan Çık":
-			b.add_theme_stylebox_override("normal", _ui_9slice("btn_red", 10, 6))
-			b.add_theme_stylebox_override("hover", _ui_9slice("btn_red", 10, 6))
-			b.add_theme_color_override("font_color", Color.WHITE)
-			b.add_theme_color_override("font_hover_color", Color.WHITE)
-		b.pressed.connect(it[1])
-		vbox.add_child(b)
+func _show_title() -> void:
+	title_overlay.visible = true
+	_refresh_title()
+	_set_paused(true)
 
 func _toggle_pause_menu(show_menu: bool) -> void:
 	pause_overlay.visible = show_menu
@@ -749,148 +606,213 @@ func _toggle_pause_menu(show_menu: bool) -> void:
 	RetroAudio.click()
 
 func _open_controls_modal() -> void:
-	_open_modal("Kontroller Rehberi")
-	_add_row_card("WASD / Yön Tuşları", "Yürü / Araç Sür", "", Callable())
-	_add_row_card("SHIFT (Basılı Tut)", "Yürürken Hızlı Koşma | Sürerken NOS Nitro!", "", Callable())
-	_add_row_card("SPACE (Sürerken)", "El Freni Drifti (Lastik İzi & Duman)", "", Callable())
-	_add_row_card("E veya SPACE", "Kapıdan Gir, NPC ile Konuş, Tamir/Etkileşim", "", Callable())
-	_add_row_card("F Tuşu", "Araca Bin / Araçtan İn", "", Callable())
-	_add_row_card("B Tuşu (Ev / Garaj / Dükkan)", "Serbest Eşya Düzenleme & Yerleştirme Modu", "", Callable())
-	_add_row_card("P / M / F5 / F11 / ESC", "Telefon / Harita / Kaydet / Tam Ekran / Duraklat", "", Callable())
+	_open_modal("Kontroller", "board", "gamepad")
+	for c in [
+		[["W", "A", "S", "D"], "Yürü / araç sür", "Yön tuşları da olur."], [["SHIFT"], "Koş / nitro", "Yürürken basılı tut koş, sürerken nitro."],
+		[["SPACE"], "El freni", "Sürerken drift başlatır."], [["H"], "Korna", "Araca ve motosiklete göre farklı korna çalar."], [["E"], "Etkileşim", "Yaklaşınca nesnenin üstünde belirir."], [["F"], "Araca bin / in", "Tuş, aracın üstünde belirir."],
+		[["B"], "Eşya düzenle", "Ev, garaj ve dükkan içinde. [R] ile döndür."], [["P"], "Telefon", ""], [["M"], "Harita", ""], [["I"], "Çanta", ""],
+		[["F5"], "Hızlı kayıt", ""], [["F11"], "Tam ekran", ""], [["ESC"], "Menü / kapat", ""]
+	]:
+		var p := UiKit.panel("card")
+		modal_body.add_child(p)
+		var h := UiKit.row(12)
+		p.add_child(h)
+		var keys := UiKit.row(4)
+		keys.custom_minimum_size.x = 130
+		h.add_child(keys)
+		for k in c[0]: keys.add_child(UiKit.key(k))
+		var tl := UiKit.label(c[1])
+		tl.custom_minimum_size.x = 220
+		h.add_child(tl)
+		h.add_child(UiKit.body(c[2]))
 
 func _build_title_screen(root: Control) -> void:
 	title_overlay = ColorRect.new()
 	title_overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	# Warm translucent vignette so the live animated 2:1 isometric KocValley world breathes behind the title!
-	title_overlay.color = Color(0.06, 0.04, 0.03, 0.56)
+	title_overlay.color = Color(0.06, 0.04, 0.03, 0.5)
 	title_overlay.mouse_filter = Control.MOUSE_FILTER_STOP
 	root.add_child(title_overlay)
-
 	var center := CenterContainer.new()
 	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	title_overlay.add_child(center)
+	var h := UiKit.row(56)
+	center.add_child(h)
 
-	var frame := PanelContainer.new()
-	frame.custom_minimum_size = Vector2(510, 520)
-	frame.add_theme_stylebox_override("panel", _ui_9slice("panel_parchment", 26, 22))
-	center.add_child(frame)
+	var left := UiKit.col(8)
+	left.alignment = BoxContainer.ALIGNMENT_CENTER
+	h.add_child(left)
+	_title_left = left
+	left.add_child(UiKit.picture(Catalog.get_sprite("logo_kocvalley"), Vector2(256, 256)))
+	var name_l := UiKit.label("KOÇVADİSİ", 72, UiKit.CREAM)
+	name_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	name_l.add_theme_color_override("font_shadow_color", Color("#23150e"))
+	name_l.add_theme_constant_override("shadow_offset_x", 6); name_l.add_theme_constant_override("shadow_offset_y", 6)
+	left.add_child(name_l)
+	var tag_p := UiKit.panel("plate")
+	tag_p.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	tag_p.add_child(UiKit.label("KASABA HAYATI • GARAJ • SOKAK YARIŞI", UiKit.F, UiKit.CREAM))
+	left.add_child(tag_p)
 
-	var box := VBoxContainer.new()
-	box.alignment = BoxContainer.ALIGNMENT_CENTER
-	box.add_theme_constant_override("separation", 12)
-	frame.add_child(box)
+	var board := UiKit.panel("board")
+	board.custom_minimum_size = Vector2(440, 0)
+	board.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	h.add_child(board)
+	_title_board = board
+	var v := UiKit.col(10)
+	board.add_child(v)
+	var hdr := UiKit.panel("header")
+	v.add_child(hdr)
+	var hl := UiKit.label("GARAJA HOŞ GELDİN", UiKit.F_BIG, UiKit.CREAM)
+	hl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	hdr.add_child(hl)
 
-	var logo := TextureRect.new()
-	logo.texture = Catalog.get_sprite("logo_kocvalley")
-	logo.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	logo.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	logo.custom_minimum_size = Vector2(430, 170)
-	box.add_child(logo)
-
-	var sub := Label.new()
-	sub.text = "STARDEW KASABA YAŞAMI  ×  90s / 2000s TUNER & YARIŞ"
-	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	if _silkscreen_font: sub.add_theme_font_override("font", _silkscreen_font)
-	sub.add_theme_font_size_override("font_size", 11)
-	sub.add_theme_color_override("font_color", Color("#6b3c18"))
-	box.add_child(sub)
-
-	var cont_btn := Button.new()
-	cont_btn.text = "Oyuna Devam Et  (Yıl %d %s Gün %d • %d TL)" % [int(GameState.s.get("year", 1)), Catalog.SEASON_INFO[GameState.s.get("season", "spring")]["name"], int(GameState.s.get("day", 1)), int(GameState.s.get("money", 3500))]
-	cont_btn.custom_minimum_size = Vector2(390, 50)
-	cont_btn.add_theme_stylebox_override("normal", _ui_9slice("btn_green", 12, 8))
-	cont_btn.add_theme_stylebox_override("hover", _ui_9slice("btn_green", 12, 8))
-	cont_btn.add_theme_color_override("font_color", Color.WHITE)
-	cont_btn.add_theme_color_override("font_hover_color", Color.WHITE)
-	cont_btn.pressed.connect(func():
-		RetroAudio.click()
+	var cont_btn := UiKit.button("Devam Et", "green", func():
 		title_overlay.visible = false
 		_set_paused(false)
-		_show_toast("KoçVadisi'ne hoş geldin! [SHIFT] Koş/NOS  [SPACE] Drift  [B] Düzenle  [ESC] Menü", "info")
-	)
-	box.add_child(cont_btn)
+		_show_toast(Loc.t("KoçVadisi’ne hoş geldin!"), "info"), "car")
+	cont_btn.add_theme_font_size_override("font_size", UiKit.F_BIG)
+	cont_btn.custom_minimum_size = Vector2(0, 60)
+	v.add_child(cont_btn)
+	_title_career = UiKit.flow(4)
+	_title_career.alignment = FlowContainer.ALIGNMENT_CENTER
+	v.add_child(_title_career)
+	v.add_child(UiKit.rule())
 
-	var new_btn := Button.new()
-	new_btn.text = "Yeni Kariyer Başlat"
-	new_btn.custom_minimum_size = Vector2(360, 40)
-	new_btn.pressed.connect(func():
-		RetroAudio.click()
-		GameState.reset_new_game()
-		GameState.save_game()
-		SceneRouter.go_to("home_yard", Vector2(11 * 32, 11 * 32), false)
-		title_overlay.visible = false
-		_set_paused(false)
-	)
-	box.add_child(new_btn)
+	var new_btn := UiKit.button("Yeni Kariyer", "gold", func(): _from_title = true; _open_new_career(), "wrench")
+	var set_btn := UiKit.button("Ayarlar", "cream", func(): _from_title = true; _open_settings_modal(), "gear")
+	var ctrl_btn := UiKit.button("Kontroller", "cream", func(): _from_title = true; _open_controls_modal(), "gamepad")
+	var intro_btn := UiKit.button("Jeneriği İzle", "cream", func(): if intro_player: _start_intro_playback(), "right")
+	var quit_btn := UiKit.button("Çıkış", "red", func(): get_tree().quit(), "exit")
+	for b in [new_btn, set_btn, ctrl_btn, intro_btn, quit_btn]:
+		b.custom_minimum_size = Vector2(0, 46)
+		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		v.add_child(b)
+	_refresh_title()
 
-	var ctrl_btn := Button.new()
-	ctrl_btn.text = "Kontroller & Ayarlar"
-	ctrl_btn.custom_minimum_size = Vector2(360, 38)
-	ctrl_btn.pressed.connect(func():
-		title_overlay.visible = false
-		_open_controls_modal()
-	)
-	box.add_child(ctrl_btn)
+## Jeneriği başlatır; jenerik sırasında menü gizli bekler, 14.58 sn'de logo ortaya vurup sola kayar ve menü gelir.
+func _start_intro_playback() -> void:
+	if not intro_player: return
+	_title_anim_t = -1.0
+	if _title_board: _title_board.modulate.a = 0.0
+	if _title_left: _title_left.modulate.a = 0.0
+	intro_player.play_intro()
 
-	var quit_btn := Button.new()
-	quit_btn.text = "Oyundan Çık"
-	quit_btn.custom_minimum_size = Vector2(360, 38)
-	quit_btn.add_theme_stylebox_override("normal", _stardew_box(Color("#c44135"), Color("#5c1913"), 6, 6))
-	quit_btn.add_theme_color_override("font_color", Color.WHITE)
-	quit_btn.pressed.connect(func(): get_tree().quit())
-	box.add_child(quit_btn)
+func _start_title_logo_slide() -> void:
+	title_overlay.visible = true
+	_title_anim_t = 0.0
+	if _title_left:
+		_title_left.pivot_offset = _title_left.size * 0.5
+		_title_left.modulate.a = 1.0
+	if _title_board:
+		_title_board.modulate.a = 0.0
 
-func _make_thin_bar(parent: VBoxContainer, fill_col: Color) -> ProgressBar:
-	var b := ProgressBar.new()
-	b.custom_minimum_size = Vector2(210, 10)
-	b.show_percentage = false
-	var bg := StyleBoxFlat.new()
-	bg.bg_color = Color("#402e20"); bg.border_color = WOOD_DARK; bg.set_border_width_all(2); bg.set_corner_radius_all(3)
-	var fg := StyleBoxFlat.new()
-	fg.bg_color = fill_col; fg.set_corner_radius_all(2)
-	b.add_theme_stylebox_override("background", bg)
-	b.add_theme_stylebox_override("fill", fg)
-	parent.add_child(b)
-	return b
+func _finish_title_logo_slide() -> void:
+	_title_anim_t = -1.0
+	if _title_left:
+		_title_left.modulate.a = 1.0
+		_title_left.scale = Vector2.ONE
+		var lp := _title_left.get_parent() as Container
+		if lp: lp.queue_sort()
+	if _title_board:
+		_title_board.modulate.a = 1.0
+		var bp := _title_board.get_parent() as Container
+		if bp: bp.queue_sort()
+
+func _update_title_intro_anim(delta: float) -> void:
+	if _title_anim_t < 0.0 or not _title_left or not _title_board: return
+	_title_anim_t += delta
+	# Hedef pozisyonları konteyner düzeninden oku: merkez kayması = (_title_board.size.x + 56) * 0.5
+	var center_dx: float = (_title_board.size.x + 56.0) * 0.5
+	var parent_h := _title_left.get_parent() as HBoxContainer
+	if parent_h == null: return
+	if _title_anim_t < 1.15:
+		# Aşama 1: Logo tam ekran ortasına vurur (scale 1.24 -> 1.0)
+		var u: float = clampf(_title_anim_t / 0.32, 0.0, 1.0)
+		var ease_u: float = 1.0 - pow(1.0 - u, 3.0)
+		_title_left.pivot_offset = _title_left.size * 0.5
+		_title_left.scale = Vector2.ONE * lerpf(1.24, 1.0, ease_u)
+		_title_left.modulate.a = clampf(_title_anim_t / 0.16, 0.0, 1.0)
+		_title_left.position.x = center_dx
+		_title_board.modulate.a = 0.0
+	elif _title_anim_t < 2.25:
+		# Aşama 2: Logo sola kayar, menü panosu sağdan yumuşakça gelir!
+		var u: float = clampf((_title_anim_t - 1.15) / 0.85, 0.0, 1.0)
+		var ease_u: float = 1.0 - pow(1.0 - u, 3.0)
+		_title_left.scale = Vector2.ONE
+		_title_left.position.x = lerpf(center_dx, 0.0, ease_u)
+		var base_bx: float = _title_left.size.x + 56.0
+		_title_board.position.x = base_bx + lerpf(170.0, 0.0, ease_u)
+		_title_board.modulate.a = clampf(u * 1.35, 0.0, 1.0)
+	else:
+		_finish_title_logo_slide()
+
+## Yeni kariyer: önce ekonomi zorluğu seçilir.
+func _open_new_career() -> void:
+	_open_modal("Yeni Kariyer", "board", "wrench")
+	_add_note("Şimdiki kariyerinin yerine yenisi başlar. Ekonomiyi sonra ayarlardan değiştirebilirsin.")
+	for l in Economy.LEVELS:
+		_add_row_card(Loc.f("Ekonomi: %s", [l["name"]]), l["desc"], "Başla", _start_career.bind(str(l["id"])), false, "", Callable(), UiKit.icon_tex(str(l["icon"])))
+
+func _start_career(economy: String) -> void:
+	_from_title = false
+	_close_modal()
+	GameState.start_new_career(economy)
+	SceneRouter.go_to("home_yard", Vector2(11 * 32, 11 * 32), false)
+	title_overlay.visible = false
+	_set_paused(false)
+	_open_look_modal("create")
+
+func _refresh_title() -> void:
+	UiKit.clear(_title_career)
+	for t in [
+		Loc.f("Yıl %d", [int(GameState.s.get("year", 1))]),
+		Loc.f("%s %d", [Catalog.SEASON_INFO[GameState.s.get("season", "spring")]["name"], int(GameState.s.get("day", 1))]),
+		Loc.f("Sv.%d", [int(GameState.s.get("level", 1))]),
+		Loc.money(int(GameState.s.get("money", 3500))),
+		Loc.f("Ekonomi: %s", [Economy.level()["name"]])
+	]: _title_career.add_child(UiKit.chip(t))
 
 func _open_inventory_modal() -> void:
-	_open_modal("🎒 Çanta & Envanter (Yedek Parçalar, Kiler & Araçlar)")
-	_add_row_card("Yedek Parçalar", "", "", Callable())
+	_open_modal("Çanta", "board", "bag")
+	_add_section("Yedek parçalar", "box")
+	var n := 0
 	for pid in GameState.s.get("parts", {}).keys():
 		var cnt: int = int(GameState.s["parts"][pid])
 		if cnt > 0 and Catalog.PART_MAP.has(pid):
-			_add_row_card("🔧 %s" % Catalog.PART_MAP[pid]["name"], "Adet: %d | Değer: %d TL" % [cnt, int(Catalog.PART_MAP[pid]["basePrice"])], "", Callable())
-	if not GameState.s.get("usedParts", []).is_empty():
-		for up in GameState.s["usedParts"]:
-			var pn: String = Catalog.PART_MAP[up["partId"]]["name"]
-			_add_row_card("♻ Çıkma: %s (%%%d)" % [pn, int(up["condition"])], "Hurdacı Rıza veya Parçacı Tarık'a satabilirsin.", "", Callable())
-	_add_row_card("Yiyecek & Kiler", "", "", Callable())
+			n += 1
+			_add_row_card(Catalog.PART_MAP[pid]["name"], Loc.f("Adet: %d | Değer: %d TL", [cnt, int(Catalog.PART_MAP[pid]["basePrice"])]), "", Callable())
+	for up in GameState.s.get("usedParts", []):
+		n += 1
+		_add_row_card(Loc.f("%s — Çıkma %%%d", [Catalog.PART_MAP[up["partId"]]["name"], int(up["condition"])]), "Rıza Hurda veya Tarık Yedek Parça’ya satabilirsin.", "", Callable())
+	if n == 0: _add_note("Çantanda parça yok. Tarık Yedek Parça’dan veya telefondan alabilirsin.")
+	_add_section("Kiler", "food")
+	n = 0
 	for fid in GameState.s.get("pantry", {}).keys():
 		var cnt: int = int(GameState.s["pantry"][fid])
 		if cnt > 0 and Catalog.FOOD_MAP.has(fid):
-			_add_row_card("🍎 %s (Adet: %d)" % [Catalog.FOOD_MAP[fid]["name"], cnt], "", "", Callable())
+			n += 1
+			_add_row_card(Catalog.FOOD_MAP[fid]["name"], Loc.f("Adet: %d", [cnt]), "", Callable())
+	if n == 0: _add_note("Kiler boş. Bereket Market’ten alışveriş yap.")
 
 func _refresh_hud() -> void:
 	if not loc_label or GameState.s.is_empty(): return
 	var s: Dictionary = GameState.s
 	var season_key: String = str(s["season"])
-	var s_name: String = str(Catalog.SEASON_INFO[season_key]["name"])
-	loc_label.text = Catalog.get_district_name(str(s["currentScene"]))
-	date_label.text = "Yıl %d • %s %d" % [int(s["year"]), s_name, int(s["day"])]
-	if clock_label: clock_label.text = GameState.format_time()
-	if season_icon_rect:
-		var stex: Texture2D = load("res://assets/ui/ic_" + season_key + ".png")
-		if stex: season_icon_rect.texture = stex
-	money_label.text = "%d TL" % int(s["money"])
+	loc_label.text = Loc.t(Catalog.get_district_name(str(s["currentScene"])))
+	date_label.text = Loc.f("%s %d, Yıl %d", [Catalog.SEASON_INFO[season_key]["name"], int(s["day"]), int(s["year"])])
+	clock_label.text = GameState.format_time()
+	season_icon_rect.texture = UiKit.icon_tex(season_key)
+	money_label.text = Loc.money(int(s["money"]))
+	_modal_money.text = money_label.text
 	var next_xp: int = Catalog.xp_for_next_level(int(s["level"]))
-	level_label.text = "Sv.%d (%d/%d)" % [int(s["level"]), int(s["xp"]), next_xp]
-	rep_label.text = "Ün: %d" % int(s["reputation"])
+	level_label.text = Loc.f("Sv.%d", [int(s["level"])])
+	rep_label.text = Loc.f("Ün %d", [int(s["reputation"])])
 	xp_bar.max_value = float(next_xp)
 	xp_bar.value = float(s["xp"])
 	energy_val_label.text = "%d/%d" % [int(s["energy"]), int(s["maxEnergy"])]
 	energy_bar.max_value = float(s["maxEnergy"])
 	energy_bar.value = float(s["energy"])
-	hunger_val_label.text = "%%%d" % int(s["hunger"])
+	hunger_val_label.text = Loc.f("%%%d", [int(s["hunger"])])
 	hunger_bar.max_value = 100.0
 	hunger_bar.value = float(s["hunger"])
 
@@ -899,31 +821,12 @@ func _refresh_hud() -> void:
 	if not v.is_empty():
 		fuel_bar.max_value = float(v["maxFuel"])
 		fuel_bar.value = float(v["fuel"])
+		_fuel_val_label.text = Loc.f("%d L", [int(v["fuel"])])
 
-	var m: Dictionary = Sim.get_active_milestone()
-	milestone_panel.visible = not m.is_empty()
-	if not m.is_empty():
-		milestone_label.text = "HEDEF: %s\n%s" % [m["title"], m["hint"]]
-
-	if touch_layer:
-		var show_t: bool = DisplayServer.is_touchscreen_available() or bool(s.get("forceTouchControls", false))
-		if touch_layer.has_method("set_touch_enabled"):
-			touch_layer.call("set_touch_enabled", show_t)
-		else:
-			touch_layer.visible = show_t
-	if _root_theme:
-		_root_theme.default_font_size = 15 if bool(s.get("highContrastFont", false)) else 13
-
-func _on_prompt_changed(text: String) -> void:
-	prompt_panel.visible = text != ""
-	prompt_label.text = text
-
-func _on_race_banner_changed(text: String) -> void:
-	race_panel.visible = text != ""
-	race_label.text = text
+	quest_box.refresh()
 
 func _show_toast(text: String, kind: String = "info") -> void:
-	# Cap identical consecutive notifications to at most 3 times!
+	# Aynı bildirim üst üste en çok 3 kez gösterilir
 	if text == _last_toast_text:
 		_toast_repeat_count += 1
 		if _toast_repeat_count > 3:
@@ -931,109 +834,194 @@ func _show_toast(text: String, kind: String = "info") -> void:
 	else:
 		_last_toast_text = text
 		_toast_repeat_count = 1
-	toast_label.text = text
-	var col := Color("#f0be3c")
-	if kind == "good" or kind == "success": col = Color("#3f9c4f")
-	elif kind == "bad" or kind == "error": col = Color("#c93f32")
-	elif kind == "warn": col = Color("#d98a26")
-	toast_panel.add_theme_stylebox_override("panel", _stardew_box(PARCHMENT, col, 8, 8))
+	var k: String = {"success": "good", "error": "bad"}.get(kind, kind)
+	if k not in ["good", "bad", "warn"]: k = "info"
+	toast_panel.add_theme_stylebox_override("panel", UiKit.box("toast_" + k))
+	_toast_icon.texture = UiKit.icon_tex({"good": "check", "bad": "cross", "warn": "alert", "info": "chat"}[k])
+	toast_label.text = Loc.t(text)
+	toast_label.autowrap_mode = TextServer.AUTOWRAP_OFF
+	toast_label.custom_minimum_size.x = 0
+	UiKit.fit(toast_label, 560.0)
 	toast_panel.visible = true
 	_toast_timer = 4.2
 
-func _open_modal(title: String, bg: Color = PARCHMENT, border: Color = WOOD_DARK) -> void:
-	for ch in modal_body.get_children():
-		ch.queue_free()
-	modal_panel.add_theme_stylebox_override("panel", _stardew_box(bg, border, 8, 0))
-	modal_title.text = title
-	modal_title.add_theme_color_override("font_color", Color("#fff3d6"))
+func _open_modal(title: String, look: String = "board", icon_name: String = "") -> void:
+	var t: String = Loc.t(title)
+	var parts := t.split(" — ", true, 1)
+	var same: bool = modal_overlay.visible and modal_title.text == parts[0]
+	var keep: int = _modal_scroll.scroll_vertical if same else 0
+	UiKit.clear(modal_body)
+	_dark = look == "dark"
+	modal_panel.add_theme_stylebox_override("panel", UiKit.box("board_dark" if _dark else "board"))
+	_modal_head.add_theme_stylebox_override("panel", UiKit.box("header_dark" if _dark else "header"))
+	modal_title.text = parts[0]
+	modal_title.add_theme_color_override("font_color", UiKit.CYAN if _dark else UiKit.CREAM)
+	modal_title.add_theme_font_size_override("font_size", UiKit.F if PixelFont.width(parts[0]) * 3 > 440 else UiKit.F_BIG)
+	_modal_sub.text = parts[1] if parts.size() > 1 else ""
+	_modal_icon.visible = icon_name != ""
+	if icon_name != "": _modal_icon.texture = UiKit.icon_tex(icon_name)
 	modal_overlay.visible = true
 	_set_paused(true)
-	RetroAudio.click()
+	if not same: RetroAudio.click()
+	_restore_scroll(keep)
+
+func _restore_scroll(y: int) -> void:
+	await get_tree().process_frame
+	if is_instance_valid(_modal_scroll): _modal_scroll.scroll_vertical = y
 
 func _close_modal() -> void:
 	modal_overlay.visible = false
+	if _from_title:
+		_from_title = false
+		_show_title()
+		return
 	_set_paused(false)
 
+func _add_section(title: String, icon_name: String = "") -> void:
+	var h := UiKit.row(6)
+	modal_body.add_child(h)
+	if icon_name != "": h.add_child(UiKit.icon(icon_name))
+	h.add_child(UiKit.label(title, UiKit.F, UiKit.PINK if _dark else Color("#8a3a1c")))
+	var r := UiKit.rule()
+	r.size_flags_horizontal = Control.SIZE_EXPAND_FILL; r.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	if _dark: r.modulate = Color(0.5, 0.5, 0.62)
+	h.add_child(r)
+
+func _add_note(text: String) -> void: modal_body.add_child(UiKit.body(text, UiKit.NIGHT_SOFT if _dark else UiKit.SOFT))
+
 func _add_row_card(title: String, subtitle: String, btn_text: String, cb: Callable, btn_disabled: bool = false, btn2_text: String = "", cb2: Callable = Callable(), icon_tex: Texture2D = null, icon_tint: Color = Color.WHITE) -> void:
-	var p := PanelContainer.new()
-	p.add_theme_stylebox_override("panel", _ui_9slice("panel_inset", 12, 10))
+	title = Loc.t(title); subtitle = Loc.t(subtitle)
+	var tags: Array[String] = []
+	var rx := RegEx.create_from_string("\\[([^\\]]+)\\]")
+	for m in rx.search_all(title): tags.append(m.get_string(1))
+	title = rx.sub(title, "", true).strip_edges()
+	var parts := title.split(" — ")
+
+	var p := UiKit.panel("card_dark" if _dark else ("card_done" if not tags.is_empty() else "card"))
 	modal_body.add_child(p)
-	var h := HBoxContainer.new()
-	h.add_theme_constant_override("separation", 10)
+	var h := UiKit.row(12)
 	p.add_child(h)
+	var room: float = 800.0
 	if icon_tex != null:
-		var thumb_frame := PanelContainer.new()
-		thumb_frame.custom_minimum_size = Vector2(64, 48)
-		thumb_frame.add_theme_stylebox_override("panel", _stardew_box(Color("#d8c29d"), Color("#6b4125"), 6, 3))
-		h.add_child(thumb_frame)
-		var tr := TextureRect.new()
-		tr.texture = icon_tex
-		tr.modulate = icon_tint
-		tr.custom_minimum_size = Vector2(56, 40)
-		tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		thumb_frame.add_child(tr)
-	var v := VBoxContainer.new()
+		var frame := UiKit.panel("inset_dark" if _dark else "inset", [4, 4])
+		frame.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		frame.add_child(UiKit.picture(icon_tex, Vector2(160, 72) if icon_tex.get_size() == Vector2(80, 36) else Vector2(76, 48), icon_tint))
+		h.add_child(frame)
+		room -= 96.0
+	for bt in [btn_text, btn2_text]:
+		if bt != "": room -= PixelFont.width(Loc.t(bt)) * 2.0 + 40.0
+	var v := UiKit.col(4)
 	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	v.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	h.add_child(v)
-	var l1 := Label.new()
-	l1.text = title
-	l1.add_theme_font_size_override("font_size", 14)
-	l1.add_theme_color_override("font_color", INK)
-	v.add_child(l1)
-	if subtitle != "":
-		var l2 := Label.new()
-		l2.text = subtitle
-		l2.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		l2.add_theme_font_size_override("font_size", 12)
-		l2.add_theme_color_override("font_color", Color("#5c4330"))
-		v.add_child(l2)
+	var head := UiKit.flow(8)
+	v.add_child(head)
+	head.add_child(UiKit.fit(UiKit.label(parts[0], UiKit.F, UiKit.CREAM if _dark else UiKit.INK), room))
+	for i in range(1, parts.size()): head.add_child(UiKit.tag(parts[i], "pink" if _dark else "gold"))
+	for t in tags: head.add_child(UiKit.tag(t, "green"))
+	for line in subtitle.split("\n", false):
+		var bits := line.split(" | ", false)
+		var chips: HFlowContainer = null
+		for bit in bits:
+			var tx: String = bit.strip_edges()
+			if tx == "": continue
+			if bits.size() > 1 and tx.length() <= 46 or (": " in tx and tx.length() <= 40):
+				if chips == null:
+					chips = UiKit.flow(4)
+					v.add_child(chips)
+				chips.add_child(UiKit.chip(tx, _dark))
+			else: v.add_child(UiKit.body(tx, (Color("#ff8a7a") if _dark else UiKit.RED) if tx.begins_with("!") else (UiKit.NIGHT_SOFT if _dark else UiKit.SOFT)))
 	if btn_text != "":
-		var b := Button.new()
-		b.text = btn_text
+		var b := UiKit.button(btn_text, "green", cb)
 		b.disabled = btn_disabled
-		if not btn_disabled:
-			b.add_theme_stylebox_override("normal", _ui_9slice("btn_green", 12, 6))
-			b.add_theme_stylebox_override("hover", _ui_9slice("btn_green", 12, 6))
-			b.add_theme_color_override("font_color", Color.WHITE)
-			b.add_theme_color_override("font_hover_color", Color.WHITE)
-		b.pressed.connect(cb)
+		b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		h.add_child(b)
 	if btn2_text != "":
-		var b2 := Button.new()
-		b2.text = btn2_text
-		b2.add_theme_stylebox_override("normal", _ui_9slice("btn_hover", 12, 6))
-		b2.add_theme_stylebox_override("hover", _ui_9slice("btn_hover", 12, 6))
-		b2.add_theme_color_override("font_color", INK)
-		b2.pressed.connect(cb2)
+		var b2 := UiKit.button(btn2_text, "gold", cb2)
+		b2.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		h.add_child(b2)
+
+func _add_toggle(title: String, desc: String, icon_name: String, on: bool, cb: Callable) -> void:
+	var p := UiKit.panel("card")
+	modal_body.add_child(p)
+	var h := UiKit.row(12)
+	p.add_child(h)
+	h.add_child(UiKit.icon(icon_name))
+	var v := UiKit.col(0)
+	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	v.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	h.add_child(v)
+	v.add_child(UiKit.label(title))
+	if desc != "": v.add_child(UiKit.body(desc))
+	h.add_child(UiKit.toggle(on, cb))
+
+func _add_choice(title: String, icon_name: String, options: Array, current: String, cb: Callable) -> void:
+	var p := UiKit.panel("card")
+	modal_body.add_child(p)
+	var h := UiKit.row(12)
+	p.add_child(h)
+	h.add_child(UiKit.icon(icon_name))
+	var tl := UiKit.label(title)
+	tl.custom_minimum_size.x = 170
+	h.add_child(tl)
+	var f := UiKit.flow(6)
+	h.add_child(f)
+	for o in options:
+		var val: String = o[0]
+		f.add_child(UiKit.button(o[1], "green" if val == current else "cream", func(): cb.call(val)))
+
+func _add_tabs(tabs: Array, current: String, cb: Callable) -> void:
+	var h := UiKit.row(4)
+	modal_body.add_child(h)
+	for t in tabs:
+		var id: String = t[0]
+		var on: bool = id == current
+		var b := UiKit.button(t[1], ("tab_dark_on" if on else "tab_dark") if _dark else ("tab_on" if on else "tab"), func(): _modal_scroll.scroll_vertical = 0; cb.call(id), t[2] if t.size() > 2 else "")
+		h.add_child(b)
+
+func _add_vehicle_picker(vehicles: Array, current_uid: String, cb: Callable) -> void:
+	if vehicles.size() < 2: return
+	var f := UiKit.flow(6)
+	modal_body.add_child(f)
+	for veh in vehicles:
+		var uid: String = str(veh["uid"])
+		f.add_child(UiKit.button(str(veh["name"]), "green" if uid == current_uid else "cream", func(): cb.call(uid)))
 
 func _on_interact_action(action: String, data: Dictionary) -> void:
 	match action:
 		"open_map": _open_world_map()
+		"read_plaque": play_story({"id": "plaque", "lines": [{"note": "“Koç Ali Usta ve Torunu. Vadinin Altın Anahtarı.”"}, {"note": "Altında küçük harflerle bir satır daha var: “Bir şeyi onarmak, onu saklamaktan daha cesurdur.”"}]})
+		"track_desk": _open_track_modal()
+		"kart_desk": _open_motor_modal("kart")
+		"strip_desk": _open_motor_modal("prodrag")
+		"strip_garage": _open_strip_garage()
 		"sleep": Sim.sleep_and_advance_day(false)
 		"cook", "fridge": _open_kitchen_modal()
 		"heritage_car", "home_workbench": _open_heritage_modal()
 		"shop_workbay": _open_workbay_modal()
 		"shop_desk": _open_pricing_modal()
+		"trophy_shelf": _open_trophy_modal()
+		"desert_desk": _open_mile_modal()
 		"shop_customize": _open_shop_furniture_modal()
 		"apprentice_board": _open_apprentice_modal()
 		"used_car_market": _open_used_cars_modal()
-		"market_shop", "gas_shop": _open_food_shop("market", "Koç Market & Pazar")
-		"restaurant_menu": _open_food_shop("restaurant", "Ayşe Lokantası Menüsü")
-		"parts_store": _open_parts_modal("instant", "Parçacı Tarık (Anında Teslim & Çıkma Alım)")
+		"market_shop": _open_food_shop("market", "Bereket Market")
+		"gas_shop": _open_food_shop("market", "Vadi Petrol Marketi")
+		"restaurant_menu": _open_food_shop("restaurant", "Ayşe’nin Tenceresi — Menü")
+		"parts_store": _open_parts_modal("instant", "Tarık Yedek Parça — Anında Teslim")
 		"fuel_pump": Sim.refuel_active_vehicle()
-		"rival_prices_hasan": _open_rival_prices("hasan", "Hasan Oto Fiyat Listesi")
-		"rival_prices_simsek": _open_rival_prices("simsek", "Şimşek Servis Fiyat Listesi")
-		"barber_shop": _open_barber_modal()
-		"clothes_shop": _open_clothes_modal()
-		"shoes_shop": _open_shoes_modal()
+		"rival_prices_hasan": _open_rival_prices("hasan", "Hasan Usta — Fiyat Listesi")
+		"rival_prices_simsek": _open_rival_prices("simsek", "Şimşek Servis — Fiyat Listesi")
+		"barber_shop": _open_look_modal("barber")
+		"clothes_shop": _open_look_modal("clothes")
+		"shoes_shop": _open_look_modal("shoes")
+		"mirror": _open_look_modal("mirror")
 		"furniture_store", "appliances_store": _open_home_items_modal("store")
-		"tuner_paint": _open_tuner_modal("paint", "Tuner Boya & Kaplama Atölyesi")
+		"tuner_paint": _open_tuner_modal("paint", "Krom Boya — Boya & Kaplama")
 		"vinyl_studio": _open_vinyl_studio_modal()
-		"tuner_body": _open_tuner_modal("body", "Kaporta & Bodykit Atölyesi")
-		"tuner_neon": _open_tuner_modal("neon", "Neon & Ses Sistemi")
-		"tuner_engine": _open_tuner_modal("engine", "Motor & Turbo Atölyesi")
+		"tuner_body": _open_tuner_modal("body", "Geniş Kasa — Bodykit")
+		"tuner_neon": _open_tuner_modal("neon", "Morötesi — Neon & Ses")
+		"tuner_engine": _open_tuner_modal("engine", "Turbo Kaan — Motor & Turbo")
 		"dyno_bay": _open_underground_hub("dyno")
 		"junk_dealer": _open_junk_dealer_modal()
 		"business_slot": _open_business_modal(str(data.get("businessSlotId", "")))
@@ -1042,60 +1030,68 @@ func _on_interact_action(action: String, data: Dictionary) -> void:
 				GameState.notify("Hurda sökmek için en az 10 enerji gerekli! Yemek ye veya uyu.", "warn")
 				return
 			var node_id: String = str(data.get("id", ""))
-			_pending_minigame_cb = func(_q): Sim.salvage_scrap_node(node_id)
-			_set_paused(true)
-			minigame.launch("bolts", "Hurdalık Paslı Civata Sökümü")
+			_play(MiniGames.pick("scrap"), "Hurdadan parça sök", func(_q): Sim.salvage_scrap_node(node_id))
+		"fishing":
+			if Sim.can_fish(): _play("fish", "Göl kenarında balık", func(_q): Sim.finish_fishing(int(minigame.scene.kind) if minigame.scene.score > 0.0 else 0))
+
+## Mini oyunu açar; kapanınca cb(kalite) çağrılır.
+func _play(game: String, title: String, cb: Callable, shift: bool = false) -> void:
+	_pending_minigame_cb = cb
+	_set_paused(true)
+	minigame.launch(game, title, false, 0, shift)
+
+## Oyuncu pit kutusuna girdi: ekibin işi mini oyunla yapılır, yarış arkada sürer.
+func _on_pit_called(game: String, title: String) -> void:
+	_pending_minigame_cb = func(_q): if world_stage.race_session.pit != null: world_stage.race_session.pit.done()
+	_set_paused(true)
+	minigame.launch(game, title, true)
+
+func _restore_dogan(st: int, title: String) -> void:
+	if not Sim.can_restore_heritage(): return
+	modal_overlay.visible = false
+	_play(MiniGames.pick("heritage_%d" % st), title, func(q):
+		if Sim.restore_heritage_next_stage() and q >= 1.2: Sim.grant_xp(15)
+		_open_heritage_modal())
 
 func _open_world_map() -> void:
-	_open_modal("KoçVadisi Dünya Haritası — Bölge Seç & Hızlı Seyahat")
-	var map_wrap := Control.new()
-	map_wrap.custom_minimum_size = Vector2(740, 340)
-	modal_body.add_child(map_wrap)
-
-	var img := TextureRect.new()
-	img.texture = Catalog.get_sprite("world_map")
-	img.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	img.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	img.stretch_mode = TextureRect.STRETCH_SCALE
-	map_wrap.add_child(img)
+	_open_modal("KoçVadisi — Gitmek istediğin bölgeyi seç", "board", "map")
+	var frame := UiKit.panel("inset", [4, 4])
+	frame.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	modal_body.add_child(frame)
+	var wrap := Control.new()
+	wrap.custom_minimum_size = MAP_SIZE
+	frame.add_child(wrap)
+	var img := UiKit.picture(Catalog.get_sprite("world_map"), MAP_SIZE)
+	wrap.add_child(img)
 
 	var nr: Dictionary = GameState.s.get("nightRace", {})
 	var race_scene: String = str(nr.get("scene", ""))
-	var race_live: bool = float(GameState.s["timeMinutes"]) >= 21 * 60 and not bool(nr.get("completedTonight", false))
-
+	var race_live: bool = Underground.is_meetup_live()
 	for node in Catalog.WORLD_MAP_NODES:
 		var nscene: String = str(node.get("scene", "home_yard"))
-		var nname: String = str(node.get("name", nscene))
-		var rx: float = float(node.get("rx", 0.5))
-		var ry: float = float(node.get("ry", 0.5))
-		var sx: float = float(node.get("spawnX", 14)) * 32.0
-		var sy: float = float(node.get("spawnY", 14)) * 32.0
-		var ncol := Color(str(node.get("color", "#4f9c54")))
+		var spawn := Vector2(float(node.get("spawnX", 14)), float(node.get("spawnY", 14))) * 32.0
+		var shut: bool = nscene == DesertMile.SCENE and not DesertMile.road_open()
 		var is_here: bool = str(GameState.s["currentScene"]) == nscene
-
-		var pin := Button.new()
-		pin.text = ("★ " if is_here else "") + nname + (" 🏁" if (race_live and race_scene == nscene) else "")
-		pin.tooltip_text = str(node.get("desc", ""))
-		pin.position = Vector2(rx * 740.0 - 76.0, ry * 340.0 - 18.0)
-		pin.custom_minimum_size = Vector2(152, 34)
-		pin.add_theme_stylebox_override("normal", _stardew_box(ncol, Color("#fff5cc") if is_here else WOOD_DARK, 8, 4))
-		pin.add_theme_stylebox_override("hover", _stardew_box(ncol.lightened(0.15), Color.WHITE, 8, 4))
-		pin.add_theme_color_override("font_color", Color.WHITE)
-		pin.add_theme_color_override("font_hover_color", Color.WHITE)
-		pin.add_theme_font_size_override("font_size", 12)
-		pin.pressed.connect(func():
+		var pin := UiKit.button(str(node["name"]), "gold" if is_here else "cream", func():
+			if shut: GameState.notify(DesertMile.closed_text(), "info"); return
+			_from_title = false
 			_close_modal()
-			SceneRouter.go_to(nscene, Vector2(sx, sy), str(GameState.s.get("drivingVehicleUid", "")) != "")
-			GameState.notify("%s bölgesine gidildi." % nname, "info")
-		)
-		map_wrap.add_child(pin)
+			SceneRouter.go_to(nscene, spawn, str(GameState.s.get("drivingVehicleUid", "")) != "")
+			GameState.notify(Loc.f("%s bölgesine gidildi.", [node["name"]]), "info")
+		, "flag" if race_live and race_scene == nscene else str(node.get("icon", "pin")))
+		pin.tooltip_text = Loc.t(str(node.get("desc", "")))
+		wrap.add_child(pin)
+		var sz: Vector2 = pin.get_combined_minimum_size()
+		pin.position = (Vector2(float(node["rx"]), float(node["ry"])) * MAP_SIZE - Vector2(sz.x * 0.5, 0.0)).clamp(Vector2(4, 4), MAP_SIZE - sz - Vector2(4, 4)).floor()
+		if is_here:
+			var here := UiKit.tag("BURADASIN", "red")
+			wrap.add_child(here)
+			here.position = pin.position + Vector2((sz.x - here.get_combined_minimum_size().x) * 0.5, -24.0).floor()
 
 	if not nr.is_empty():
-		_add_row_card(
-			"Gece Sokak Yarışı (21:00–02:00): %s" % str(nr.get("routeName", "")),
-			"Bölge: %s | Giriş: %d TL | 1. Ödül: %d TL" % [Catalog.get_district_name(race_scene), int(nr.get("entryFee", 0)), int(nr.get("prizeMoney", 0))],
-			"", Callable()
-		)
+		_add_row_card(Loc.f("%s — %s", [StreetLeague.race_title(nr), nr.get("routeName", "")]),
+			Loc.f("Bölge: %s | Saat: 21:00–01:15 | Giriş: %d TL | 1. ödül: %d TL", [Catalog.get_district_name(race_scene), int(nr.get("entryFee", 0)), int(nr.get("prizeMoney", 0))]),
+			"Ayrıntılar", _open_race_info_modal, false, "", Callable(), UiKit.icon_tex("flag"))
 
 func _open_phone_home() -> void:
 	if modal_overlay.visible:
@@ -1103,12 +1099,9 @@ func _open_phone_home() -> void:
 	_set_paused(true)
 	android_phone.open_phone("home")
 
-func _veh_thumb_tex(cat: String, model_id: String, stage: int = -1) -> Texture2D:
-	return Catalog.get_sprite(PixelArt.get_vehicle_sprite_name(cat, model_id, stage))
-
-func _veh_tint(color_hex: String) -> Color:
-	if color_hex == "": return Color.WHITE
-	return Color.WHITE.lerp(Color(color_hex), 0.50)
+## Listelerdeki araç resmi: yandan görünüş, kendi boyasıyla.
+func _veh_thumb_tex(cat: String, model_id: String, stage: int = -1, hex: String = "") -> Texture2D:
+	return PixelArt.paint(PixelArt.side_of(PixelArt.get_vehicle_sprite_name(cat, model_id, stage)), hex)
 
 func _make_swatch_tex(base_hex: String, stripe_hex: String = "") -> ImageTexture:
 	var img := Image.create(48, 32, false, Image.FORMAT_RGBA8)
@@ -1133,99 +1126,586 @@ func _make_swatch_tex(base_hex: String, stripe_hex: String = "") -> ImageTexture
 
 func _furniture_thumb(fid: String) -> Texture2D:
 	var smap := {
-		"desk_basic": "in_checkout", "desk_luxury": "in_checkout",
-		"tool_cabinet": "f_cabinet", "pc_desktop": "in_tv", "laptop_pro": "in_tv",
-		"shop_heater": "in_cooler", "coffee_corner": "home_espresso",
-		"hydraulic_lift": "f_lift", "neon_sign": "in_poster"
+		"desk_basic": "i_desk", "desk_luxury": "i_desklux", "tool_cabinet": "i_cabinet", "pc_desktop": "i_pc", "laptop_pro": "i_laptop",
+		"shop_heater": "i_heater", "coffee_corner": "i_coffee", "hydraulic_lift": "i_lift", "neon_sign": "i_neoncorner",
+		"tire_balancer": "i_balancer", "welder": "i_gaswelder", "engine_crane": "i_crane", "gearbox_press": "i_press"
 	}
-	return Catalog.get_sprite(str(smap.get(fid, "f_cabinet")))
+	return Catalog.get_sprite(str(smap.get(fid, "i_cabinet")))
 
 func _open_my_cars_modal() -> void:
-	_open_modal("Araçlarım, Tamir & İkinci El Al-Sat")
+	_open_modal("Araçlarım", "board", "car")
 	for v in GameState.s["vehicles"]:
 		var uid: String = v["uid"]
 		var cond: int = int(v["condition"])
 		var m: Dictionary = Catalog.CAR_MODEL_MAP.get(v["modelId"], {})
-		var est_val: int = int(round(float(m.get("baseUsedPrice", 12000)) * (0.55 + float(cond) / 140.0) * float(GameState.s["carDemand"].get(v["category"], 1.0))))
-		var sub := "Kondisyon: %%%d | Yakıt: %d/%d | Konum: %s | Tahmini Değer: %d TL" % [cond, int(v["fuel"]), int(v["maxFuel"]), Catalog.get_district_name(v["parkedScene"]), est_val]
-		var vtex: Texture2D = _veh_thumb_tex(str(v["category"]), str(v["modelId"]), int(v.get("heritageStage", -1)))
-		var pcol: String = str(v.get("tunerMods", {}).get("paintColor", v.get("color", "")))
-		var vtint: Color = _veh_tint(pcol)
+		var est_val: int = int(round(Economy.resale(m.get("baseUsedPrice", 12000)) * (0.55 + float(cond) / 140.0) * float(GameState.s["carDemand"].get(v["category"], 1.0))))
+		var sub := Loc.f("Kondisyon: %%%d | Yakıt: %d/%d | Konum: %s | Tahmini Değer: %d TL", [cond, int(v["fuel"]), int(v["maxFuel"]), Catalog.get_district_name(v["parkedScene"]), est_val])
+		var vtex: Texture2D = PixelArt.vehicle_tex(v, true)
 		if v.has("pendingOffer"):
 			var off: Dictionary = v["pendingOffer"]
-			_add_row_card("%s — TEKLİF VAR: %d TL (%s)" % [v["name"], int(off["amount"]), off["buyerName"]], off["message"], "Teklifi Kabul Et!", func():
+			_add_row_card(Loc.f("%s — TEKLİF VAR: %d TL (%s)", [v["name"], int(off["amount"]), off["buyerName"]]), off["message"], "Teklifi Kabul Et!", func():
 				if Sim.accept_car_offer(uid): _open_my_cars_modal()
-			, false, "", Callable(), vtex, vtint)
+			, false, "", Callable(), vtex)
 		else:
 			_add_row_card(
-				"%s %s" % [v["name"], "[İLANDA: %d TL]" % int(v["askingPrice"]) if bool(v.get("forSale", false)) else ""],
+				Loc.f("%s %s", [v["name"], Loc.f("[İLANDA: %d TL]", [int(v["askingPrice"])]) if bool(v.get("forSale", false)) else ""]),
 				sub,
 				"Tamir Et" if cond < 99 else "Tam",
 				func(): if Sim.repair_own_vehicle(uid): _open_my_cars_modal(),
 				cond >= 99,
-				"" if bool(v.get("isHeritage", false)) else ("İlandan Kaldır" if bool(v.get("forSale", false)) else "İlana Koy (%d TL)" % est_val),
+				"" if bool(v.get("isHeritage", false)) else ("İlandan Kaldır" if bool(v.get("forSale", false)) else Loc.f("İlana Koy (%d TL)", [est_val])),
 				func(): Sim.toggle_car_for_sale(uid, est_val); _open_my_cars_modal(),
-				vtex, vtint
+				vtex
 			)
 
 func _open_race_info_modal() -> void:
-	var nr: Dictionary = GameState.s.get("nightRace", {})
-	_open_modal("Gece Sokak Yarışları (21:00 – 02:00)")
-	_add_row_card("Bu Geceki Rota: %s" % nr.get("routeName", "-"), "Bölge: %s | Giriş: %d TL | 1. Ödül: %d TL | Durum: %s" % [Catalog.get_district_name(nr.get("scene", "")), int(nr.get("entryFee", 0)), int(nr.get("prizeMoney", 0)), "Tamamlandı" if bool(nr.get("completedTonight", false)) else "21:00'de Başlar"], "Bölgeye Git", func(): _close_modal(); SceneRouter.fast_travel(nr["scene"]))
+	var nr: Dictionary = GameState.s["nightRace"]
+	var scene_id: String = str(nr["scene"])
+	var live: bool = Underground.is_meetup_live(scene_id)
+	var at_start: bool = live and world_stage != null and world_stage.nearby_race_start
+	_open_modal(Loc.f("%s — %s", [StreetLeague.race_title(nr), nr["routeName"]]), "dark", "flag")
+	var final: bool = str(nr["kind"]) == "final"
+	var prizes: String = Loc.f("Ödül: %d TL", [int(nr["prizeMoney"])]) if final else Loc.f("Ödüller: %d / %d / %d TL", [int(nr["prizeMoney"]), int(float(nr["prizeMoney"]) * 0.45), int(float(nr["prizeMoney"]) * 0.15)])
+	var status: String = "Rakibin start çizgisinde bekliyor." if final else "Yarışçılar toplandı!"
+	if bool(nr["completedTonight"]): status = "Bu geceki yarış bitti. Yarın yeni rota."
+	elif not Underground.is_race_hour(): status = "21:00 - 01:15 arası toplanırlar."
+	_add_row_card(
+		StreetLeague.race_line(nr),
+		Loc.f("Bölge: %s | Tur: %d | %s\n%s", [Catalog.get_district_name(scene_id), int(nr["laps"]), prizes, status]),
+		Loc.f("YARIŞA GİR (%d TL)", [int(nr["entryFee"])]) if at_start else ("Bölgeye Git" if not bool(nr["completedTonight"]) else ""),
+		func():
+			_close_modal()
+			if at_start: world_stage.start_street_race()
+			else: SceneRouter.fast_travel(scene_id)
+	, false, "Lig Tablosu", _open_league_modal, UiKit.icon_tex(str(StreetLeague.LEAGUES[int(nr["tier"])]["badge"])))
+	if final: _add_note(Loc.f("%s: “%s”", [nr["rivals"][0]["name"], StreetLeague.LEAGUES[int(nr["tier"])]["boss"]["quote"]]))
+	var mine: Dictionary = GameState.get_active_vehicle()
+	if mine.is_empty(): mine = Underground.best_drivable_vehicle()
+	var my_pace: float = Underground.pace(mine) if not mine.is_empty() else 0.0
+	if not mine.is_empty():
+		var st: Dictionary = Underground.drive_stats(mine)
+		_add_row_card(Loc.f("SEN — %s", [mine["name"]]), Loc.f("Düz yolda son hız: %d km/s | İvme: %d | Yol tutuş: %.1f | Kondisyon: %%%d", [int(float(st["maxSpeed"]) * CarPhysics.KMH), int(st["accel"]), float(st["handling"]), int(mine["condition"])]), "", Callable(), false, "", Callable(), PixelArt.vehicle_tex(mine, true))
+	for rv in nr["rivals"]:
+		var rveh: Dictionary = Underground.rival_vehicle(rv)
+		var rst: Dictionary = Underground.drive_stats(rveh)
+		var diff: float = Underground.pace(rveh) * lerpf(0.90, 1.0, float(rv["skill"])) - my_pace
+		var verdict: String = "Arabası seninkinden çok güçlü!" if diff > 45.0 else ("Seninkinden biraz güçlü." if diff > 12.0 else ("Denk rakip." if diff > -20.0 else "Araban daha güçlü."))
+		_add_row_card(Loc.f("%s — %s", [rv["name"], Catalog.CAR_MODEL_MAP[str(rv["modelId"])]["name"]]), Loc.f("Düz yolda son hız: %d km/s | %s", [int(float(rst["maxSpeed"]) * CarPhysics.KMH), verdict if my_pace > 0.0 else ""]), "", Callable(), false, "", Callable(), _veh_thumb_tex(str(rveh["category"]), str(rv["modelId"]), -1, str(rv["color"])))
+
+func _open_race_results(setup: Dictionary, result: Dictionary, reward: Dictionary) -> void:
+	minigame.cancel()
+	if not reward.get("track", {}).is_empty():
+		_open_track_results(setup, result, reward)
+		return
+	if not reward.get("mile", {}).is_empty():
+		_open_mile_results(setup, result, reward)
+		return
+	if not reward.get("motor", {}).is_empty():
+		_open_motor_results(setup, result, reward)
+		return
+	var place: int = int(result["place"])
+	var title: String = "YARIŞI TAMAMLAYAMADIN" if bool(result["dnf"]) else ("KAZANDIN!" if place == 1 else Loc.f("%d. OLDUN", [place]))
+	_open_modal(Loc.f("%s — %s", [title, setup["routeName"]]), "dark", "trophy" if place == 1 else "flag")
+	var league: Dictionary = reward.get("league", {})
+	var poster: Control = LeagueBoard.banner(league)
+	if poster != null: modal_body.add_child(poster)
+	var gains: Array[String] = []
+	if int(league.get("points", 0)) > 0: gains.append(Loc.f("+%d Puan", [int(league["points"])]))
+	if int(reward["money"]) > 0: gains.append(Loc.f("+%d TL", [int(reward["money"])]))
+	if int(reward["respect"]) > 0: gains.append(Loc.f("+%d Saygı", [int(reward["respect"])]))
+	if int(reward["xp"]) > 0: gains.append(Loc.f("+%d XP", [int(reward["xp"])]))
+	_add_row_card(Loc.f("Kazancın: %s", [", ".join(gains) if not gains.is_empty() else "yok"]), str(reward["note"]) if str(reward["note"]) != "" else Loc.f("Giriş: %d TL | Saygınlığın: %d", [int(setup["entryFee"]), Underground.get_respect()]), "Devam", _close_modal, false, "Lig Tablosu" if not league.is_empty() else "", _open_league_modal.bind(league.get("table", [])))
+	var rows: Array = result["rows"]
+	var lead: float = float(rows[0]["time"])
+	for i in range(rows.size()):
+		var r: Dictionary = rows[i]
+		var t: float = float(r["time"])
+		var line: String = "Bitiremedi" if t < 0.0 else RaceHud.fmt(t) + ("" if i == 0 else Loc.f("  (+%.2f sn)", [t - lead]))
+		if float(r["best"]) > 0.0: line += Loc.f("  |  En iyi tur: %s", [RaceHud.fmt(float(r["best"]))])
+		var tex: Texture2D = PixelArt.paint(PixelArt.side_of(str(r["sprite"])), str(r["paint"]))
+		if not league.is_empty() and str(setup["kind"]) == "league":
+			var pts: int = 0 if t < 0.0 else StreetLeague.POINTS[mini(i, 3)]
+			line += Loc.f("  |  Lig puanı: %d", [pts])
+		_add_row_card(Loc.f("%d.  %s — %s", [i + 1, r["name"], r["car"]]), line, "", Callable(), false, "", Callable(), tex)
+	if place == 1: RetroAudio.level_up()
+
+# --- Pist günü ---------------------------------------------------------------
+var _track_uid: String = ""
+
+func _track_cars() -> Array:
+	return GameState.s.get("vehicles", []).filter(func(v: Dictionary) -> bool: return GameState.is_vehicle_drivable(v) and str(v["category"]) != "scooter")
+
+## Etaba girecek araba: seçilen, yoksa altındaki, yoksa en iyisi.
+func _track_vehicle() -> Dictionary:
+	var cars := _track_cars()
+	var pick: Dictionary = {}
+	for v in cars:
+		if str(v["uid"]) == _track_uid: return v
+		if str(v["uid"]) == str(GameState.s.get("drivingVehicleUid", "")): pick = v
+	if not pick.is_empty(): return pick
+	for v in cars:
+		if pick.is_empty() or Underground.pace(v) > Underground.pace(pick): pick = v
+	return pick
+
+func _open_track_modal() -> void:
+	var d: Dictionary = TrackDay.day()
+	var title: String = "KoçVadisi Pisti" if d.is_empty() else str(TrackDay.CUPS[int(d["tier"])]["name"])
+	_open_modal(Loc.f("%s — %s", [title, "Pist günü" if TrackDay.is_race_day() else "Antrenman günü"]), "board", "track")
+	_add_motor_tabs("day")
+	if d.is_empty():
+		_add_note(TrackBoard.date_line())
+		for t in range(TrackDay.CUPS.size()):
+			modal_body.add_child(TrackBoard.cup_card(t, func():
+				if TrackDay.register(t): _open_track_modal()))
+	elif TrackDay.is_over(d):
+		_add_note(Loc.f("Bugünün programı bitti, günü %d. bitirdin. %s", [TrackDay.my_place(d), Loc.f("Sıradaki pist günü %d gün sonra.", [TrackDay.EVERY])]))
+		modal_body.add_child(TrackBoard.table(TrackDay.standings(d), TrackDay.events_of(d).size()))
+	else: _fill_track_day(d)
+	_fill_practice()
+
+func _fill_track_day(d: Dictionary) -> void:
+	var evs: Array = TrackDay.events_of(d)
+	var ev: Dictionary = evs[int(d["step"])]
+	var split := UiKit.row(14)
+	modal_body.add_child(split)
+	var left := UiKit.col(6)
+	left.custom_minimum_size.x = 440
+	split.add_child(left)
+	left.add_child(UiKit.label("Günün programı", UiKit.F, UiKit.INK))
+	left.add_child(TrackBoard.program(d))
+	var right := UiKit.col(6)
+	right.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	split.add_child(right)
+	right.add_child(UiKit.label("Puan durumu", UiKit.F, UiKit.INK))
+	right.add_child(TrackBoard.table(TrackDay.standings(d), int(d["step"])))
+	_add_note(TrackDay.event_hint(ev))
+	var v := _track_vehicle()
+	if v.is_empty():
+		_add_note("Piste çıkacak bir araban yok. Doğan'ı topla ya da oto pazarından araba al.")
+		return
+	var late: bool = TrackDay.now() >= TrackDay.DUSK_MINUTE
+	_add_row_card(Loc.f("%s — Etap %d/%d", [v["name"], int(d["step"]) + 1, evs.size()]),
+		Loc.f("Kondisyon: %%%d | Yakıt: %d/%d\n%s", [int(v["condition"]), int(v["fuel"]), int(v["maxFuel"]), "Hava karardı, program bitti." if late else "Arabanı çekici grid'e getirir."]),
+		"Etaba çık", _start_stage.bind(v), late, "", Callable(), PixelArt.vehicle_tex(v, true))
+	var cost: int = TrackDay.service_cost(v)
+	if cost > 0: _add_row_card("Pit servisi", "Depo dolar, hasar onarılır.", Loc.f("Hazırlat (%d TL)", [cost]), func():
+		if TrackDay.service(v): _open_track_modal()
+	, int(GameState.s["money"]) < cost, "", Callable(), UiKit.icon_tex("wrench"))
+	_add_track_picker(v)
+
+func _start_stage(v: Dictionary) -> void:
+	_close_modal()
+	if world_stage: world_stage.start_track_event(v)
+
+func _add_track_picker(v: Dictionary) -> void:
+	_add_vehicle_picker(_track_cars(), str(v["uid"]), func(uid: String):
+		_track_uid = uid
+		_open_track_modal())
+
+## Antrenman her gün açıktır: rakip yok, yalnızca kronometre.
+func _fill_practice() -> void:
+	_add_section("Serbest antrenman", "clock")
+	var v := _track_vehicle()
+	var shut: bool = TrackDay.now() < TrackDay.OPEN_MINUTE or TrackDay.now() >= TrackDay.DUSK_MINUTE
+	for id in ["pist_kisa", "pist_hizli", "pist_dogu", "pist_tam"]:
+		var a: float = TrackDay.best_time(id, false)
+		var b: float = TrackDay.best_time(id, true)
+		_add_row_card(str(Underground.get_route(id)["routeName"]), Loc.f("En iyi tur: %s | Ters yönde: %s", [RaceHud.fmt(a if a > 0.0 else -1.0), RaceHud.fmt(b if b > 0.0 else -1.0)]),
+			Loc.f("3 tur (%d TL)", [Economy.cost(TrackDay.PRACTICE_FEE)]), _start_practice.bind(id, false), shut or v.is_empty(), "Ters yönde", _start_practice.bind(id, true) if not shut and not v.is_empty() else func(): GameState.notify("Antrenman 09:00 - 20:00 arası yapılır." if shut else "Piste çıkacak bir araban yok.", "warn"), UiKit.icon_tex("clock"))
+	if TrackDay.day().is_empty() and not v.is_empty(): _add_track_picker(v)
+	if int(TrackDay.state().get("drift", 0)) > 0: _add_note(Loc.f("Drift rekorun: %d puan", [int(TrackDay.state()["drift"])]))
+
+func _start_practice(route_id: String, reverse: bool) -> void:
+	_close_modal()
+	if world_stage: world_stage.start_track_practice(_track_vehicle(), route_id, reverse)
+
+# --- Pist ligleri: rallikros, karting, drag -------------------------------------
+func _add_motor_tabs(current: String) -> void:
+	_add_tabs([["day", "Pist Günü", "track"], ["rally", "Rallikros", "rally"], ["kart", "Karting", "kart"], ["drag", "Drag", "xmas"]], current, func(id: String):
+		if id == "day": _open_track_modal()
+		else: _open_motor_modal(id))
+
+func _open_motor_modal(id: String) -> void:
+	var se: Dictionary = MotorLeague.SERIES[id]
+	_open_modal(str(se["name"]), "board", str(se["icon"]))
+	if id != "prodrag": _add_motor_tabs(id)
+	modal_body.add_child(MotorBoard.banner(id))
+	var v: Dictionary = {}
+	var pic: Texture2D = null
+	match str(se["ride"]):
+		"own":
+			v = _track_vehicle()
+			if not v.is_empty(): pic = PixelArt.vehicle_tex(v, true)
+		"kart": v = MotorGarage.my_kart()
+		"prodrag": if MotorGarage.has_strip_car(): v = MotorGarage.my_strip()
+	if pic == null and not v.is_empty(): pic = Catalog.get_sprite(PixelArt.side_of(str(v["sprite"])))
+	var why: String = MotorLeague.problem(id)
+	if why == "" and v.is_empty(): why = "Piste çıkacak bir araban yok. Doğan'ı topla ya da oto pazarından araba al."
+	var running: bool = not MotorLeague.state(id)["event"].is_empty() and int(MotorLeague.state(id)["event"]["day"]) == TrackDay.today()
+	_add_row_card(Loc.f("Ayak %d/%d — %s", [int(MotorLeague.state(id)["round"]) + 1, int(se["rounds"]), MotorLeague.round_line(id)]),
+		why if why != "" else Loc.f("%s ile yarışacaksın. %s", [v["name"], MotorLeague.date_text(id)]),
+		"Sıradaki düello" if running else Loc.f("Yarışa çık (%d TL)", [MotorLeague.entry(id)]), _start_motor.bind(id, v, false), why != "",
+		"Atölye" if id == "prodrag" else "", _open_strip_garage, pic if pic != null else UiKit.icon_tex("racecar"))
+	if str(se["ride"]) == "own" and not v.is_empty():
+		_add_vehicle_picker(_track_cars(), str(v["uid"]), func(uid: String):
+			_track_uid = uid
+			_open_motor_modal(id))
+	var split := UiKit.row(14)
+	modal_body.add_child(split)
+	var left := UiKit.col(6)
+	left.custom_minimum_size.x = 430
+	split.add_child(left)
+	left.add_child(UiKit.label("Sezon takvimi", UiKit.F, UiKit.INK))
+	left.add_child(MotorBoard.calendar(id))
+	var right := UiKit.col(6)
+	right.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	split.add_child(right)
+	right.add_child(UiKit.label("Puan durumu", UiKit.F, UiKit.INK))
+	right.add_child(TrackBoard.table(MotorLeague.standings(id), 0))
+	if id == "kart": _fill_kart_garage()
+	if id == "prodrag" and MotorGarage.has_strip_car(): _add_practice_card(id, v)
+
+func _add_practice_card(id: String, v: Dictionary) -> void:
+	var setup := MotorLeague.practice_setup(id)
+	var t: float = MotorLeague.best(id, MotorLeague.best_key(setup))
+	_add_row_card("Serbest antrenman", Loc.f("Rakipsiz, puansız. En iyi derecen: %s", [RaceHud.fmt(t if t > 0.0 else -1.0)]), Loc.f("Piste çık (%d TL)", [int(setup["entryFee"])]), _start_motor.bind(id, v, true), false, "", Callable(), UiKit.icon_tex("clock"))
+
+func _start_motor(id: String, v: Dictionary, practice: bool) -> void:
+	_close_modal()
+	if world_stage: world_stage.start_motor_race(id, v, practice)
+
+func _fill_kart_garage() -> void:
+	_add_section("Kart garajı", "kart")
+	var k := MotorGarage.kart()
+	var mine: Dictionary = MotorGarage.my_kart()
+	modal_body.add_child(MotorBoard.ride_card(mine, MotorBoard.ride_bars(mine)))
+	_add_practice_card("kart", mine)
+	if not bool(k["own"]):
+		var price: int = Economy.cost(MotorGarage.KART_PRICE)
+		_add_row_card("Kendi kartını al", "Kiralıktan çeviktir ve parça takılabilir. Rengini de sen seçersin.", Loc.f("Satın al (%d TL)", [price]), func(): if MotorGarage.buy_kart(): _open_motor_modal("kart")
+			, int(GameState.s["money"]) < price, "", Callable(), UiKit.icon_tex("kart"))
+		return
+	var f := UiKit.flow(6)
+	modal_body.add_child(f)
+	for q in MotorGarage.KART_LOOKS:
+		var look: String = q[0]
+		f.add_child(UiKit.button(str(q[1]), "green" if look == str(k["look"]) else "cream", func():
+			MotorGarage.paint_kart(look)
+			_open_motor_modal("kart")))
+	for part in MotorGarage.KART_PARTS:
+		var pid: String = part
+		modal_body.add_child(MotorBoard.part_card("kart", pid, func(): if MotorGarage.buy_part("kart", pid): _open_motor_modal("kart")))
+
+## Pro drag atölyesi: gövde seç, dev lastik, kompresör ve şanzıman tak.
+func _open_strip_garage() -> void:
+	_open_modal("Drag Atölyesi", "board", "prodrag")
+	var has: bool = MotorGarage.has_strip_car()
+	if has:
+		var mine: Dictionary = MotorGarage.my_strip()
+		modal_body.add_child(MotorBoard.ride_card(mine, MotorBoard.ride_bars(mine)))
+		_add_row_card("Pro Drag Ligi", MotorLeague.date_text("prodrag"), "Kayıt masası", _open_motor_modal.bind("prodrag"), false, "", Callable(), UiKit.icon_tex("xmas"))
+		_add_section("Parçalar", "wrench")
+		for part in MotorGarage.STRIP_PARTS:
+			var pid: String = part
+			modal_body.add_child(MotorBoard.part_card("strip", pid, func(): if MotorGarage.buy_part("strip", pid): _open_strip_garage()))
+	else: _add_note("Önce bir gövde seç. Ustalar arkaya geniş slik, öne ince lastik takar, kaputu keser. Bu araba yola çıkmaz, yalnızca drag pistinde koşar.")
+	_add_section("Gövdeler", "racecar")
+	for b in MotorGarage.BODIES:
+		var bid: String = b["id"]
+		var on: bool = str(MotorGarage.strip()["body"]) == bid
+		var price: int = MotorGarage.body_price(bid)
+		_add_row_card(str(b["name"]), Loc.t(b["note"]) + ("\n" + Loc.t("Eski gövden yarı fiyatına sayılır, parçaların taşınır.") if has and not on else ""), "Senin araban" if on else Loc.f("Kur (%d TL)", [price]), func(): if MotorGarage.buy_body(bid): _open_strip_garage()
+			, on or int(GameState.s["money"]) < price, "", Callable(), Catalog.get_sprite("vs_drag_" + bid))
+
+func _open_motor_results(setup: Dictionary, result: Dictionary, reward: Dictionary) -> void:
+	var m: Dictionary = reward["motor"]
+	var id: String = m["series"]
+	var practice: bool = str(m["event"]) == "practice"
+	var drag: bool = str(setup["mode"]) == "drag"
+	var place: int = int(result["place"])
+	var won: bool = place == 1 and not bool(result["dnf"])
+	var title: String = "ANTRENMAN BİTTİ" if practice else ("BİTİREMEDİN" if bool(result["dnf"]) else (("KAZANDIN!" if won else "ELENDİN") if drag else ("YARIŞ SENİN!" if won else Loc.f("%d. OLDUN", [place]))))
+	_open_modal(Loc.f("%s — %s", [title, setup["routeName"]]), "board", "trophy" if won and not practice else str(MotorLeague.SERIES[id]["icon"]))
+	if not practice:
+		var top: Control = MotorBoard.result_banner(m, reward)
+		if top != null: modal_body.add_child(top)
+	var gains: Array[String] = []
+	if int(m["points"]) > 0: gains.append(Loc.f("+%d Puan", [int(m["points"])]))
+	if int(reward["money"]) > 0: gains.append(Loc.f("+%d TL", [int(reward["money"])]))
+	if int(reward["respect"]) > 0: gains.append(Loc.f("+%d Saygı", [int(reward["respect"])]))
+	if int(reward["xp"]) > 0: gains.append(Loc.f("+%d XP", [int(reward["xp"])]))
+	var note: String
+	if practice: note = "Yeni en iyi derecen! Kayıt defterine geçti." if bool(m["record"]) else "Rekorun duruyor."
+	elif str(m["event"]) == "duel": note = "Ağaç yeniden kuruluyor, hazır olunca bas."
+	elif drag: note = Loc.f("Bu ayağı %d. bitirdin.", [int(m["place"])])
+	else: note = MotorLeague.CLASSES[int(m["tier"])]
+	var next: bool = str(m["event"]) == "duel"
+	_add_row_card(Loc.f("Kazancın: %s", [", ".join(gains) if not gains.is_empty() else "yok"]), note, "Sıradaki düello" if next else "Lig masası",
+		_start_motor.bind(id, _track_vehicle(), false) if next else _open_motor_modal.bind(id), false, "Kapat", _close_modal, UiKit.icon_tex("trophy" if won and not practice else str(MotorLeague.SERIES[id]["icon"])))
+	var split := UiKit.row(14)
+	modal_body.add_child(split)
+	var left := UiKit.col(4)
+	left.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	split.add_child(left)
+	left.add_child(UiKit.label("Dereceler" if drag else "Yarış sonucu", UiKit.F, UiKit.INK))
+	var rows: Array = result["rows"]
+	for i in range(rows.size()):
+		left.add_child(_track_row(i, rows[i], rows[0], str(setup["mode"]), 0 if practice or drag else MotorLeague.POINTS[mini(i, 5)]))
+		if drag and float(rows[i]["best"]) > 0.0: left.add_child(UiKit.body(Loc.f("Pist derecesi: %.2f sn | Bitiş hızı: %d km/s", [float(rows[i]["best"]), CarPhysics.kmh(float(rows[i]["trap"]), str(setup.get("strip", "drag")))]), UiKit.SOFT))
+	if m.has("table"):
+		var right := UiKit.col(4)
+		right.custom_minimum_size.x = 410
+		split.add_child(right)
+		right.add_child(UiKit.label("Sezon puan durumu", UiKit.F, UiKit.INK))
+		right.add_child(TrackBoard.table(m["table"], 0))
+	if won and not practice: RetroAudio.level_up()
+
+# --- Sarıkum Mili -------------------------------------------------------------
+func _start_mile(v: Dictionary, practice: bool) -> void:
+	_close_modal()
+	if world_stage: world_stage.start_mile(v, practice)
+
+func _open_mile_modal() -> void:
+	_open_modal(Loc.f("Sarıkum Mili — %s", [DesertMile.when_text() if DesertMile.road_open() else Loc.t("Yol kapalı")]), "board", "desert")
+	modal_body.add_child(MileBoard.banner())
+	var v: Dictionary = _track_vehicle()
+	var why: String = DesertMile.problem()
+	if why == "" and v.is_empty(): why = "Çizgiye çıkacak bir araban yok."
+	var live: bool = DesertMile.running()
+	var evt: Dictionary = DesertMile.state()["event"]
+	var pic: Texture2D = PixelArt.vehicle_tex(v, true) if not v.is_empty() else UiKit.icon_tex("racecar")
+	_add_row_card(Loc.f("%s: rakibin %s", [DesertMile.STAGES[int(evt["stage"])], DesertMile.driver(DesertMile.foe(evt))["name"]]) if live else "Büyük eleme",
+		why if why != "" else Loc.f("%s ile yarışacaksın. Kaybeden eve döner.", [v["name"]]),
+		"Sıradaki düello" if live else Loc.f("Yarışa çık (%d TL)", [DesertMile.entry()]), _start_mile.bind(v, false), why != "", "", Callable(), pic)
+	if not v.is_empty():
+		_add_vehicle_picker(_track_cars(), str(v["uid"]), func(uid: String):
+			_track_uid = uid
+			_open_mile_modal())
+		var cost: int = TrackDay.service_cost(v)
+		if cost > 0: _add_row_card("Kamp ustaları", "Arabanı elden geçirir, deposunu doldururlar.", Loc.f("Bakım yaptır (%d TL)", [cost]), func(): if TrackDay.service(v): _open_mile_modal()
+			, int(GameState.s["money"]) < cost, "", Callable(), UiKit.icon_tex("wrench"))
+	var no_run: String = DesertMile.practice_problem()
+	var best: float = float(DesertMile.state()["best"])
+	_add_row_card("Deneme sürüşü", no_run if no_run != "" else Loc.f("Rakipsiz tam mil. En iyi derecen: %s", [RaceHud.fmt(best if best > 0.0 else -1.0)]), Loc.f("Yola çık (%d TL)", [Economy.cost(300)]), _start_mile.bind(v, true), no_run != "" or v.is_empty(), "", Callable(), UiKit.icon_tex("clock"))
+	var split := UiKit.row(14)
+	modal_body.add_child(split)
+	var left := UiKit.col(6)
+	left.custom_minimum_size.x = 430
+	split.add_child(left)
+	left.add_child(UiKit.label("Hazırlık", UiKit.F, UiKit.INK))
+	left.add_child(MileBoard.checklist(v))
+	left.add_child(UiKit.body("Nitro motoru ısıtır. Hararet kırmızıya girmeden bırak, soğuyunca yeniden bas.", UiKit.SOFT))
+	var right := UiKit.col(6)
+	right.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	split.add_child(right)
+	right.add_child(UiKit.label("Eleme" if live else "Davetli sürücüler", UiKit.F, UiKit.INK))
+	if live: right.add_child(MileBoard.bracket(evt))
+	else:
+		var f := UiKit.flow(4)
+		right.add_child(f)
+		for i in range(DesertMile.DRIVERS.size() - 1, -1, -1): f.add_child(UiKit.chip(str(DesertMile.DRIVERS[i]["name"])))
+
+func _open_mile_results(setup: Dictionary, result: Dictionary, reward: Dictionary) -> void:
+	var m: Dictionary = reward["mile"]
+	var practice: bool = str(m["event"]) == "practice"
+	var won: bool = int(result["place"]) == 1 and not bool(result["dnf"])
+	_open_modal(Loc.f("%s — %s", ["DENEME BİTTİ" if practice else ("KAZANDIN!" if won else "ELENDİN"), setup["routeName"]]), "board", "trophy" if won and not practice else "desert")
+	if not practice: modal_body.add_child(MileBoard.result_banner(m, reward))
+	var gains: Array[String] = []
+	if int(reward["money"]) > 0: gains.append(Loc.f("+%d TL", [int(reward["money"])]))
+	if int(reward["respect"]) > 0: gains.append(Loc.f("+%d Saygı", [int(reward["respect"])]))
+	if int(reward["xp"]) > 0: gains.append(Loc.f("+%d XP", [int(reward["xp"])]))
+	var next: bool = str(m["event"]) == "duel"
+	_add_row_card(Loc.f("Kazancın: %s", [", ".join(gains) if not gains.is_empty() else "yok"]), "Yeni en iyi derecen! Kayıt defterine geçti." if bool(m["record"]) else ("Ağaç yeniden kuruluyor, hazır olunca bas." if next else "Rekorun duruyor."),
+		"Sıradaki düello" if next else "Kayıt çadırı", _start_mile.bind(_track_vehicle(), false) if next else _open_mile_modal, false, "Kapat", _close_modal, UiKit.icon_tex("trophy" if won and not practice else "desert"))
+	var split := UiKit.row(14)
+	modal_body.add_child(split)
+	var left := UiKit.col(4)
+	left.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	split.add_child(left)
+	left.add_child(UiKit.label("Dereceler", UiKit.F, UiKit.INK))
+	var rows: Array = result["rows"]
+	for i in range(rows.size()):
+		left.add_child(_track_row(i, rows[i], rows[0], "drag", 0))
+		if float(rows[i]["best"]) > 0.0: left.add_child(UiKit.body(Loc.f("Pist derecesi: %.2f sn | Bitiş hızı: %d km/s", [float(rows[i]["best"]), CarPhysics.kmh(float(rows[i]["trap"]), "mile")]), UiKit.SOFT))
+	if m.has("bracket"):
+		var right := UiKit.col(4)
+		right.custom_minimum_size.x = 430
+		split.add_child(right)
+		right.add_child(UiKit.label("Eleme", UiKit.F, UiKit.INK))
+		right.add_child(MileBoard.bracket(m["bracket"]))
+	if won and not practice: RetroAudio.level_up()
+
+func _open_track_results(setup: Dictionary, result: Dictionary, reward: Dictionary) -> void:
+	var tr: Dictionary = reward["track"]
+	var practice: bool = str(setup["kind"]) == "practice"
+	var place: int = int(result["place"])
+	var title: String = "BİTİREMEDİN" if bool(result["dnf"]) else ("ANTRENMAN BİTTİ" if practice else ("ETAP SENİN!" if place == 1 else Loc.f("%d. OLDUN", [place])))
+	_open_modal(Loc.f("%s — %s", [title, setup["routeName"]]), "board", "trophy" if place == 1 and not practice else "flag")
+	if str(tr["event"]) == "day_over": modal_body.add_child(TrackBoard.banner(tr, reward))
+	var gains: Array[String] = []
+	if int(tr["points"]) > 0: gains.append(Loc.f("+%d Puan", [int(tr["points"])]))
+	if int(reward["money"]) > 0: gains.append(Loc.f("+%d TL", [int(reward["money"])]))
+	if int(reward["respect"]) > 0: gains.append(Loc.f("+%d Saygı", [int(reward["respect"])]))
+	if int(reward["xp"]) > 0: gains.append(Loc.f("+%d XP", [int(reward["xp"])]))
+	var note: String = "Yeni en iyi turun! Kayıt defterine geçti." if bool(tr["record"]) else ("Rekorun duruyor." if practice else TrackDay.setup_line(setup))
+	_add_row_card(Loc.f("Kazancın: %s", [", ".join(gains) if not gains.is_empty() else "yok"]), note, "Pist masası", _open_track_modal, false, "Kapat", _close_modal, UiKit.icon_tex("trophy" if place == 1 and not practice else "track"))
+	var split := UiKit.row(14)
+	modal_body.add_child(split)
+	var left := UiKit.col(4)
+	left.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	split.add_child(left)
+	left.add_child(UiKit.label("Etap sonucu" if not practice else "Turların", UiKit.F, UiKit.INK))
+	var rows: Array = result["rows"]
+	for i in range(rows.size()): left.add_child(_track_row(i, rows[i], rows[0], str(setup["mode"]), 0 if practice else TrackDay.points_for(i + 1, bool(tr.get("final", false)))))
+	if practice: return
+	var right := UiKit.col(4)
+	right.custom_minimum_size.x = 410
+	split.add_child(right)
+	right.add_child(UiKit.label("Günün puan durumu", UiKit.F, UiKit.INK))
+	right.add_child(TrackBoard.table(tr["table"], TrackDay.day()["places"].size() if not TrackDay.day().is_empty() else 0))
+	if place == 1 and str(tr["event"]) != "day_over": RetroAudio.level_up()
+
+func _track_row(i: int, r: Dictionary, lead: Dictionary, mode: String, pts: int) -> Control:
+	var p := UiKit.panel("card_hot" if bool(r["is_player"]) else "card", [8, 4])
+	var h := UiKit.row(8)
+	p.add_child(h)
+	h.add_child(TrackBoard._num(str(i + 1), 14, TrackBoard.MEDALS[i] if i < 3 else UiKit.INK))
+	h.add_child(UiKit.car(PixelArt.paint(PixelArt.side_of(str(r["sprite"])), str(r["paint"]))))
+	var v := UiKit.col(0)
+	h.add_child(TrackBoard._grow(v))
+	v.add_child(UiKit.fit(UiKit.label(str(r["name"]), UiKit.F, UiKit.INK), 200))
+	var t: float = float(r["time"])
+	var line: String = Loc.f("%d puan", [int(r["score"])]) if mode == "drift" else ("Bitiremedi" if t < 0.0 else RaceHud.fmt(t) + ("" if i == 0 else "  +%.2f" % (t - float(lead["time"]))))
+	v.add_child(UiKit.label(line, UiKit.F, UiKit.SOFT))
+	if pts > 0 and not (bool(r["is_player"]) and t < 0.0): h.add_child(TrackBoard._mid(UiKit.tag("+%d" % pts, "gold")))
+	return p
+
+## snapshot: sezon az önce bittiyse, sıfırlanmadan önceki son tablo.
+func _open_league_modal(snapshot: Array = []) -> void:
+	var st: Dictionary = StreetLeague.state()
+	_open_modal(Loc.f("%s — Sezon %d", [StreetLeague.league_of(st)["name"], int(st["season"])]), "dark", str(StreetLeague.league_of(st)["badge"]))
+	_fill_league(st, snapshot)
+
+func _fill_league(st: Dictionary, snapshot: Array = []) -> void:
+	var lg: Dictionary = StreetLeague.league_of(st)
+	modal_body.add_child(LeagueBoard.ladder(st))
+	var split := UiKit.row(14)
+	modal_body.add_child(split)
+	var left := UiKit.col(6)
+	left.custom_minimum_size.x = 510
+	split.add_child(left)
+	var ended: bool = not snapshot.is_empty() and int(st["round"]) == 0
+	left.add_child(UiKit.body("Biten sezonun son tablosu" if ended else LeagueBoard.status_line(st), UiKit.CREAM))
+	left.add_child(LeagueBoard.table(snapshot if not snapshot.is_empty() else StreetLeague.standings(st), false, not bool(st["champion"])))
+	left.add_child(UiKit.body(Loc.f("Puanlar: %d / %d / %d / %d. Yarışmadığın gece tablo ilerlemez.", StreetLeague.POINTS), UiKit.NIGHT_SOFT))
+	var right := UiKit.col(6)
+	right.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	split.add_child(right)
+	right.add_child(UiKit.label("Sezon takvimi", UiKit.F, UiKit.PINK))
+	right.add_child(LeagueBoard.calendar(st))
+	right.add_child(UiKit.label("Ligin ağası", UiKit.F, UiKit.PINK))
+	right.add_child(LeagueBoard.boss_card(st))
+	right.add_child(UiKit.label("Sezon ödülleri", UiKit.F, UiKit.PINK))
+	right.add_child(UiKit.body(Loc.f("%d / %d / %d TL", Economy.earn_all(lg["season_prizes"])), UiKit.CREAM))
 
 func _open_cargo_modal() -> void:
-	_open_modal("Kargolarım & Yoldaki Parça Siparişleri")
+	_open_modal("Kargolarım", "board", "box")
 	for ord in GameState.s.get("pendingOrders", []):
-		_add_row_card("Yedek Parça: %dx %s" % [int(ord["qty"]), Catalog.PART_MAP[ord["partId"]]["name"]], "Varış: Gün %d, %s" % [int(ord["arrivalDay"]), GameState.format_time(float(ord["arrivalMinute"]))], "", Callable())
+		_add_row_card(Loc.f("Yedek Parça: %dx %s", [int(ord["qty"]), Catalog.PART_MAP[ord["partId"]]["name"]]), Loc.f("Varış: Gün %d, %s", [int(ord["arrivalDay"]), GameState.format_time(float(ord["arrivalMinute"]))]), "", Callable())
 	for cb in GameState.s.get("cargoBoxes", []):
 		if bool(cb["opened"]): continue
 		var cid: String = cb["id"]
-		_add_row_card("Kargo Kutusu: %s" % cb["name"], "Durum: %s" % ("Kapıda! Hemen açabilirsin." if bool(cb["delivered"]) else "Yolda (Gün %d)" % int(cb["arrivalDay"])), "Aç" if bool(cb["delivered"]) else "", func(): if Sim.open_cargo_box(cid): _open_cargo_modal())
+		_add_row_card(Loc.f("Kargo Kutusu: %s", [cb["name"]]), Loc.f("Durum: %s", ["Kapıda! Hemen açabilirsin." if bool(cb["delivered"]) else Loc.f("Yolda (Gün %d)", [int(cb["arrivalDay"])])]), "Aç" if bool(cb["delivered"]) else "", func(): if Sim.open_cargo_box(cid): _open_cargo_modal())
 
-func _open_quests_modal() -> void:
-	_open_modal("Görevler & Sandbox Hedefleri")
+func _open_quests_modal(tab: String = "story") -> void:
+	_open_modal("Görev Defteri", "board", "quest")
+	_add_tabs([["story", "Hikaye", "notebook"], ["side", "Yan hikayeler", "heart"], ["goals", "Hedefler", "quest"]], tab, _open_quests_modal)
+	if tab != "goals": _fill_story_log(tab); return
 	var flags: Dictionary = GameState.s.get("scenarioFlags", {})
 	for m in Sim.MILESTONES:
 		var done: bool = bool(flags.get("done_" + str(m["id"]), false))
-		_add_row_card("%s %s" % [m["title"], "[TAMAMLANDI]" if done else ""], "%s | Ödül: +%d TL, +%d XP" % [m["hint"], int(m["rewardMoney"]), int(m["rewardXp"])], "", Callable())
+		_add_row_card(Loc.t(m["title"]) + (" [%s]" % Loc.t("TAMAMLANDI") if done else ""), Loc.t(m["hint"]) + "\n" + Loc.f("Ödül: %d TL | Deneyim: +%d", [Economy.earn(m["rewardMoney"]), int(m["rewardXp"])]), "", Callable())
+
+## Defterin hikaye sayfaları: biten bölümlerin özeti, sıradaki iş, kazanılan ayrıcalıklar.
+func _fill_story_log(tab: String) -> void:
+	var over: Array = []; var later: Array = []
+	var no := 0
+	for c in Story.data()["main" if tab == "story" else "side"]:
+		no += 1
+		var nx := Story.next_of(c)
+		var face: Texture2D = PersonArt.portrait(PersonArt.look_of(Catalog.NPC_MAP[c["npc"]])) if c.has("npc") else null
+		var title: String = Loc.f("Bölüm %d: %s", [no, c["title"]]) if tab == "story" else Loc.t(c["title"])
+		if nx.is_empty(): over.push_front([title + " [%s]" % Loc.t("TAMAMLANDI"), c["summary"], face])
+		elif nx == Story.main_beat() or (tab == "side" and Story.side_open(c)): _add_row_card(title + " — " + Loc.t(nx["title"]), Story.hint(nx), "", Callable(), false, "", Callable(), face)
+		elif tab == "side": later.append([title, Loc.f("%s ile yakınlaştıkça açılır.", [Story.npc_name(c["npc"])]), face])
+	if tab == "story" and not Story.state()["perks"].is_empty():
+		_add_section("Kalıcı kazançların", "star")
+		for id in Story.state()["perks"]: _add_row_card(Story.PERKS[id]["name"], Story.PERKS[id]["desc"], "", Callable(), false, "", Callable(), UiKit.icon_tex(Story.PERKS[id]["icon"]))
+	if tab == "story" and not over.is_empty(): _add_section("Biten bölümler", "check")
+	for q in later + over: _add_row_card(q[0], q[1], "", Callable(), false, "", Callable(), q[2])
 
 func _open_settings_modal() -> void:
-	_open_modal("Ayarlar, Ses & Telefon Teması")
-	_add_row_card("Ses Efektleri (SFX)", "Durum: %s" % ("Kapalı" if RetroAudio.muted else "Açık"), "Aç / Kapat", func():
+	_open_modal("Ayarlar", "board", "gear")
+	_add_section("Dil", "globe")
+	var langs: Array = []
+	for l in Loc.languages(): langs.append([l["code"], l["name"]])
+	_add_choice("Oyun dili", "chat", langs, Loc.language, change_language)
+	_add_section("Ses", "sound")
+	_add_toggle("Ses efektleri", "", "sound", not RetroAudio.muted, func():
 		RetroAudio.muted = not RetroAudio.muted
 		GameState.s["soundMuted"] = RetroAudio.muted
-		_open_settings_modal()
-	)
-	_add_row_card("Arka Plan Müziği (Chiptune)", "Durum: %s" % ("Kapalı" if RetroAudio.music_muted else "Açık"), "Aç / Kapat", func():
+		_open_settings_modal())
+	_add_toggle("Müzik", "", "music", not RetroAudio.music_muted, func():
 		RetroAudio.music_muted = not RetroAudio.music_muted
 		GameState.s["musicMuted"] = RetroAudio.music_muted
-		_open_settings_modal()
-	)
-	_add_row_card("Dokunmatik Mobil Kontroller (Android Yatay)", "Durum: %s" % ("Açık" if bool(GameState.s.get("forceTouchControls", false)) else "Kapalı"), "Aç / Kapat", func():
-		GameState.s["forceTouchControls"] = not bool(GameState.s.get("forceTouchControls", false))
+		_open_settings_modal())
+	_add_section("Arayüz", "tv")
+	_add_choice("Arayüz boyutu", "mag", UiPrefs.SCALES, _scale_key(), func(id):
+		UiPrefs.scale = float(id); UiPrefs.save(); _rebuild_ui())
+	_add_toggle("Dinamik arayüz", "Yürümeye başlayınca göstergeler gizlenir, durunca geri gelir.", "run", UiPrefs.dynamic, func():
+		UiPrefs.dynamic = not UiPrefs.dynamic; UiPrefs.save(); _open_settings_modal())
+	if UiPrefs.is_touch():
+		_add_row_card("Dokunmatik düzeni", "Yön kolunun ve düğmelerin yerini, boyunu değiştir.", "Düzenle", _edit_touch, false, "", Callable(), UiKit.icon_tex("gamepad"))
+	if not UiPrefs.has_touch_screen():
+		_add_toggle("Dokunmatik kontroller", "Dokunmatik ekran yokken de yön kolu ve düğmeleri gösterir.", "gamepad", UiPrefs.force_touch, func():
+			UiPrefs.force_touch = not UiPrefs.force_touch; UiPrefs.save(); _rebuild_ui())
+	_add_section("Oynanış", "gamepad")
+	_add_choice("Ekonomi", "coin", Economy.LEVELS.map(func(l): return [l["id"], l["name"]]), str(Economy.level()["id"]), func(id):
+		Economy.set_level(id); _open_settings_modal())
+	_add_note(str(Economy.level()["desc"]))
+	_add_setting("reducedShake", "Ekran sarsıntısını azalt", "Çarpışma ve drift anlarındaki sarsıntı.", "tv")
+	_add_setting("highContrastFont", "Büyük yazı", "Uzun açıklamaları büyütür.", "report")
+	_add_section("Telefon", "phone")
+	_add_choice("Tema", "phone", [["blue", "Klasik"], ["amoled", "Siyah"], ["gold", "Altın"], ["tuner", "Neon"]], str(GameState.s.get("phoneTheme", "blue")), func(id): GameState.s["phoneTheme"] = id; _open_settings_modal())
+	_add_choice("Duvar kağıdı", "paint", [["sunset", "Gün batımı"], ["neon", "Neon gece"], ["forest", "Orman"], ["cyber", "Buz mavisi"], ["wood", "Ahşap"], ["dark", "Koyu"]], str(GameState.s.get("phoneWallpaper", "sunset")), func(id): GameState.s["phoneWallpaper"] = id; _open_settings_modal())
+
+func _scale_key() -> String:
+	for q in UiPrefs.SCALES: if is_equal_approx(float(q[0]), UiPrefs.scale): return q[0]
+	return "1.0"
+
+func _edit_touch() -> void:
+	var paused_title: bool = title_overlay.visible
+	_close_modal()
+	if paused_title: _from_title = true
+	_root.visible = false
+	_set_paused(true)
+	touch_layer.start_edit()
+
+func _add_setting(key: String, title: String, desc: String, icon_name: String) -> void:
+	_add_toggle(title, desc, icon_name, bool(GameState.s.get(key, false)), func():
+		GameState.s[key] = not bool(GameState.s.get(key, false))
+		UiKit.big_text = bool(GameState.s.get("highContrastFont", false))
 		GameState.state_changed.emit()
-		_open_settings_modal()
-	)
-	_add_row_card("Erişilebilirlik: Ekran Sarsıntısını Azalt", "Durum: %s" % ("Açık" if bool(GameState.s.get("reducedShake", false)) else "Kapalı"), "Aç / Kapat", func():
-		GameState.s["reducedShake"] = not bool(GameState.s.get("reducedShake", false))
-		GameState.state_changed.emit()
-		_open_settings_modal()
-	)
-	_add_row_card("Erişilebilirlik: Yüksek Okunabilirlik / Büyük Yazı", "Durum: %s" % ("Açık" if bool(GameState.s.get("highContrastFont", false)) else "Kapalı"), "Aç / Kapat", func():
-		GameState.s["highContrastFont"] = not bool(GameState.s.get("highContrastFont", false))
-		GameState.state_changed.emit()
-		_open_settings_modal()
-	)
-	for th in [["blue", "Klasik Mavi"], ["amoled", "AMOLED Siyah"], ["gold", "Altın Patron"], ["tuner", "90s Neon Tuner"]]:
-		var tid: String = th[0]
-		_add_row_card("Telefon Teması: " + th[1], "", "Seç", func(): GameState.s["phoneTheme"] = tid; _open_phone_home())
+		_open_settings_modal())
 
 func _open_workbay_modal() -> void:
 	var mom: int = int(Sim.get_shop_momentum())
-	_open_modal("Koç Oto Tamir — Müşteri Kuyruğu (Müşteri Akışı: %%%d)" % mom)
+	_open_modal(Loc.f("Koç Oto Tamir — Müşteri akışı %%%d", [mom]), "board", "wrench")
 	var q: Array = GameState.s["shopQueue"]
 	if q.is_empty():
 		_add_row_card("Şu an bekleyen müşteri yok", "Dükkan açıkken (08:00–20:00) ününe ve fiyatlarına göre Ekonomik / Standart / VIP müşteriler gelir.", "", Callable())
+		WorkshopBoard.hint_card(modal_body, _open_shop_furniture_modal)
 		return
 	for i in range(q.size()):
 		var job: Dictionary = q[i]
@@ -1233,25 +1713,18 @@ func _open_workbay_modal() -> void:
 		var sv: Dictionary = Catalog.SERVICE_MAP[job["serviceId"]]
 		var req_str := ""
 		for pid in sv["parts"].keys():
-			req_str += "%s (%d/%d) " % [Catalog.PART_MAP[pid]["name"], int(GameState.s["parts"].get(pid, 0)), int(sv["parts"][pid])]
+			req_str += Loc.f("%s (%d/%d) ", [Catalog.PART_MAP[pid]["name"], int(GameState.s["parts"].get(pid, 0)), int(sv["parts"][pid])])
 		var sid: String = str(job["serviceId"])
-		var mg_mode := "torque"
-		if sid in ["oil_change", "antifreeze"]: mg_mode = "oil"
-		elif sid in ["battery_spark", "tune_chip"]: mg_mode = "wire"
-		elif sid in ["timing_belt", "engine_overhaul"]: mg_mode = "spark"
-		elif sid in ["tire_balance", "suspension"]: mg_mode = "balance"
-		elif sid in ["filter_change", "tune_exhaust"]: mg_mode = "bolts"
 		var tier_lbl: String = str(job.get("tierLabel", "Standart"))
 		var pat: int = int(job.get("patience", 100.0))
 		var check: Dictionary = Sim.can_start_player_job(job_id)
 		var can_do: bool = bool(check["ok"])
 		var car_n: String = str(job.get("carName", ""))
 		var j_spr: String = Sim.get_job_car_sprite(job)
-		var c_tex: Texture2D = Catalog.get_sprite(j_spr)
-		var c_tint: Color = Color.WHITE if j_spr.begins_with("v_tuner_") else _veh_tint(str(job.get("carColor", "")))
+		var c_tex: Texture2D = PixelArt.paint(PixelArt.side_of(j_spr), str(job.get("carColor", "")))
 		_add_row_card(
-			"[%s] %s — %s (%s)" % [tier_lbl, job["customerName"], sv["name"], car_n],
-			"Ücret: %d TL | Sabır: %%%d | Süre: %d dk | Enerji: %d | Parça: %s%s" % [int(job["quotedPrice"]), pat, int(sv["baseMinutes"]), int(sv["energyCost"]), req_str, ("" if can_do else ("\n⚠ " + str(check["reason"])))],
+			Loc.f("[%s] %s — %s (%s)", [tier_lbl, job["customerName"], sv["name"], car_n]),
+			Loc.f("Ücret: %d TL | Sabır: %%%d | Süre: %d dk | Enerji: %d | Parça: %s%s", [int(job["quotedPrice"]), pat, int(sv["baseMinutes"]), int(sv["energyCost"]), req_str, ("" if can_do else ("\n " + str(check["reason"])))]),
 			"Tamir Et!" if can_do else "Eksik Var",
 			func():
 				var chk2: Dictionary = Sim.can_start_player_job(job_id)
@@ -1259,16 +1732,15 @@ func _open_workbay_modal() -> void:
 					GameState.notify(str(chk2["reason"]), "warn")
 					return
 				_close_modal()
-				_pending_minigame_cb = func(qual): Sim.complete_player_job_by_id(job_id, qual)
-				_set_paused(true)
-				minigame.launch(mg_mode, sv["name"]),
-			not can_do, "", Callable(), c_tex, c_tint
+				_play(MiniGames.pick(sid), sv["name"], func(qual): Sim.complete_player_job_by_id(job_id, qual)),
+			not can_do, "", Callable(), c_tex
 		)
+	WorkshopBoard.hint_card(modal_body, _open_shop_furniture_modal)
 
 func _open_pricing_modal() -> void:
-	_open_modal("Hizmet Fiyatlandırma & Dükkan Yönetimi")
+	_open_modal("Fiyat Tahtası — Dükkan yönetimi", "board", "report")
 	var is_open: bool = bool(GameState.s.get("shopOpen", true))
-	_add_row_card("Dükkan Durumu: %s" % ("AÇIK (Müşteri Geliyor)" if is_open else "KAPALI"), "Kapalıyken yeni müşteri sıraya girmez.", "Kapat" if is_open else "Aç", func():
+	_add_toggle("Dükkan açık", "Kapalıyken yeni müşteri sıraya girmez.", "shop", is_open, func():
 		GameState.s["shopOpen"] = not is_open
 		GameState.state_changed.emit()
 		_open_pricing_modal()
@@ -1278,23 +1750,27 @@ func _open_pricing_modal() -> void:
 		var cur: int = int(GameState.s["servicePrices"].get(sid, sv["marketPrice"]))
 		var h_p: int = int(GameState.s["rivalPrices"]["hasan"].get(sid, sv["marketPrice"]))
 		var s_p: int = int(GameState.s["rivalPrices"]["simsek"].get(sid, sv["marketPrice"]))
+		if not Workshop.can_offer(sv):
+			var why: String = Loc.f("Gereken alet: %s", [Workshop.names(Workshop.missing(sv))]) if Workshop.level_ok(sv) else Loc.f("Seviye %d olunca açılır.", [int(sv["minLevel"])])
+			_add_row_card(Loc.f("%s — %s", [sv["name"], "Henüz yapamıyorsun"]), why, "Aletlere Bak" if Workshop.level_ok(sv) else "", _open_shop_furniture_modal)
+			continue
 		_add_row_card(
-			"%s (Sv.%d) — Fiyatın: %d TL" % [sv["name"], int(sv["minLevel"]), cur],
-			"Piyasa: %d TL | Hasan Oto: %d TL | Şimşek: %d TL" % [int(sv["marketPrice"]), h_p, s_p],
+			Loc.f("%s — Fiyatın: %d TL", [sv["name"], cur]),
+			Loc.f("Piyasa: %d TL | Hasan Usta: %d TL | Şimşek Servis: %d TL | Seviye: %d", [int(sv["marketPrice"]), h_p, s_p, int(sv["minLevel"])]),
 			"-50 TL", func(): GameState.s["servicePrices"][sid] = maxi(100, cur - 50); _open_pricing_modal(), false,
 			"+50 TL", func(): GameState.s["servicePrices"][sid] = cur + 50; _open_pricing_modal()
 		)
 
 func _open_parts_modal(mode: String, title: String) -> void:
-	_open_modal(title)
+	_open_modal(title, "board", "box")
 	var has_app: bool = GameState.s.get("apprentices", []).size() > 0
 	for p in Catalog.PARTS:
 		var pid: String = p["id"]
 		var have: int = int(GameState.s["parts"].get(pid, 0))
 		_add_row_card(
-			"%s (Stok: %d)" % [p["name"], have],
-			"Fiyat: %d TL | Kategori: %s" % [int(p["basePrice"]), p["category"]],
-			"1 Adet Al (%d TL)" % int(p["basePrice"]),
+			Loc.f("%s — Stok: %d", [p["name"], have]),
+			Loc.f("Fiyat: %d TL | Tür: %s", [Sim.part_price(p["id"]), PART_KINDS.get(p["category"], p["category"])]),
+			Loc.f("Al: %d TL", [Sim.part_price(p["id"])]),
 			func(): if Sim.order_part(pid, 1, mode): _open_parts_modal(mode, title), false,
 			"Çırak Gönder (15dk)" if (mode == "online" and has_app) else "",
 			func(): if Sim.order_part(pid, 1, "apprentice"): _open_parts_modal(mode, title)
@@ -1303,119 +1779,169 @@ func _open_parts_modal(mode: String, title: String) -> void:
 		for up in GameState.s["usedParts"]:
 			var uid: String = up["uid"]
 			var pn: String = Catalog.PART_MAP[up["partId"]]["name"]
-			_add_row_card("Çıkma Sat: %s (%%%d)" % [pn, int(up["condition"])], "Parçacı Tarık çıkma parçaları iyi fiyata alır!", "Sat", func(): if Sim.sell_used_part(uid, 0.50): _open_parts_modal(mode, title))
+			_add_row_card(Loc.f("Çıkma Sat: %s (%%%d)", [pn, int(up["condition"])]), "Parçacı Tarık çıkma parçaları iyi fiyata alır!", "Sat", func(): if Sim.sell_used_part(uid, 0.50): _open_parts_modal(mode, title))
 
 func _open_heritage_modal() -> void:
 	var dogan: Dictionary = GameState.get_vehicle("veh_dogan_heritage")
 	var st: int = int(dogan.get("heritageStage", 0))
-	_open_modal("Dede Mirası 1994 Tofaş Doğan SLX (Aşama %d/6)" % st)
+	_open_modal(Loc.f("Dede Mirası — Aşama %d/6", [st]), "board", "car")
 	var dtex: Texture2D = _veh_thumb_tex("classic", "dogan_slx", st)
-	_add_row_card("1994 Tofaş Doğan SLX — Güncel Durum", "Restorasyon Aşaması: %d/6 | Kondisyon: %%%d | %s" % [st, int(dogan.get("condition", 12)), "Sürülebilir!" if st >= 5 else "Aşama 5 tamamlanınca yola çıkar!"], "", Callable(), false, "", Callable(), dtex)
+	_add_row_card("1994 Tofaş Doğan SLX — Güncel Durum", Loc.f("Restorasyon Aşaması: %d/6 | Kondisyon: %%%d | %s", [st, int(dogan.get("condition", 12)), "Sürülebilir!" if st >= 5 else "Aşama 5 tamamlanınca yola çıkar!"]), "", Callable(), false, "", Callable(), dtex)
 	for hs in Catalog.HERITAGE_STAGES:
 		var hst: int = int(hs["stage"])
 		var done: bool = hst <= st
 		var is_next: bool = hst == st + 1
 		var req := ""
 		for pid in hs["parts"].keys():
-			req += "%s (%d/%d) " % [Catalog.PART_MAP[pid]["name"], int(GameState.s["parts"].get(pid, 0)), int(hs["parts"][pid])]
-		_add_row_card("%s %s" % [hs["title"], "[TAMAMLANDI]" if done else ""], "Sv.%d | Enerji: %d | Parçalar: %s" % [int(hs["minLevel"]), int(hs["energyCost"]), req], "Restore Et!" if is_next else ("Bitti" if done else "Kilitli"), func(): if Sim.restore_heritage_next_stage(): _open_heritage_modal(), not is_next)
+			req += Loc.f("%s (%d/%d) ", [Catalog.PART_MAP[pid]["name"], int(GameState.s["parts"].get(pid, 0)), int(hs["parts"][pid])])
+		_add_row_card(Loc.f("%s %s", [hs["title"], "[TAMAMLANDI]" if done else ""]), Loc.f("Sv.%d | Enerji: %d | Parçalar: %s", [int(hs["minLevel"]), int(hs["energyCost"]), req]), "Restore Et!" if is_next else ("Bitti" if done else "Kilitli"), _restore_dogan.bind(st, str(hs["title"])), not is_next)
 
 func _open_kitchen_modal() -> void:
-	_open_modal("Ev Mutfağı — Yemek Pişir")
+	_open_modal("Ev Mutfağı", "board", "food")
 	for f in Catalog.FOODS:
 		if f["source"] != "recipe": continue
 		var fid: String = f["id"]
 		var ings := ""
 		for iid in f["ingredients"].keys():
-			ings += "%s (%d/%d) " % [Catalog.FOOD_MAP[iid]["name"], int(GameState.s["pantry"].get(iid, 0)), int(f["ingredients"][iid])]
-		_add_row_card("%s (+%d Enerji, +%d Tokluk)" % [f["name"], int(f["energy"]), int(f["hunger"])], "Cihaz: %s | Malzemeler: %s" % [str(f.get("appliance", "stove")), ings], "Pişir & Ye", func(): if Sim.cook_recipe(fid): _open_kitchen_modal())
+			ings += Loc.f("%s (%d/%d) ", [Catalog.FOOD_MAP[iid]["name"], int(GameState.s["pantry"].get(iid, 0)), int(f["ingredients"][iid])])
+		_add_row_card(Loc.f("%s (+%d Enerji, +%d Tokluk)", [f["name"], int(f["energy"]), int(f["hunger"])]), Loc.f("Cihaz: %s | Malzemeler: %s", [APPLIANCES.get(f.get("appliance", "stove"), "Ocak"), ings]), "Pişir & Ye", func(): if Sim.cook_recipe(fid): _open_kitchen_modal())
 
 func _open_food_shop(src: String, title: String) -> void:
-	_open_modal(title)
+	_open_modal(title, "board", "food")
 	for f in Catalog.FOODS:
 		if f["source"] != src: continue
 		var fid: String = f["id"]
-		_add_row_card("%s — %d TL" % [f["name"], int(f["price"])], "%s (+%d Enerji, +%d Tokluk)" % [f["description"], int(f["energy"]), int(f["hunger"])], "Satın Al", func(): Sim.buy_food(fid))
+		_add_row_card(Loc.f("%s — %d TL", [f["name"], int(f["price"])]), Loc.f("%s (+%d Enerji, +%d Tokluk)", [f["description"], int(f["energy"]), int(f["hunger"])]), "Satın Al", func(): Sim.buy_food(fid))
 
-func _open_shop_furniture_modal() -> void:
-	_open_modal("Dükkan Ekipmanları & Yükseltmeler")
+## tab: "tools" alet ve makineler, "jobs" iş listesi, "comfort" mobilya
+func _open_shop_furniture_modal(tab: String = "tools") -> void:
+	_open_modal("Dükkan Ekipmanı", "board", "tools")
+	_add_tabs([["tools", "Alet ve Makineler", "tools"], ["jobs", "İş Listesi", "wrench"], ["comfort", "Mobilya", "sofa"]], tab, _open_shop_furniture_modal)
+	if tab != "comfort": modal_body.add_child(WorkshopBoard.progress())
+	if tab == "jobs":
+		for sv in WorkshopBoard.sorted_jobs(): modal_body.add_child(WorkshopBoard.job_row(sv, _furniture_thumb))
+		return
 	for fu in Catalog.FURNITURE:
+		if Workshop.is_machine(fu) != (tab == "tools"): continue
 		var fid: String = fu["id"]
-		var owned: bool = GameState.s["ownedFurniture"].has(fid)
-		_add_row_card("%s (Sv.%d) — %d TL" % [fu["name"], int(fu["minLevel"]), int(fu["price"])], fu["description"], "Kurulu" if owned else "Satın Al", func(): if Sim.buy_furniture(fid, "store"): _open_shop_furniture_modal(), owned, "", Callable(), _furniture_thumb(fid))
+		var owned: bool = Workshop.owns(fid)
+		var coming: bool = GameState.s.get("cargoBoxes", []).any(func(cb: Dictionary) -> bool: return str(cb["itemId"]) == fid and not bool(cb["opened"]))
+		var level_ok: bool = int(GameState.s["level"]) >= int(fu["minLevel"])
+		var btn: String = "Kurulu" if owned else ("Kargoda" if coming else ("Satın Al" if level_ok else Loc.f("Seviye %d", [int(fu["minLevel"])])))
+		var buy := func(): if Sim.buy_furniture(fid, "store"): _open_shop_furniture_modal(tab)
+		var off: bool = owned or coming or not level_ok
+		if tab == "tools": WorkshopBoard.tool_card(modal_body, fu, _furniture_thumb(fid), btn, buy, off)
+		else: _add_row_card(Loc.f("%s — %d TL", [fu["name"], int(fu["price"])]), fu["description"], btn, buy, off, "", Callable(), _furniture_thumb(fid))
 
 func _open_home_items_modal(source: String = "store") -> void:
-	_open_modal("EvModa — Mobilya & Beyaz Eşya (%s)" % ("Online 2 Gün Kargo" if source == "online" else "Mağaza"))
+	_open_modal(Loc.f("%s — %s", ["Ceviz Mobilya & Kutup Beyaz Eşya", "2 gün kargo" if source == "online" else "Mağazadan teslim"]), "board", "sofa")
 	for hi in Catalog.HOME_ITEMS:
 		var hid: String = hi["id"]
 		var owned: bool = GameState.s["ownedHomeItems"].has(hid)
-		_add_row_card("%s — %d TL" % [hi["name"], int(hi["price"])], hi["description"], "Sahipsin" if owned else "Satın Al", func(): if Sim.buy_home_item(hid, source): _open_home_items_modal(source), owned, "", Callable(), Catalog.get_sprite(hid))
+		_add_row_card(Loc.f("%s — %d TL", [hi["name"], int(hi["price"])]), hi["description"], "Sahipsin" if owned else "Satın Al", func(): if Sim.buy_home_item(hid, source): _open_home_items_modal(source), owned, "", Callable(), Catalog.get_sprite(hid))
 
 func _open_apprentice_modal() -> void:
-	_open_modal("Sanayiİlan — Çırak Ekibi & İşe Alım")
+	_open_modal("Çırak Panosu", "board", "worker")
 	var hired: Array = GameState.s.get("apprentices", [])
 	if not hired.is_empty():
 		for ha in hired:
-			var htex: Texture2D = PixelArt.get_character_texture({"shirt": str(ha.get("shirtColor", "#3b6ea5")), "hair": str(ha.get("hairColor", "#2d241e")), "pants": "#26303d", "skin": "#ecc39e", "dir": "s", "frame": 0, "moving": false})
-			_add_row_card("[ÇALIŞIYOR] %s — Sv.%d" % [ha["name"], int(ha.get("level", 1))], "Moral: %%%d | Günlük Ücret: %d TL | Zeka:%d Zanaat:%d Hız:%d" % [int(ha.get("morale", 90)), int(ha["dailyWage"]), int(ha["intelligence"]), int(ha["craft"]), int(ha["speed"])], "Ekipte", Callable(), true, "", Callable(), htex)
-	for tpl in Catalog.APPRENTICE_POOL:
+			var htex: Texture2D = PersonArt.portrait(PersonArt.look_of(ha))
+			_add_row_card(Loc.f("[ÇALIŞIYOR] %s — Sv.%d", [ha["name"], int(ha.get("level", 1))]), Loc.f("Moral: %%%d | Günlük Ücret: %d TL | Zeka: %d | Zanaat: %d | Hız: %d", [int(ha.get("morale", 90)), int(ha["dailyWage"]), int(ha["intelligence"]), int(ha["craft"]), int(ha["speed"])]), "Ekipte", Callable(), true, "", Callable(), htex)
+	for tpl in Story.hireable():
 		var aid: String = tpl["id"]
 		var already := false
 		for ha in hired:
 			if str(ha["id"]) == aid: already = true; break
 		if already: continue
-		var atex: Texture2D = PixelArt.get_character_texture({"shirt": str(tpl.get("shirtColor", "#3b6ea5")), "hair": str(tpl.get("hairColor", "#2d241e")), "pants": "#26303d", "skin": "#ecc39e", "dir": "s", "frame": 0, "moving": false})
-		_add_row_card("%s — İşe Alım: %d TL (Günlük: %d TL)" % [tpl["name"], int(tpl["hireFee"]), int(tpl["dailyWage"])], "%s | Zeka:%d Zanaat:%d Hız:%d" % [tpl["bio"], int(tpl["intelligence"]), int(tpl["craft"]), int(tpl["speed"])], "İşe Al", func(): if Sim.hire_apprentice(aid): _open_apprentice_modal(), false, "", Callable(), atex)
+		var atex: Texture2D = PersonArt.portrait(PersonArt.look_of(tpl))
+		_add_row_card(Loc.f("%s — %d TL", [tpl["name"], int(tpl["hireFee"])]), Loc.f("%s | Günlük: %d TL | Zeka: %d | Zanaat: %d | Hız: %d", [tpl["bio"], int(tpl["dailyWage"]), int(tpl["intelligence"]), int(tpl["craft"]), int(tpl["speed"])]), "İşe Al", func(): if Sim.hire_apprentice(aid): _open_apprentice_modal(), false, "", Callable(), atex)
 
 func _open_otonet_modal() -> void:
-	_open_modal("OtoNet — Sıfır Araçlar & 90s/2000s Tuner Efsaneleri")
+	_open_modal("OtoNet — Sıfır araçlar", "board", "car")
 	for m in Catalog.CAR_MODELS:
 		var mid: String = m["id"]
 		var cols: Array = m.get("colors", ["#ffffff"])
 		var c0: String = str(cols[0]) if not cols.is_empty() else ""
-		var c1: String = str(cols[1]) if cols.size() > 1 else c0
-		var vtex: Texture2D = _veh_thumb_tex(str(m["category"]), mid, -1)
+		var vtex: Texture2D = _veh_thumb_tex(str(m["category"]), mid, -1, c0)
 		_add_row_card(
-			"%s — %d TL" % [m["name"], int(m["newPrice"])],
-			"%s | Hız: %d | Kategori: %s | (%d Renk Seçeneği)" % [m["description"], int(m["maxSpeed"]), m["category"], cols.size()],
+			Loc.f("%s — %d TL", [m["name"], int(m["newPrice"])]),
+			Loc.f("%s | Son hız: %d km/s | Kategori: %s", [m["description"], int(float(m["maxSpeed"]) * CarPhysics.KMH), m["category"]]),
 			"Satın Al", func(): Sim.buy_car_new(mid, c0),
 			false,
-			"Farklı Renk Al" if cols.size() > 1 else "",
-			func(): Sim.buy_car_new(mid, c1),
-			vtex, _veh_tint(c0)
+			"Test Sürüşü (2 dk)",
+			func(): _close_modal(); GameState.start_test_drive(mid, c0, 100.0, str(m["name"])),
+			vtex
 		)
 
 func _open_used_cars_modal() -> void:
-	_open_modal("Sanayi İkinci El Oto Pazarı")
+	_open_modal("İkinci El Oto Pazarı", "board", "car")
 	for l in GameState.s["usedMarket"]:
 		var lid: String = l["id"]
-		var m: Dictionary = Catalog.CAR_MODEL_MAP.get(l["modelId"], {})
-		var vtex: Texture2D = _veh_thumb_tex(str(m.get("category", "sedan")), str(l["modelId"]), -1)
-		_add_row_card("%s (%%%d Kondisyon) — %d TL" % [l["name"], int(l["condition"]), int(l["price"])], "%d km | %s" % [int(l["km"]), l["sellerNote"]], "Satın Al", func(): if Sim.buy_used_car(lid): _open_used_cars_modal(), false, "", Callable(), vtex, _veh_tint(str(l.get("color", ""))))
+		var mid: String = str(l["modelId"])
+		var lcol: String = str(l.get("color", ""))
+		var lcond: float = float(l.get("condition", 75.0))
+		var lname: String = str(l.get("name", ""))
+		var m: Dictionary = Catalog.CAR_MODEL_MAP.get(mid, {})
+		var vtex: Texture2D = _veh_thumb_tex(str(m.get("category", "sedan")), mid, -1, lcol)
+		_add_row_card(
+			Loc.f("%s (%%%d Kondisyon) — %d TL", [lname, int(lcond), int(l["price"])]),
+			Loc.f("%d km | %s", [int(l["km"]), l["sellerNote"]]),
+			"Satın Al", func(): if Sim.buy_used_car(lid): _open_used_cars_modal(),
+			false,
+			"Test Sürüşü (2 dk)",
+			func(): _close_modal(); GameState.start_test_drive(mid, lcol, lcond, lname),
+			vtex
+		)
 
 func _open_market_demand_modal() -> void:
-	_open_modal("KoçVadisi Araç Piyasası & Talep")
+	_open_modal("Araç Piyasası — Bugünkü talep", "board", "chart")
 	for cat in GameState.s["carDemand"].keys():
 		var mult: float = float(GameState.s["carDemand"][cat])
 		var lbl: String = str(Catalog.CAR_CATEGORY_LABELS.get(cat, cat))
 		var status := "PATLAMA!" if mult >= 1.25 else ("Düşük" if mult <= 0.8 else "Normal")
-		_add_row_card("%s: x%.2f (%s)" % [lbl, mult, status], "Talep katsayısı 2 günde bir ve mevsime göre değişir.", "", Callable())
+		_add_row_card(Loc.f("%s: x%.2f (%s)", [lbl, mult, status]), "Talep katsayısı 2 günde bir ve mevsime göre değişir.", "", Callable())
 
 func _open_business_modal(focus_slot_id: String) -> void:
-	_open_modal("Kiralık / Satılık Ticari İşletmeler & Konum Uyumu")
+	Business.ensure()
+	var slot: Dictionary = Business.by_id(focus_slot_id)
+	if slot.is_empty(): _open_business_list(); return
+	var st: String = str(slot["status"])
+	_open_modal(Loc.f("%s — %s", [Loc.t(slot["name"]), Catalog.get_district_name(slot["district"])]), "board", "shop")
+	var again := _open_business_modal.bind(focus_slot_id)
+	if st == "vacant":
+		_add_row_card(Loc.f("%s — %s", [slot["name"], SLOT_STATES[st]]), Loc.f("Günlük Kira: %d TL | Satın Alma: %d TL", [int(slot["dailyRent"]), int(slot["buyPrice"])]), "", Callable(), false, "", Callable(), UiKit.icon_tex("shop"))
+		BusinessBoard.vacant(modal_body, slot, {"rent": func(type: String, buy: bool): if Sim.rent_or_buy_business(focus_slot_id, type, buy): again.call()})
+	elif Business.is_mine(slot):
+		BusinessBoard.mine(modal_body, slot, {
+			"shift": _work_shift.bind(focus_slot_id),
+			"fix": _fix_business.bind(focus_slot_id),
+			"pay_fix": func(): if Business.fix(slot, true): again.call(),
+			"stock": func(): if Business.restock(slot): again.call(),
+			"staff": func(): Business.toggle_staff(slot); again.call(),
+			"close": func(): Business.close(slot); again.call()})
+	else: _add_row_card(Loc.f("%s — %s", [str(slot.get("aiName", slot["name"])), SLOT_STATES.get(st, st)]), "Burayı başkası işletiyor. Boşalırsa tabelası değişir.", "", Callable(), false, "", Callable(), UiKit.icon_tex("shop"))
+
+func _open_business_list() -> void:
+	_open_modal("Kiralık ve Satılık Dükkanlar", "board", "shop")
 	for slot in GameState.s["businesses"]:
-		if focus_slot_id != "" and slot["id"] != focus_slot_id: continue
-		var sid: String = slot["id"]
-		var st: String = str(slot["status"])
-		var dist: String = str(slot["district"])
-		_add_row_card("%s (%s) — Durum: %s" % [slot["name"], Catalog.get_district_name(dist), st], "Günlük Kira: %d TL | Satın Alma: %d TL" % [int(slot["dailyRent"]), int(slot["buyPrice"])], "", Callable())
-		if st == "vacant":
-			for bt in Catalog.BUSINESS_TYPE_INFO.keys():
-				var bi: Dictionary = Catalog.BUSINESS_TYPE_INFO[bt]
-				var syn: float = float(bi["synergy"].get(dist, 1.0))
-				var syn_txt := "MÜKEMMEL UYUM (x%.2f)" % syn if syn >= 1.2 else ("DÜŞÜK UYUM (x%.2f)" % syn if syn <= 0.6 else "Orta Uyum (x%.2f)" % syn)
-				var btype: String = bt
-				_add_row_card("  -> %s | %s" % [bi["name"], syn_txt], "Kurulum: %d TL | %s" % [int(bi["setupCost"]), bi["desc"]], "Kirala", func(): if Sim.rent_or_buy_business(sid, btype, false): _open_business_modal(focus_slot_id), false, "Satın Al", func(): if Sim.rent_or_buy_business(sid, btype, true): _open_business_modal(focus_slot_id))
+		_add_row_card(Loc.f("%s (%s) — %s", [slot["name"], Catalog.get_district_name(slot["district"]), SLOT_STATES.get(slot["status"], slot["status"])]), Loc.f("Günlük Kira: %d TL | Satın Alma: %d TL", [int(slot["dailyRent"]), int(slot["buyPrice"])]), "Bak", _open_business_modal.bind(str(slot["id"])), false, "", Callable(), UiKit.icon_tex("shop"))
+
+## Mesai: dükkanın mini oyunu oynanır, puan kasaya ve itibara yazılır.
+func _work_shift(sid: String) -> void:
+	var b := Business.by_id(sid)
+	var why := Business.shift_block(b)
+	if why != "": GameState.notify(why, "warn"); return
+	modal_overlay.visible = false
+	_play(MiniGames.pick_from("biz_" + str(b["businessType"]), Business.kind(b)["games"]), Business.kind(b)["work"], func(_q):
+		Business.work(b, minigame.scene.score)
+		_open_business_modal(sid), true)
+
+func _fix_business(sid: String) -> void:
+	var b := Business.by_id(sid)
+	modal_overlay.visible = false
+	_play(Business.kind(b)["fix"], Business.kind(b)["trouble"], func(_q):
+		Business.fix(b, false)
+		_open_business_modal(sid))
 
 func _open_vinyl_studio_modal(veh_uid: String = "") -> void:
 	var vehicles: Array = GameState.s.get("vehicles", [])
@@ -1424,19 +1950,10 @@ func _open_vinyl_studio_modal(veh_uid: String = "") -> void:
 		return
 	var v: Dictionary = GameState.get_vehicle(veh_uid) if veh_uid != "" else GameState.get_active_vehicle()
 	if v.is_empty(): v = vehicles[0]
-	_open_modal("Katmanlı Vinil & Kaplama Stüdyosu — %s" % str(v["name"]))
-	if vehicles.size() > 1:
-		var vrow := HBoxContainer.new()
-		vrow.add_theme_constant_override("separation", 6)
-		modal_body.add_child(vrow)
-		for veh in vehicles:
-			var uid: String = str(veh["uid"])
-			var vb := Button.new()
-			vb.text = ("★ " if uid == str(v["uid"]) else "") + str(veh["name"])
-			vb.pressed.connect(func(): _open_vinyl_studio_modal(uid))
-			vrow.add_child(vb)
+	_open_modal(Loc.f("Vinil Stüdyosu — %s", [v["name"]]), "board", "paint")
+	_add_vehicle_picker(vehicles, str(v["uid"]), _open_vinyl_studio_modal)
 	var studio := VinylStudioWidget.new()
-	studio.custom_minimum_size = Vector2(760, 440)
+	studio.custom_minimum_size = Vector2(820, 500)
 	modal_body.add_child(studio)
 	studio.setup(v)
 
@@ -1445,26 +1962,17 @@ func _open_tuner_modal(kind: String, title: String, veh_uid: String = "") -> voi
 	if vehicles.is_empty(): return
 	var v: Dictionary = GameState.get_vehicle(veh_uid) if veh_uid != "" else GameState.get_active_vehicle()
 	if v.is_empty(): v = vehicles[0]
-	_open_modal("%s — %s" % [title, str(v["name"])])
-	if vehicles.size() > 1:
-		var vrow := HBoxContainer.new()
-		vrow.add_theme_constant_override("separation", 6)
-		modal_body.add_child(vrow)
-		for veh in vehicles:
-			var uid: String = str(veh["uid"])
-			var vb := Button.new()
-			vb.text = ("★ " if uid == str(v["uid"]) else "") + str(veh["name"])
-			vb.pressed.connect(func(): _open_tuner_modal(kind, title, uid))
-			vrow.add_child(vb)
+	_open_modal(Loc.t(title), "board", {"paint": "paint", "body": "car", "neon": "neon"}.get(kind, "turbo"))
+	_add_note(Loc.f("Seçili araç: %s", [v["name"]]))
+	_add_vehicle_picker(vehicles, str(v["uid"]), func(uid): _open_tuner_modal(kind, title, uid))
 	if kind == "paint":
-		var vtex: Texture2D = _veh_thumb_tex(str(v["category"]), str(v["modelId"]), int(v.get("heritageStage", -1)))
-		var pcol: String = str(v.get("tunerMods", {}).get("paintColor", v.get("color", "")))
+		var vtex: Texture2D = PixelArt.vehicle_tex(v, true)
 		_add_row_card(
 			"Katmanlı Vinil & Özel Kaplama Stüdyosu",
 			"Aracının üzerine katman katman şerit, alev, tribal, yıldız, karbon kaput tasarla (konum, ölçek, açı, renk)!",
 			"Vinil Stüdyosunu Aç!",
 			func(): _open_vinyl_studio_modal(str(v["uid"])),
-			false, "", Callable(), vtex, _veh_tint(pcol)
+			false, "", Callable(), vtex
 		)
 	var list: Array = Catalog.TUNER_PAINT_CATALOG if kind == "paint" else (Catalog.TUNER_BODY_CATALOG if kind == "body" else (Catalog.TUNER_NEON_CATALOG if kind == "neon" else Catalog.TUNER_ENGINE_CATALOG))
 	for item in list:
@@ -1473,7 +1981,7 @@ func _open_tuner_modal(kind: String, title: String, veh_uid: String = "") -> voi
 			itex = _make_swatch_tex(str(item["color"]), str(item.get("stripe", "")) if item.get("stripe", null) != null else "")
 		elif kind == "neon" and str(item.get("key", "")) == "underglow":
 			itex = _make_swatch_tex(str(item["value"]))
-		_add_row_card("%s — %d TL" % [item["name"], int(item["price"])], "%s (Araç: %s)" % [item["desc"], v["name"]], "Uygula", func():
+		_add_row_card(Loc.f("%s — %d TL", [item["name"], int(item["price"])]), Loc.f("%s (Araç: %s)", [item["desc"], v["name"]]), "Uygula", func():
 			if int(GameState.s["money"]) < int(item["price"]): GameState.notify("Yetersiz bakiye!", "bad"); return
 			GameState.s["money"] = int(GameState.s["money"]) - int(item["price"])
 			if not v.has("tunerMods"): v["tunerMods"] = {}
@@ -1489,87 +1997,91 @@ func _open_tuner_modal(kind: String, title: String, veh_uid: String = "") -> voi
 				v["accel"] = float(v["accel"]) + float(item.get("accel", 0))
 			RetroAudio.wrench()
 			GameState.save_game()
-			GameState.notify("%s aracına uygulandı!" % item["name"], "good")
+			GameState.notify(Loc.f("%s aracına uygulandı!", [item["name"]]), "good")
 			GameState.state_changed.emit()
 			_open_tuner_modal(kind, title, str(v["uid"]))
 		, false, "", Callable(), itex)
 
-func _open_barber_modal() -> void:
-	_open_modal("Berber Salih — Saç, Renk & Sakal")
-	for hs in Catalog.BARBER_HAIR_STYLES:
-		_add_row_card("Saç: %s — %d TL" % [hs["name"], int(hs["price"])], "", "Uygula", func():
-			if int(GameState.s["money"]) >= int(hs["price"]):
-				GameState.s["money"] = int(GameState.s["money"]) - int(hs["price"])
-				GameState.s["appearance"]["hairStyle"] = hs["id"]
-				GameState.s["appearance"]["hatStyle"] = "none"
-				RetroAudio.cash(); GameState.notify("Yeni saç stilin harika oldu!", "good"); GameState.state_changed.emit()
-		)
-	for bd in Catalog.BARBER_BEARD_STYLES:
-		_add_row_card("Sakal: %s — %d TL" % [bd["name"], int(bd["price"])], "", "Uygula", func():
-			if int(GameState.s["money"]) >= int(bd["price"]):
-				GameState.s["money"] = int(GameState.s["money"]) - int(bd["price"])
-				GameState.s["appearance"]["beardStyle"] = bd["id"]
-				RetroAudio.cash(); GameState.notify("Sakal tıraşın tamam!", "good"); GameState.state_changed.emit()
-		)
-	for hc in Catalog.BARBER_HAIR_COLORS:
-		_add_row_card("Saç Rengi: %s — 140 TL" % hc["name"], "Anında saç rengin boyanır.", "Boya", func():
-			if int(GameState.s["money"]) >= 140:
-				GameState.s["money"] = int(GameState.s["money"]) - 140
-				GameState.s["appearance"]["hairColor"] = hc["color"]
-				RetroAudio.cash(); GameState.notify("Saç rengin %s oldu!" % hc["name"], "good"); GameState.state_changed.emit()
-		)
+func _open_trophy_modal() -> void:
+	_open_modal("Kupa rafı — Dükkanın gururu", "board", "trophy")
+	var v := TrophyShelfView.new()
+	modal_body.add_child(v)
+	v.setup()
 
-func _open_clothes_modal() -> void:
-	_open_modal("Kıyafet Butiği")
-	for cl in Catalog.CLOTHES_CATALOG:
-		_add_row_card("%s — %d TL" % [cl["name"], int(cl["price"])], cl["desc"], "Giy / Al", func():
-			if int(GameState.s["money"]) >= int(cl["price"]):
-				GameState.s["money"] = int(GameState.s["money"]) - int(cl["price"])
-				GameState.s["appearance"]["shirtColor"] = cl["shirt"]
-				GameState.s["appearance"]["pantsColor"] = cl["pants"]
-				GameState.s["appearance"]["hatStyle"] = cl["hat"]
-				RetroAudio.cash(); GameState.notify("%s giyildi!" % cl["name"], "good"); GameState.state_changed.emit()
-		)
-
-func _open_shoes_modal() -> void:
-	_open_modal("Ayakkabı Dükkanı")
-	for sh in Catalog.SHOES_CATALOG:
-		_add_row_card("%s — %d TL" % [sh["name"], int(sh["price"])], sh["desc"], "Giy / Al", func():
-			if int(GameState.s["money"]) >= int(sh["price"]):
-				GameState.s["money"] = int(GameState.s["money"]) - int(sh["price"])
-				GameState.s["appearance"]["shoeColor"] = sh["color"]
-				GameState.s["appearance"]["walkSpeedBonus"] = int(sh["speedBonus"])
-				RetroAudio.cash(); GameState.notify("%s giyildi! Yürüme hızı +%d" % [sh["name"], int(sh["speedBonus"])], "good"); GameState.state_changed.emit()
-		)
+## Görünüm ekranı: berber, giyim, ayakkabı, ayna ve kariyer başlangıcı.
+func _open_look_modal(mode: String) -> void:
+	_open_modal({"barber": "Ustura Salih — Saç ve sakal", "clothes": "Seda Moda — Kıyafetler", "shoes": "Taban Kundura — Ayakkabılar", "mirror": "Ayna — Dolabın", "create": "Yeni kariyer — Sen nasıl birisin?"}[mode], "board", {"barber": "scissors", "shoes": "shoe"}.get(mode, "shirt"))
+	var st := LookStudio.new()
+	modal_body.add_child(st)
+	st.setup(mode)
+	st.bought.connect(func(msg: String): GameState.notify(msg, "good"))
+	st.closed.connect(_close_modal)
 
 func _open_junk_dealer_modal() -> void:
-	_open_modal("Hurdacı Rıza — Çıkma Parça Alım & Satım")
+	_open_modal("Rıza Hurda — Çıkma parça alım satım", "board", "scrap")
 	for up in GameState.s.get("usedParts", []):
 		var uid: String = up["uid"]
 		var pn: String = Catalog.PART_MAP[up["partId"]]["name"]
-		_add_row_card("Çantandan Sat: %s (%%%d)" % [pn, int(up["condition"])], "Hurdacı Rıza nakit alır.", "Sat", func(): if Sim.sell_used_part(uid, 0.42): _open_junk_dealer_modal())
+		_add_row_card(Loc.f("Çantandan Sat: %s (%%%d)", [pn, int(up["condition"])]), "Hurdacı Rıza nakit alır.", "Sat", func(): if Sim.sell_used_part(uid, 0.42): _open_junk_dealer_modal())
 	for item in GameState.s.get("junkDealerStock", []):
 		var p: Dictionary = Catalog.PART_MAP[item["partId"]]
-		_add_row_card("Satın Al: %s (%%%d) — %d TL" % [p["name"], int(item["condition"]), int(item["price"])], "", "Al", func():
+		_add_row_card(Loc.f("Satın Al: %s (%%%d) — %d TL", [p["name"], int(item["condition"]), int(item["price"])]), "", "Al", func():
 			if int(GameState.s["money"]) >= int(item["price"]):
 				GameState.s["money"] = int(GameState.s["money"]) - int(item["price"])
 				GameState.s["parts"][item["partId"]] = int(GameState.s["parts"].get(item["partId"], 0)) + 1
-				RetroAudio.cash(); GameState.notify("%s alındı!" % p["name"], "good"); GameState.state_changed.emit()
+				RetroAudio.cash(); GameState.notify(Loc.f("%s alındı!", [p["name"]]), "good"); GameState.state_changed.emit()
 		)
 
 func _open_rival_prices(key: String, title: String) -> void:
-	_open_modal(title)
+	_open_modal(title, "board", "report")
 	var rp: Dictionary = GameState.s["rivalPrices"][key]
 	for sv in Catalog.SERVICES:
 		var sid: String = sv["id"]
-		_add_row_card("%s: %d TL" % [sv["name"], int(rp.get(sid, sv["marketPrice"]))], "Senin fiyatın: %d TL" % int(GameState.s["servicePrices"].get(sid, sv["marketPrice"])), "", Callable())
+		_add_row_card(Loc.f("%s: %d TL", [sv["name"], int(rp.get(sid, sv["marketPrice"]))]), Loc.f("Senin fiyatın: %d TL", [int(GameState.s["servicePrices"].get(sid, sv["marketPrice"]))]), "", Callable())
 
 func _open_npc_modal(npc: Dictionary) -> void:
 	if modal_overlay.visible:
 		modal_overlay.visible = false
 	_set_paused(true)
 	RetroAudio.click()
+	var b := Story.for_npc(str(npc["id"]), str(GameState.s["currentScene"]))
+	if not b.is_empty(): play_story(b); return
 	dialogue_box.open_npc(npc, "chat")
+
+# --- Hikaye ------------------------------------------------------------------
+var _story_wait: float = 0.0
+var _race_asked: String = ""   ## yarım kalan final bu ziyarette soruldu mu
+
+func play_story(b: Dictionary) -> void:
+	_set_paused(true)
+	world_stage.gather_cast(b)
+	world_stage.player.scene_lift = 78.0   # kişiler konuşma kutusunun üstünde kalsın
+	story_scene.play(b)
+
+## Oyuncu serbestken bölgenin hikaye sahnesi varsa kendiliğinden başlar.
+func _story_tick(delta: float) -> void:
+	if world_stage == null or GameState.s.is_empty() or story_scene.visible: return
+	var scene: String = str(GameState.s["currentScene"])
+	if scene != Story.VALLEY: _race_asked = ""
+	if GameState.time_paused or title_overlay.visible or modal_overlay.visible or android_phone.visible or Underground.is_racing() or world_stage.arrange_mode or Juice.fade_alpha > 0.05: _story_wait = 0.0; return
+	_story_wait += delta
+	if _story_wait < 0.7: return
+	_story_wait = 0.4
+	var b := Story.for_scene(scene)
+	if not b.is_empty(): play_story(b); return
+	if scene == Story.VALLEY and _race_asked == "" and Story.race_waiting() and Story.race_hour() and str(GameState.s["drivingVehicleUid"]) == Story.DOGAN: _ask_story_race()
+
+func _ask_story_race() -> void:
+	_race_asked = "asked"
+	_open_modal("Büyük Gece Yarışı — Sisli Viraj", "dark", "flag")
+	_add_row_card("Herkes çizgide seni bekliyor", Loc.f("%d tur | Rakipler: %s", [3, ", ".join(Story.GRID.map(func(r: Dictionary) -> String: return Loc.t(r["name"])))]), "Yarışı Başlat", func(): _close_modal(); world_stage.start_story_race())
+
+func _on_story_finished(b: Dictionary) -> void:
+	_set_paused(false)
+	_story_wait = 0.0
+	world_stage.story_cast.clear()
+	world_stage.player.scene_lift = 0.0
+	if b.get("race", false): world_stage.start_story_race()
 
 func _open_underground_hub(tab: String = "dyno") -> void:
 	var v: Dictionary = GameState.get_active_vehicle()
@@ -1577,79 +2089,102 @@ func _open_underground_hub(tab: String = "dyno") -> void:
 		v = GameState.s["vehicles"][0]
 	var stars: float = Underground.calc_visual_rating(v)
 	var respect: int = Underground.get_respect()
-	_open_modal("Underground Hub — Saygı: %d | Görsel: %.1f★ (%s)" % [respect, stars, v.get("name", "-")])
+	_open_modal(Loc.f("Yeraltı — %s", [v.get("name", "-")]), "dark", "flame")
+	var stat := UiKit.row(6)
+	modal_body.add_child(stat)
+	stat.add_child(UiKit.tag(Loc.f("Saygı: %d", [respect]), "pink")); stat.add_child(UiKit.tag(Loc.f("Görünüm: %.1f★", [stars]), "blue"))
 
-	# Tabs row
-	var tabs := HBoxContainer.new()
-	tabs.add_theme_constant_override("separation", 6)
-	modal_body.add_child(tabs)
-	for tp in [["dyno", "SLRR Motor & Dyno"], ["mag", "NFSU2 Görsel & Dergi (%.1f★)" % stars], ["crews", "Juiced Çeteler & Ruhsatına"]]:
-		var tb := Button.new()
-		tb.text = tp[1]
-		var tid: String = tp[0]
-		if tid == tab:
-			tb.add_theme_stylebox_override("normal", _stardew_box(Color("#4c9c56"), Color("#1f4d25"), 6, 6))
-			tb.add_theme_color_override("font_color", Color.WHITE)
-		tb.pressed.connect(func(): _open_underground_hub(tid))
-		tabs.add_child(tb)
+	_add_tabs([["dyno", "Motor & Dyno", "engine"], ["mag", "Görünüm & Dergi", "mag"], ["league", "Lig", "trophy"], ["track", "Pist", "track"], ["crews", "Ekipler", "flame"]], tab, _open_underground_hub)
 
 	if tab == "dyno":
 		var tun: Dictionary = Underground.ensure_tuning(v)
 		var stats: Dictionary = Underground.calc_dyno(v)
 		var graph := DynoGraphWidget.new()
-		graph.custom_minimum_size = Vector2(720, 145)
+		graph.custom_minimum_size = Vector2(720, 176)
 		graph.peak_hp = float(stats["hp"])
 		graph.peak_nm = float(stats["torque"])
 		modal_body.add_child(graph)
 
 		_add_row_card(
-			"Dyno Ölçümü: %d HP | %d Nm | 0-100: %.1fs | Max: %d km/h" % [int(stats["hp"]), int(stats["torque"]), float(stats["zeroTo100"]), int(stats["topKmh"])],
-			"Turbo Basıncı: %.0f PSI | ECU Haritası: x%.2f | Dişli Oranı: %.2f" % [float(tun["boostPsi"]), float(tun["ecuMap"]), float(tun["gearRatio"])],
-			"DYNO TESTİ BAŞLAT!",
+			Loc.f("Dyno — %d HP, %d Nm", [int(stats["hp"]), int(stats["torque"])]),
+			Loc.f("0-100: %.1f sn | Son hız: %d km/s | Turbo: %.0f PSI | Beyin: ×%.2f | Dişli: %.2f", [float(stats["zeroTo100"]), int(stats["topKmh"]), float(tun["boostPsi"]), float(tun["ecuMap"]), float(tun["gearRatio"])]),
+			"Dyno testi",
 			func():
 				var st2 := Underground.calc_dyno(v)
 				graph.run_test(float(st2["hp"]), float(st2["torque"]))
 				if world_stage: world_stage.trigger_dyno_animation()
 		)
-		_add_row_card("Turbo Basıncı (Boost PSI: %.0f)" % float(tun["boostPsi"]), "Daha yüksek PSI = daha fazla beygir gücü!", "-2 PSI", func(): tun["boostPsi"] = maxf(0.0, float(tun["boostPsi"]) - 2.0); _open_underground_hub("dyno"), false, "+2 PSI", func(): tun["boostPsi"] = minf(24.0, float(tun["boostPsi"]) + 2.0); _open_underground_hub("dyno"))
-		_add_row_card("ECU Yakıt/Avans Haritası (x%.2f)" % float(tun["ecuMap"]), "Agresif harita motor gücünü artırır.", "-0.05", func(): tun["ecuMap"] = maxf(0.90, float(tun["ecuMap"]) - 0.05); _open_underground_hub("dyno"), false, "+0.05", func(): tun["ecuMap"] = minf(1.25, float(tun["ecuMap"]) + 0.05); _open_underground_hub("dyno"))
-		_add_row_card("Şanzıman Son Dişli (%.2f)" % float(tun["gearRatio"]), "Düşük oran = Yüksek son hız | Yüksek oran = Çabuk kalkış", "Uzun (-0.05)", func(): tun["gearRatio"] = maxf(0.85, float(tun["gearRatio"]) - 0.05); _open_underground_hub("dyno"), false, "Kısa (+0.05)", func(): tun["gearRatio"] = minf(1.20, float(tun["gearRatio"]) + 0.05); _open_underground_hub("dyno"))
+		_add_row_card(Loc.f("Turbo basıncı — %.0f PSI", [float(tun["boostPsi"])]), "Basınç arttıkça beygir artar.", "-2 PSI", func(): tun["boostPsi"] = maxf(0.0, float(tun["boostPsi"]) - 2.0); _open_underground_hub("dyno"), false, "+2 PSI", func(): tun["boostPsi"] = minf(24.0, float(tun["boostPsi"]) + 2.0); _open_underground_hub("dyno"))
+		_add_row_card(Loc.f("Motor beyni — ×%.2f", [float(tun["ecuMap"])]), "Sert ayar gücü artırır.", "-0.05", func(): tun["ecuMap"] = maxf(0.90, float(tun["ecuMap"]) - 0.05); _open_underground_hub("dyno"), false, "+0.05", func(): tun["ecuMap"] = minf(1.25, float(tun["ecuMap"]) + 0.05); _open_underground_hub("dyno"))
+		_add_row_card(Loc.f("Son dişli — %.2f", [float(tun["gearRatio"])]), "Düşük oran son hızı, yüksek oran kalkışı iyileştirir.", "Uzun (-0.05)", func(): tun["gearRatio"] = maxf(0.85, float(tun["gearRatio"]) - 0.05); _open_underground_hub("dyno"), false, "Kısa (+0.05)", func(): tun["gearRatio"] = minf(1.20, float(tun["gearRatio"]) + 0.05); _open_underground_hub("dyno"))
 
 		for sp in Underground.SLRR_PARTS:
 			var pid: String = sp["id"]
 			var installed: bool = tun.get("parts", []).has(pid)
-			_add_row_card("%s (+%d HP) — %d TL" % [sp["name"], int(sp["hp"]), int(sp["price"])], sp["desc"], "Takılı" if installed else "Satın Al & Tak", func(): if Underground.install_slrr_part(v, pid): _open_underground_hub("dyno"), installed)
+			_add_row_card(Loc.f("%s (+%d HP) — %d TL", [sp["name"], int(sp["hp"]), Economy.cost(sp["price"])]), sp["desc"], "Takılı" if installed else "Satın Al & Tak", func(): if Underground.install_slrr_part(v, pid): _open_underground_hub("dyno"), installed)
 
 	elif tab == "mag":
-		_add_row_card("Aktif Araç Görsel Puanı: %.1f★ / 10.0★" % stars, "Sanayi'deki 4 Tuner Atölyesinden (Boya, Bodykit, Neon, Motor) parça ekleyerek yıldız puanını yükselt!", "", Callable())
+		_add_row_card(Loc.f("Görünüm puanı — %.1f★ / 10★", [stars]), "Sanayideki boya, kaporta, neon ve motor atölyelerinden parça taktıkça puan yükselir.", "", Callable())
 		var flags: Dictionary = GameState.s["scenarioFlags"]
 		for mag in Underground.MAGAZINES:
 			var mid: String = mag["id"]
 			var done: bool = bool(flags.get("done_" + mid, false))
-			_add_row_card("%s (Min %.1f★) %s" % [mag["title"], float(mag["min_stars"]), "[ÇEKİLDİ]" if done else ""], "%s | Ödül: +%d TL, +%d Saygı" % [mag["desc"], int(mag["reward_money"]), int(mag["reward_respect"])], "Çekildi" if done else "Kapak Çek!", func(): if Underground.shoot_magazine_cover(mid, v): _open_underground_hub("mag"), done)
+			_add_row_card(Loc.f("%s (Min %.1f★) %s", [mag["title"], float(mag["min_stars"]), "[ÇEKİLDİ]" if done else ""]), Loc.f("%s | Ödül: +%d TL, +%d Saygı", [mag["desc"], Economy.earn(mag["reward_money"]), int(mag["reward_respect"])]), "Çekildi" if done else "Kapak Çek!", func(): if Underground.shoot_magazine_cover(mid, v): _open_underground_hub("mag"), done)
+
+	elif tab == "league": _fill_league(StreetLeague.state())
+	elif tab == "track":
+		_add_row_card("Sarıkum Mili", Loc.f("%s %s", [DesertMile.when_text() if DesertMile.road_open() else Loc.t(DesertMile.closed_text()), Loc.t("Davetlisin.") if DesertMile.invited() else Loc.t("Davetiye: Gece Ligi'nde ilk üç.")]), "Çöle git", func(): _close_modal(); SceneRouter.fast_travel(DesertMile.SCENE), not DesertMile.road_open(), "", Callable(), UiKit.icon_tex("desert"))
+		_add_row_card("KoçVadisi Pisti", TrackBoard.date_line(), "Piste git", func(): _close_modal(); SceneRouter.fast_travel(TrackDay.SCENE), false, "", Callable(), UiKit.icon_tex("track"))
+		for mid in MotorLeague.IDS:
+			var there: String = MotorLeague.STRIP if mid == "prodrag" else TrackDay.SCENE
+			_add_row_card(Loc.f("%s — %s", [MotorLeague.SERIES[mid]["name"], MotorLeague.CLASSES[MotorLeague.tier_of(mid)]]), Loc.f("Ayak %d/%d, sezonda %d. sıradasın. %s", [int(MotorLeague.state(mid)["round"]) + 1, int(MotorLeague.SERIES[mid]["rounds"]), MotorLeague.my_place(mid), MotorLeague.date_text(mid)]),
+				"Piste git", func(): _close_modal(); SceneRouter.fast_travel(there), false, "", Callable(), UiKit.icon_tex(str(MotorLeague.SERIES[mid]["icon"])))
+		for t in range(TrackDay.CUPS.size()):
+			var cup: Dictionary = TrackDay.CUPS[t]
+			_add_row_card(Loc.f("%s%s", [cup["name"], " [KAZANILDI]" if TrackDay.wins(t) > 0 else ""]), Loc.f("%s\nGiriş: %d TL | Birincilik: %d TL | Etap: %d", [cup["desc"], Economy.cost(cup["entry"]), Economy.earn(cup["prizes"][0]), cup["events"].size()]), "", Callable(), false, "", Callable(), UiKit.icon_tex(str(cup["badge"]) if TrackDay.is_open_tier(t) else "lock"))
 
 	elif tab == "crews":
-		_add_row_card("Sokak Saygınlığın (Respect): %d" % respect, "Çeteleri yenerek ve dergi kapağı çekerek saygı kazan. Yeterli saygıda RUHSATINA (Pink Slip) yarış açılır!", "", Callable())
+		_add_row_card(Loc.f("Sokak saygınlığın — %d", [respect]), "Ekipleri yenerek ve dergi kapağı çekerek saygı kazan. Yeterli saygıda ruhsatına yarış açılır.", "", Callable())
 		for c in Underground.CREWS:
 			var locked: bool = respect < int(c["min_respect"])
 			var can_ps: bool = respect >= int(c["pink_slip_respect"])
 			var bet: int = int(c["bet_min"])
+			var blocked: String = Underground.crew_block_reason(c, false)
 			var crew_ref: Dictionary = c
-			var btex: Texture2D = _veh_thumb_tex("tuner", str(c["car_model"]), -1)
+			var btex: Texture2D = _veh_thumb_tex("tuner", str(c["car_model"]), -1, str(c.get("color", "")))
 			_add_row_card(
-				"%s — Patron: %s" % [c["name"], c["boss"]],
-				"%s | Min Saygı: %d | Ruhsatına: %d Saygı" % [c["desc"], int(c["min_respect"]), int(c["pink_slip_respect"])],
-				"Kilitli" if locked else "Bahis (%d TL)" % bet,
+				Loc.f("%s — Patron: %s", [c["name"], c["boss"]]),
+				Loc.f("%s | Gereken saygı: %d | Ruhsatına: %d%s", [c["desc"], int(c["min_respect"]), int(c["pink_slip_respect"]), "\n" + Loc.t(blocked) if blocked != "" else ""]),
+				"Kilitli" if locked else Loc.f("Bahis (%d TL)", [bet]),
 				func(): _close_modal(); if world_stage: world_stage.start_crew_race(crew_ref, bet, false),
-				locked,
-				"RUHSATINA YARIŞ!" if can_ps else "",
+				locked or blocked != "",
+				"RUHSATINA YARIŞ!" if can_ps and Underground.crew_block_reason(c, true) == "" else "",
 				func(): _close_modal(); if world_stage: world_stage.start_crew_race(crew_ref, 0, true),
-				btex, _veh_tint(str(c.get("color", "")))
+				btex
 			)
 
 func _open_daily_report(rep: Dictionary) -> void:
-	_open_modal("Gün Sonu Raporu — Yıl %d %s Gün %d" % [int(rep["year"]), Catalog.SEASON_INFO[rep["season"]]["name"], int(rep["day"])])
-	_add_row_card("Tamir Gelirleri: +%d TL (%d iş)" % [int(rep["incomeJobs"]), int(rep["jobsCompleted"])], "", "", Callable())
-	_add_row_card("Araç/Parça Satışı: +%d TL | Yarış: +%d TL" % [int(rep["incomeSales"]), int(rep["incomeRaces"])], "", "", Callable())
-	_add_row_card("İşletme Gelirleri: %+d TL" % int(rep.get("incomeBusinesses", 0)), "", "", Callable())
-	_add_row_card("Kira & Faturalar: -%d TL" % int(rep["expenseRent"]), "Çırak: -%d TL | Parça: -%d TL | Yemek/Yakıt: -%d TL" % [int(rep["expenseApprentices"]), int(rep["expenseParts"]), int(rep["expenseFoodFuel"])], "", Callable())
+	_open_modal(Loc.f("Gün Sonu — %s %d, Yıl %d", [Catalog.SEASON_INFO[rep["season"]]["name"], int(rep["day"]), int(rep["year"])]), "board", "report")
+	var net := 0
+	_add_section("Gelirler", "coin")
+	for r in [["wrench", Loc.f("Tamir (%d iş)", [int(rep["jobsCompleted"])]), int(rep["incomeJobs"])], ["car", "Araç ve parça satışı", int(rep["incomeSales"])], ["flag", "Yarış", int(rep["incomeRaces"])], ["shop", "İşletmeler", int(rep.get("incomeBusinesses", 0))]]:
+		net += int(r[2]); _add_stat(r[0], r[1], int(r[2]))
+		if r[0] == "shop" and rep.get("businessRows", []).size() > 0:
+			var f := UiKit.flow(4); modal_body.add_child(f)
+			for q in rep["businessRows"]: f.add_child(UiKit.tag(Loc.f("%s: %+d TL", [q[0], int(q[1])]), "green" if int(q[1]) >= 0 else "red"))
+	_add_section("Giderler", "report")
+	for r in [["home", "Kira ve faturalar", int(rep["expenseRent"])], ["worker", "Çırak ücreti", int(rep["expenseApprentices"])], ["box", "Yedek parça", int(rep["expenseParts"])], ["fuel", "Yemek ve yakıt", int(rep["expenseFoodFuel"])]]:
+		net -= int(r[2]); _add_stat(r[0], r[1], -int(r[2]))
+	modal_body.add_child(UiKit.rule())
+	_add_stat("star", "Günün karı" if net >= 0 else "Günün zararı", net, true)
+
+func _add_stat(icon_name: String, text: String, amount: int, strong: bool = false) -> void:
+	var p := UiKit.panel("card_hot" if strong else "card", [10, 2])
+	modal_body.add_child(p)
+	var h := UiKit.row(10)
+	p.add_child(h)
+	h.add_child(UiKit.icon(icon_name))
+	var l := UiKit.label(text)
+	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	h.add_child(l)
+	h.add_child(UiKit.label(Loc.f("%+d TL", [amount]), UiKit.F_BIG if strong else UiKit.F, UiKit.MONEY if amount > 0 else (UiKit.RED if amount < 0 else UiKit.SOFT)))

@@ -8,18 +8,29 @@ signal notification_pushed(text: String, kind: String)
 signal daily_report_ready(report: Dictionary)
 
 const SAVE_PATH := "user://kocvalley_save_v1.json"
+const BACKUP_PATH := "user://kocvalley_save_v1.onceki.json"
+const TEST_DRIVE_UID := "veh_test_drive"
+const TEST_DRIVE_SECONDS := 120.0
 
 var s: Dictionary = {} # Exact 1:1 state dictionary matching TS GameState!
 var time_scale: float = 1.6 # in-game minutes per real second
 var time_paused: bool = false
+var test_drive_vehicle: Dictionary = {}
+var test_drive_timer: float = 0.0
+var _test_drive_return: Dictionary = {}
 
 func _ready() -> void:
 	if not load_game():
 		reset_new_game()
 
 func _process(delta: float) -> void:
-	if time_paused or s.is_empty():
+	if time_paused or s.is_empty() or Underground.is_racing():
 		return
+	if test_drive_timer > 0.0:
+		test_drive_timer = maxf(0.0, test_drive_timer - delta)
+		if test_drive_timer <= 0.0:
+			end_test_drive("timeout")
+			return
 	var prev_min: int = int(s["timeMinutes"])
 	s["timeMinutes"] = float(s["timeMinutes"]) + delta * time_scale
 	# Gentle hunger & energy simulation matching web prototype
@@ -31,6 +42,8 @@ func _process(delta: float) -> void:
 			Sim.sleep_and_advance_day(true)
 
 func reset_new_game() -> void:
+	s = {}
+	Catalog.apply_economy(Economy.LEVELS[1])
 	var service_prices: Dictionary = {}
 	for sv in Catalog.SERVICES:
 		service_prices[sv["id"]] = int(sv["marketPrice"])
@@ -128,17 +141,11 @@ func reset_new_game() -> void:
 		"completedScenarios": [],
 		"activeScenarioId": "",
 		"scenarioFlags": {},
-		"appearance": {
-			"shirtColor": "#2c6da8",
-			"pantsColor": "#1f2d3d",
-			"shoeColor": "#693d22",
-			"hatStyle": "cap_red",
-			"hairStyle": "short",
-			"hairColor": "#2e2017",
-			"beardStyle": "none",
-			"walkSpeedBonus": 0
-		},
-		"ownedClothes": ["outfit_mechanic"],
+		"appearance": Wardrobe.FRESH.duplicate(),
+		"lookDone": false,
+		"trophies": [],
+		"trophyShelf": {"level": 0, "slots": [-1, -1, -1, -1]},
+		"ownedClothes": Wardrobe.STARTERS.duplicate(),
 		"ownedShoes": ["shoe_boot"],
 		"businesses": create_initial_businesses(),
 		"cargoBoxes": [],
@@ -148,7 +155,11 @@ func reset_new_game() -> void:
 		"junkDealerStock": generate_junk_dealer_stock(1),
 		"phoneTheme": "blue",
 		"phoneWallpaper": "sunset",
-		"nightRace": roll_night_race(),
+		"league": StreetLeague.new_state(),
+		"track": TrackDay.new_state(),
+		"motor": MotorLeague.new_state(),
+		"mile": DesertMile.new_state(),
+		"nightRace": {},
 		"todayStats": {
 			"incomeJobs": 0,
 			"incomeSales": 0,
@@ -160,19 +171,21 @@ func reset_new_game() -> void:
 		"lastReport": null,
 		"soundMuted": false,
 		"musicMuted": false,
+		"economy": "normal",
 		"highContrastFont": false,
-		"forceTouchControls": false
+		"questsSeen": []
 	}
+	Underground.ensure_league()
 	Sim.ensure_welcome_customer()
 	state_changed.emit()
 
 func create_initial_businesses() -> Array:
 	return [
-		{"id": "biz_town_west", "name": "Kasaba Meydanı Köşe Dükkan", "district": "town_center", "buildingLabelKey": "KİRALIK DÜKKAN #1", "baseRent": 280, "dailyRent": 280, "buyPrice": 18000, "status": "vacant", "daysVacant": 1},
-		{"id": "biz_town_east", "name": "Kasaba Bulvar Dükkanı", "district": "town_center", "buildingLabelKey": "ÇİÇEK KAFE", "baseRent": 320, "dailyRent": 320, "buyPrice": 22000, "status": "ai_open", "aiName": "Çiçek Kafe (Esnaf)", "daysVacant": 0},
-		{"id": "biz_ind_1", "name": "Sanayi Giriş Atölyesi", "district": "industrial_zone", "buildingLabelKey": "KİRALIK ATÖLYE #1", "baseRent": 360, "dailyRent": 360, "buyPrice": 26000, "status": "vacant", "daysVacant": 2},
-		{"id": "biz_ind_2", "name": "Sanayi Doğu Garaj Dükkanı", "district": "industrial_zone", "buildingLabelKey": "YILDIZ ELEKTRİK", "baseRent": 390, "dailyRent": 390, "buyPrice": 29000, "status": "ai_open", "aiName": "Yıldız Oto Elektrik (Esnaf)", "daysVacant": 0},
-		{"id": "biz_valley_1", "name": "Vadi Yolu İstasyon Yanı", "district": "valley_highway", "buildingLabelKey": "KİRALIK YOL DÜKKANI", "baseRent": 300, "dailyRent": 300, "buyPrice": 21000, "status": "vacant", "daysVacant": 1}
+		{"id": "biz_town_west", "name": "Kasaba Meydanı Köşe Dükkan", "district": "town_center", "baseRent": 280, "dailyRent": 280, "buyPrice": 18000, "status": "vacant", "daysVacant": 1},
+		{"id": "biz_town_east", "name": "Kasaba Bulvar Dükkanı", "district": "town_center", "baseRent": 320, "dailyRent": 320, "buyPrice": 22000, "status": "ai_open", "aiName": "Papatya Kafe", "daysVacant": 0},
+		{"id": "biz_ind_1", "name": "Sanayi Giriş Atölyesi", "district": "industrial_zone", "baseRent": 360, "dailyRent": 360, "buyPrice": 26000, "status": "vacant", "daysVacant": 2},
+		{"id": "biz_ind_2", "name": "Sanayi Doğu Garaj Dükkanı", "district": "industrial_zone", "baseRent": 390, "dailyRent": 390, "buyPrice": 29000, "status": "ai_open", "aiName": "Yıldız Elektrik", "daysVacant": 0},
+		{"id": "biz_valley_1", "name": "Vadi Yolu İstasyon Yanı", "district": "valley_highway", "baseRent": 300, "dailyRent": 300, "buyPrice": 21000, "status": "vacant", "daysVacant": 1}
 	]
 
 func roll_rival_prices() -> Dictionary:
@@ -266,24 +279,6 @@ func generate_junk_dealer_stock(day_num: int) -> Array:
 		out.append({"id": "junk_%d_%d" % [day_num, i], "partId": pid, "condition": cond, "price": price})
 	return out
 
-func roll_night_race() -> Dictionary:
-	if Catalog.RACE_ROUTES.is_empty():
-		return {"active": false}
-	var r: Dictionary = Catalog.RACE_ROUTES[randi() % Catalog.RACE_ROUTES.size()]
-	return {
-		"active": false,
-		"scene": r["scene"],
-		"routeName": r["routeName"],
-		"entryFee": int(r["entryFee"]),
-		"prizeMoney": int(r["prizeMoney"]),
-		"startX": int(r["startX"]),
-		"startY": int(r["startY"]),
-		"checkpoints": r["checkpoints"].duplicate(true),
-		"finishX": int(r["finishX"]),
-		"finishY": int(r["finishY"]),
-		"completedTonight": false
-	}
-
 func get_shop_bonuses() -> Dictionary:
 	var speed_bonus := 0.0
 	var prestige_bonus := 0.0
@@ -308,18 +303,92 @@ func get_shop_bonuses() -> Dictionary:
 	return {
 		"speedBonus": speed_bonus,
 		"prestigeBonus": prestige_bonus,
-		"partDiscount": part_discount,
+		"partDiscount": Story.part_discount(part_discount),
 		"negatesSeasonPenalty": negates_season,
 		"unlocksOnlinePC": unlocks_pc,
 		"instantDelivery": instant_delivery,
 		"activeFurniture": by_slot.values()
 	}
 
+var guest_vehicle: Dictionary = {}   ## Yarış sürerken binilen lig aracı (kart, pro drag); kaydedilmez
+
 func get_vehicle(uid: String) -> Dictionary:
+	if uid == MotorGarage.UID: return guest_vehicle
+	if uid == TEST_DRIVE_UID: return test_drive_vehicle
 	for v in s.get("vehicles", []):
 		if v["uid"] == uid:
 			return v
 	return {}
+
+func is_test_driving() -> bool:
+	return test_drive_timer > 0.0 and str(s.get("drivingVehicleUid", "")) == TEST_DRIVE_UID
+
+func start_test_drive(model_id: String, color_hex: String = "", cond: float = 100.0, custom_name: String = "") -> bool:
+	if Underground.is_racing():
+		notify("Yarış sürerken test sürüşü başlatamazsın!", "warn")
+		return false
+	var m: Dictionary = Catalog.CAR_MODEL_MAP.get(model_id, {})
+	if m.is_empty(): return false
+	if is_test_driving():
+		end_test_drive("silent")
+	var cur_scene: String = str(s.get("currentScene", "industrial_zone"))
+	_test_drive_return = {
+		"scene": cur_scene,
+		"x": float(s.get("playerX", 16.0 * 32.0)),
+		"y": float(s.get("playerY", 15.0 * 32.0)),
+		"prevUid": str(s.get("drivingVehicleUid", ""))
+	}
+	var cols: Array = m.get("colors", ["#d9342b"])
+	var col: String = color_hex if color_hex != "" else str(cols[0])
+	test_drive_vehicle = {
+		"uid": TEST_DRIVE_UID,
+		"modelId": m["id"],
+		"name": custom_name if custom_name != "" else m["name"],
+		"category": m["category"],
+		"color": col,
+		"condition": cond,
+		"fuel": float(m["maxFuel"]),
+		"maxFuel": float(m["maxFuel"]),
+		"maxSpeed": float(m["maxSpeed"]),
+		"accel": float(m["accel"]),
+		"handling": float(m["handling"]),
+		"mods": [],
+		"tunerMods": {},
+		"guest": true,
+		"isTestDrive": true,
+		"size": [80.0, 48.0]
+	}
+	test_drive_timer = TEST_DRIVE_SECONDS
+	s["drivingVehicleUid"] = TEST_DRIVE_UID
+	s["vehicleSpeed"] = 0.0
+	s["vehicleAngle"] = 0.0
+	var sc_def: Dictionary = Catalog.get_scene(cur_scene)
+	var target_scene: String = cur_scene if bool(sc_def.get("isExterior", false)) else "industrial_zone"
+	var spawn := Vector2(36.0 * 32.0, 15.5 * 32.0) if target_scene == "industrial_zone" else Vector2(float(Catalog.get_scene(target_scene).get("parkSpot", {"x": 16, "y": 16})["x"]) * 32.0, float(Catalog.get_scene(target_scene).get("parkSpot", {"x": 16, "y": 16})["y"]) * 32.0)
+	SceneRouter.go_to(target_scene, spawn, true)
+	RetroAudio.engine_start()
+	notify(Loc.f("%s test sürüşü başladı (2 dk) — hasar ve yakıt ücretsiz!", [test_drive_vehicle["name"]]), "good")
+	state_changed.emit()
+	return true
+
+func end_test_drive(reason: String = "manual") -> void:
+	if test_drive_vehicle.is_empty() and test_drive_timer <= 0.0:
+		return
+	var vname: String = str(test_drive_vehicle.get("name", ""))
+	test_drive_timer = 0.0
+	test_drive_vehicle = {}
+	if str(s.get("drivingVehicleUid", "")) == TEST_DRIVE_UID:
+		s["drivingVehicleUid"] = ""
+	s["vehicleSpeed"] = 0.0
+	var ret: Dictionary = _test_drive_return
+	_test_drive_return = {}
+	if not ret.is_empty():
+		SceneRouter.go_to(str(ret["scene"]), Vector2(float(ret["x"]), float(ret["y"])), false)
+	if reason == "timeout":
+		notify(Loc.f("%s test sürüşü süresi (2 dk) doldu, galeriye döndün.", [vname]), "info")
+	elif reason == "manual":
+		notify(Loc.f("%s test sürüşü sonlandırıldı.", [vname]), "info")
+	state_changed.emit()
 
 func get_active_vehicle() -> Dictionary:
 	var uid: String = str(s.get("drivingVehicleUid", ""))
@@ -341,10 +410,14 @@ func notify(text: String, kind: String = "info") -> void:
 	notification_pushed.emit(text, kind)
 
 func save_game() -> void:
+	var prev_uid: String = str(s.get("drivingVehicleUid", ""))
+	var restoring := (prev_uid == TEST_DRIVE_UID)
+	if restoring: s["drivingVehicleUid"] = ""
 	var f := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
 	if f:
 		f.store_string(JSON.stringify(s))
 		f.close()
+	if restoring: s["drivingVehicleUid"] = prev_uid
 
 func load_game() -> bool:
 	if not FileAccess.file_exists(SAVE_PATH):
@@ -357,5 +430,26 @@ func load_game() -> bool:
 	if typeof(parsed) != TYPE_DICTIONARY or not parsed.has("money"):
 		return false
 	s = parsed
+	if str(s.get("drivingVehicleUid", "")) in [MotorGarage.UID, TEST_DRIVE_UID]: s["drivingVehicleUid"] = "" # yarış ortasında kapanmış kayıt
+	# Dükkan adları koddan gelir; eski kayıtta eski ad kalmasın.
+	for def in create_initial_businesses():
+		for slot in s.get("businesses", []):
+			if slot["id"] != def["id"]: continue
+			slot["name"] = def["name"]
+			if slot.has("aiName") and def.has("aiName"): slot["aiName"] = def["aiName"]
+	Catalog.apply_economy(Economy.level())
+	Underground.ensure_league()
+	Wardrobe.ensure()
+	Trophies.ensure()
+	Story.ensure()
+	Business.ensure()
 	state_changed.emit()
 	return true
+
+## Yeni kariyer: eldeki kaydın bir kopyasını saklar, sonra sıfırlar.
+func start_new_career(economy: String = "normal") -> void:
+	if FileAccess.file_exists(SAVE_PATH):
+		DirAccess.copy_absolute(ProjectSettings.globalize_path(SAVE_PATH), ProjectSettings.globalize_path(BACKUP_PATH))
+	reset_new_game()
+	Economy.set_level(economy)
+	save_game()

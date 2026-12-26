@@ -72,7 +72,7 @@ Her bölge ve girilebilir tüm binalar **ayrı sahne** olarak kurgulanır. Tüm 
   - `1999 Nissan Skyline GT-R R34`, `1998 Toyota Supra MK4 (2JZ)`, `1995 Mazda RX-7 FD3S`, `1999 Honda Civic Type-R EK9`, `1999 Mitsubishi Lancer Evo VI`, `1996 BMW E36 M3`, `2000 Nissan Silvia S15`.
 - **İkinci El Ticaret & Talep Riski:**
   - Sıfır araçlar internetten (**OtoNet**), ikinci el araçlar Sanayi Oto Pazarından alınır.
-  - Hasarlı araç ucuza alınıp tamir/modifiye edilerek kârla satılabilir; ancak araç kategorisi talebi 2 günde bir ve mevsime göre dalgalanır (**tutmayan araca para harcayıp elde kalma riski**).
+  - Hasarlı araç ucuza alınıp tamir/modifiye edilerek karla satılabilir; ancak araç kategorisi talebi 2 günde bir ve mevsime göre dalgalanır (**tutmayan araca para harcayıp elde kalma riski**).
 - **Hasar & Yakıt Sistemi:** Çarpışmalarda kondisyon düşer; yakıt sürdükçe azalır ve KoçPetrol’den doldurulur.
 - **Gece Yasa Dışı Sokak Yarışları (`21:00–02:00`):**
   - Her gece haritanın rastgele bir bölgesinde start–checkpoint–bitiş rotası açılır.
