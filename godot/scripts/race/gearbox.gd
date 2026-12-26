@@ -1,11 +1,12 @@
 class_name Gearbox
 extends RefCounted
 ## Beş ileri otomatik şanzıman. Oyuncu ve rakipler aynısını kullanır: vites büyüdükçe çekiş azalır,
-## geçişte güç bir an kesilir ve devir düşer. Scooter ve kart tek viteslidir.
+## geçişte güç bir an kesilir ve devir düşer. Oranlar gerçek şanzımandaki gibi üst viteslerde sıklaşır:
+## birden ikiye devir çok, üstlerde az düşer; her vites başka bir devirden bağırmaya başlar. Scooter ve kart tek viteslidir.
 
-const TOPS: Array[float] = [0.27, 0.46, 0.66, 0.87, 1.20]   ## Viteslerin son hıza oranla tavanı
-const PULL: Array[float] = [0.52, 0.45, 0.39, 0.34, 0.30]
-const UP: float = 0.97        ## Bu devirde vites büyür
+const TOPS: Array[float] = [0.23, 0.43, 0.66, 0.92, 1.20]   ## Viteslerin son hıza oranla tavanı
+const PULL: Array[float] = [0.55, 0.46, 0.39, 0.34, 0.30]
+const UP: Array[float] = [0.93, 0.95, 0.97, 0.99]   ## Bu devirde vites büyür
 const DOWN: float = 0.76      ## Alt vitesin tavanının bu kadarına inince vites küçülür
 const CUT: float = 0.20       ## Geçişte gücün kesildiği süre
 const IDLE: float = 0.16
@@ -32,12 +33,12 @@ func tick(speed: float, base: float, throttle: float, sliding: bool, delta: floa
 	var was_cut: bool = cut > 0.0
 	cut = maxf(0.0, cut - delta)
 	if not was_cut and not reverse:
-		if gear < TOPS.size() - 1 and throttle > 0.05 and not sliding and ratio >= TOPS[gear] * UP:
+		if gear < TOPS.size() - 1 and throttle > 0.05 and not sliding and ratio >= TOPS[gear] * UP[gear]:
 			gear += 1; shifted = 1; cut = CUT
 		elif gear > 0 and ratio < TOPS[gear - 1] * DOWN:
 			gear -= 1; shifted = -1
 	var goal: float = maxf(IDLE, ratio / TOPS[gear])
-	if cut > 0.0: goal = maxf(IDLE, goal - 0.12) # debriyaj basılı: devir fazladan düşer, sonra toparlar
+	if cut > 0.0: goal = maxf(IDLE, goal * 0.88) # debriyaj basılı: devir fazladan düşer, sonra toparlar
 	elif sliding: goal = maxf(goal, 0.80) + randf_range(-0.05, 0.07) # patinajda motor bağırır
 	elif throttle > 0.3: goal = maxf(goal, 0.30)
 	_ease(minf(goal, 1.05), 22.0 if goal < rpm else 30.0, delta)

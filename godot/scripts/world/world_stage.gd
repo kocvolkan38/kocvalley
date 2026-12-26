@@ -49,8 +49,11 @@ var _race_visible: bool = false
 var room := RoomView.new()
 var _road_closed: bool = false
 
-var traffic_cars: Array[Dictionary] = []
+var traffic := Traffic.new(self)
+var traffic_cars: Array[Dictionary]:
+	get: return traffic.cars
 var pedestrians: Array[Dictionary] = []
+var _ped_max: int = 0
 var pets: Array[Dictionary] = []
 var weather_particles: Array[Dictionary] = []
 var world_particles: Array[Dictionary] = []
@@ -278,80 +281,40 @@ func _sync_road_closure() -> void:
 	if closed == _road_closed: return
 	_road_closed = closed
 	traffic_cars.clear()
-	if not _road_closed: _spawn_traffic(true)
+	if not _road_closed: traffic.populate(true)
 
 const BIG_CARS := ["v_suv", "v_pickup", "v_van", "v_dolmus"]
 ## Yoldaki arabalar: çoğu aile arabası, arada bir tuner.
-const TRAFFIC := ["v_dogan_mint", "v_sahin", "v_kartal", "v_sahin", "v_taxi", "v_dolmus", "v_pickup", "v_van", "v_hatchback", "v_hatchback", "v_sedan", "v_sedan", "v_suv", "v_classic_coupe", "v_sport",
-	"v_peugeot_206", "v_tuner_golf", "v_tuner_civic", "v_tuner_e36", "v_tuner_integra", "v_tuner_ae86", "v_tuner_s15", "v_tuner_eclipse", "v_tuner_supra", "v_tuner_skyline", "v_tuner_charger"]
-## Taksi ve dolmuş kendi renginde kalır, tuner arabaların yarısı fabrika deseniyle gezer.
-func _traffic_color(spr: String) -> String:
-	if spr in ["v_taxi", "v_dolmus"] or (spr.begins_with("v_tuner_") and randf() < 0.5): return ""
-	return CAR_COLORS[randi() % CAR_COLORS.size()]
+## Akşam sokak boşalır: gözden uzaktaki yayalar evlerine gider, gece yarısı sonrası neredeyse kimse kalmaz.
+static func crowd(minute: float) -> float:
+	var h: float = minute / 60.0
+	return 1.0 if h < 18.5 else (0.65 if h < 21.0 else (0.35 if h < 24.0 else 0.12))
 
-func _spawn_traffic(away_from_player: bool = false) -> void:
-	var sid: String = str(scene_def.get("id", ""))
-	var w_px_all: float = float(scene_def.get("width", 40)) * T
-	var h_px_all: float = float(scene_def.get("height", 30)) * T
-	var t_sprites := TRAFFIC
-	var lanes: Array = []
-	match sid:
-		"home_yard":
-			lanes = [
-				[Vector2(20.9 * T, h_px_all + 70.0), Vector2(20.9 * T, 14.8 * T), Vector2(w_px_all + 80.0, 14.8 * T)],
-				[Vector2(w_px_all + 80.0, 13.1 * T), Vector2(19.1 * T, 13.1 * T), Vector2(19.1 * T, h_px_all + 70.0)]
-			]
-		"town_center":
-			lanes = [
-				[Vector2(-80.0, 22.8 * T), Vector2(w_px_all + 80.0, 22.8 * T)],
-				[Vector2(w_px_all + 80.0, 21.1 * T), Vector2(-80.0, 21.1 * T)],
-				[Vector2(-80.0, 22.8 * T), Vector2(31.1 * T, 22.8 * T), Vector2(31.1 * T, h_px_all + 80.0)]
-			]
-		"industrial_zone":
-			lanes = [
-				[Vector2(-80.0, 15.8 * T), Vector2(w_px_all + 80.0, 15.8 * T)],
-				[Vector2(w_px_all + 80.0, 14.1 * T), Vector2(-80.0, 14.1 * T)],
-				[Vector2(-80.0, 15.8 * T), Vector2(7.1 * T, 15.8 * T), Vector2(7.1 * T, 29.8 * T), Vector2(31.1 * T, 29.8 * T), Vector2(31.1 * T, h_px_all + 80.0)],
-				[Vector2(32.9 * T, h_px_all + 80.0), Vector2(32.9 * T, 28.1 * T), Vector2(8.9 * T, 28.1 * T), Vector2(8.9 * T, 14.1 * T), Vector2(-80.0, 14.1 * T)]
-			]
-		"valley_highway":
-			lanes = [
-				[Vector2(7.1 * T, -70.0), Vector2(7.1 * T, 18.8 * T), Vector2(w_px_all + 80.0, 18.8 * T)],
-				[Vector2(w_px_all + 80.0, 17.1 * T), Vector2(8.9 * T, 17.1 * T), Vector2(8.9 * T, -70.0)],
-				[Vector2(26.1 * T, -70.0), Vector2(26.1 * T, 18.8 * T), Vector2(54.9 * T, 18.8 * T), Vector2(54.9 * T, -70.0)]
-			]
-	for ln in lanes:
-		var pts: Array[Vector2] = []
-		for q in ln: pts.append(q)
-		# Oyuncunun üstünde ya da gözünün önünde belirmesin.
-		var spawn_t: float = randf_range(0.1, 0.7)
-		var pos0: Vector2 = pts[0].lerp(pts[1], spawn_t)
-		for attempt in range(8):
-			if pos0.distance_to(player.world_pos) > (700.0 if away_from_player else 140.0): break
-			spawn_t = 0.02 if attempt == 7 else randf_range(0.02, 0.95)
-			pos0 = pts[0].lerp(pts[1], spawn_t)
-		var ang0: float = (pts[1] - pts[0]).angle()
-		var spr: String = t_sprites[randi() % t_sprites.size()]
-		traffic_cars.append({
-			"pts": pts, "seg": 1, "x": pos0.x, "y": pos0.y, "angle": ang0,
-			"speed": randf_range(78.0, 115.0), "maxSpeed": randf_range(84.0, 122.0),
-			"sprite": spr, "color": _traffic_color(spr)
-		})
+func _thin_crowd(sight: float) -> void:
+	var want: int = roundi(_ped_max * crowd(float(GameState.s["timeMinutes"])))
+	for i in range(pedestrians.size() - 1, -1, -1):
+		if pedestrians.size() <= want: return
+		if Vector2(float(pedestrians[i]["x"]), float(pedestrians[i]["y"])).distance_to(player.world_pos) > sight: pedestrians.remove_at(i)
 
 func _init_living_world() -> void:
-	traffic_cars.clear(); pedestrians.clear(); pets.clear()
+	pedestrians.clear(); pets.clear()
 	weather_particles.clear(); world_particles.clear(); critters.clear()
 	skidmarks.clear(); npc_runtime.clear()
 
 	var sid: String = str(scene_def.get("id", ""))
 	_race_visible = race_view.sync(race_session, sid)
 	_road_closed = _race_visible or _foggy()
-	if not _road_closed: _spawn_traffic()
+	traffic.setup(scene_def)
+	if not _road_closed: traffic.populate()
 
 	var sroutes: Array = scene_def.get("sidewalkRoutes", [])
 	for ri in range(sroutes.size()):
 		var rt: Array = sroutes[ri]
 		if rt.size() < 2: continue
+		var way := Vector2(float(rt[1]["x"]) - float(rt[0]["x"]), float(rt[1]["y"]) - float(rt[0]["y"])) * T
+		if way.length() > 9.0 * T and not Traffic.LANES.get(sid, []).is_empty():   # uzun kaldırımda gündüz ikinci bir yaya karşıdan gelir
+			var at2 := Vector2(float(rt[0]["x"]), float(rt[0]["y"])) * T + Vector2(16, 26) + way * randf_range(0.35, 0.9)
+			pedestrians.append({"routeIdx": ri, "wpIdx": 0, "forward": false, "x": at2.x, "y": at2.y, "side": 10.0, "dir": "s", "walkPhase": randf() * 8.0, "look": PersonArt.passerby(randi() % 40)})
 		pedestrians.append({
 			"routeIdx": ri, "wpIdx": 1, "forward": true,
 			"x": float(rt[0]["x"]) * T + T * 0.5, "y": float(rt[0]["y"]) * T + T * 0.5,
@@ -361,6 +324,8 @@ func _init_living_world() -> void:
 		for q in PetArt.WALKERS.get(sid, []):
 			if int(q[0]) == ri: pedestrians[-1]["dog"] = {"kind": "dog", "name": "", "coat": q[1], "mark": q[2], "x": float(rt[0]["x"]) * T + 60.0, "y": float(rt[0]["y"]) * T + 22.0, "dir": "right", "phase": 0.0, "sit": 0.0}; pedestrians[-1]["rest"] = randf_range(5.0, 12.0)
 
+	_ped_max = pedestrians.size()
+	_thin_crowd(0.0)
 	for q in PetArt.HOMES.get(sid, []):
 		var at := Vector2(float(q[4]), float(q[5])) * T
 		pets.append({"kind": q[0], "name": q[1], "coat": q[2], "mark": q[3], "x": at.x, "y": at.y, "tx": at.x + 40.0, "ty": at.y, "hx": at.x, "hy": at.y, "dir": "right", "phase": randf() * 4.0, "sit": randf_range(1.0, 4.0)})
@@ -477,78 +442,15 @@ func _hit_test(out: Dictionary, pos: Vector2, rad: float, cpos: Vector2, cang: f
 	out["normal"] = hit["normal"]
 
 func _update_living_world(delta: float) -> void:
-	var t_sprites := TRAFFIC
-	var driving_active: bool = str(GameState.s.get("drivingVehicleUid", "")) != ""
-	for i in range(traffic_cars.size()):
-		var car: Dictionary = traffic_cars[i]
-		var pts: Array = car["pts"]
-		var seg: int = int(car["seg"])
-		var target: Vector2 = pts[seg]
-		var cpos := Vector2(float(car["x"]), float(car["y"]))
-		var diff := target - cpos
-		if diff.length() < 16.0:
-			if seg + 1 < pts.size(): car["seg"] = seg + 1
-			else:
-				var p0: Vector2 = pts[0]; var p1: Vector2 = pts[1]
-				# Don't respawn directly on top of another car or player!
-				var spawn_clear := p0.distance_to(player.world_pos) > 90.0
-				for j in range(traffic_cars.size()):
-					if j == i: continue
-					if p0.distance_to(Vector2(float(traffic_cars[j]["x"]), float(traffic_cars[j]["y"]))) < 96.0:
-						spawn_clear = false; break
-				if spawn_clear:
-					car["x"] = p0.x; car["y"] = p0.y; car["seg"] = 1; car["angle"] = (p1 - p0).angle()
-					var spr: String = t_sprites[randi() % t_sprites.size()]
-					car["sprite"] = spr
-					car["color"] = _traffic_color(spr)
-		else:
-			var fwd := diff.normalized()
-			car["angle"] = lerp_angle(float(car["angle"]), fwd.angle(), minf(1.0, delta * 7.0))
-			var dist_to_player := cpos.distance_to(player.world_pos)
-			if dist_to_player < 130.0 and float(car["speed"]) > 30.0:
-				RetroAudio.play_traffic_pass(1.0 - dist_to_player / 130.0)
-
-			var blocked := false
-			# Yield cleanly to player (larger safety margin if player is driving a car!)
-			var p_vec := player.world_pos - cpos
-			var p_safe: float = 82.0 if driving_active else 56.0
-			if dist_to_player < p_safe and (p_vec.normalized().dot(fwd) > 0.25 or dist_to_player < 48.0):
-				blocked = true
-
-			# Yield & maintain safe distance from EVERY other traffic car (zero overlapping!)
-			if not blocked:
-				for j in range(traffic_cars.size()):
-					if j == i: continue
-					var other: Dictionary = traffic_cars[j]
-					var opos := Vector2(float(other["x"]), float(other["y"]))
-					var to_o := opos - cpos
-					var d_o := to_o.length()
-					if d_o < 96.0 and d_o > 0.1:
-						var ahead_dot := to_o.normalized().dot(fwd)
-						if ahead_dot > 0.30:
-							# Brake behind car ahead OR yield at an intersection (lower index gets priority)
-							var o_fwd := Vector2.RIGHT.rotated(float(other["angle"]))
-							var same_lane := fwd.dot(o_fwd) > 0.5
-							if same_lane or i > j or d_o < 64.0:
-								blocked = true
-								break
-					if d_o < 56.0 and d_o > 0.1:
-						# Hard physical separation so traffic cars can NEVER clip through each other
-						var sep := (cpos - opos).normalized() * (56.0 - d_o) * 0.35
-						car["x"] = float(car["x"]) + sep.x
-						car["y"] = float(car["y"]) + sep.y
-
-			var spd: float = 0.0 if blocked else float(car["maxSpeed"])
-			car["speed"] = move_toward(float(car["speed"]), spd, delta * (260.0 if blocked else 140.0))
-			var step := fwd * float(car["speed"]) * delta
-			car["x"] = float(car["x"]) + step.x; car["y"] = float(car["y"]) + step.y
+	if not _road_closed: traffic.step(delta)
 
 	var sroutes: Array = scene_def.get("sidewalkRoutes", [])
+	_thin_crowd(820.0)
 	for ped in pedestrians:
 		if ped.has("dog") and _walk_dog(ped, delta): continue
 		var rt: Array = sroutes[ped["routeIdx"]]
 		var wp: Dictionary = rt[ped["wpIdx"]]
-		var tx: float = float(wp["x"]) * T + T * 0.5; var ty: float = float(wp["y"]) * T + T * 0.5
+		var tx: float = float(wp["x"]) * T + T * 0.5; var ty: float = float(wp["y"]) * T + T * 0.5 + float(ped.get("side", 0.0))
 		var diff := Vector2(tx - float(ped["x"]), ty - float(ped["y"]))
 		if diff.length() < 6.0:
 			if bool(ped["forward"]):
@@ -846,6 +748,10 @@ func _check_portals_and_proximity() -> void:
 	if race_session.is_running():
 		hints_changed.emit([])
 		return
+	if RoomView.is_room(scene_def) and not GameState.time_paused and not ShopHours.is_open(str(scene_def.get("id", ""))) and not scene_def.get("portals", []).is_empty():
+		var out_pt: Dictionary = scene_def["portals"][0]   # kapanış saatinde içeride kalan nazikçe dışarı çıkarılır
+		GameState.notify("Dükkan kapandı, seni kapıya kadar geçirdiler.", "info")
+		SceneRouter.go_to(str(out_pt["targetScene"]), Vector2(float(out_pt["targetX"]), float(out_pt["targetY"])) * T, false); return
 	if _portal_cooldown <= 0.0:
 		for pt in scene_def.get("portals", []):
 			var wr := Rect2(float(pt["x"]) * T, float(pt["y"]) * T, float(pt["w"]) * T, float(pt["h"]) * T)
@@ -855,7 +761,7 @@ func _check_portals_and_proximity() -> void:
 					GameState.notify(DesertMile.closed_text(), "info"); _portal_cooldown = 4.0; return
 				SceneRouter.go_to(str(pt["targetScene"]), Vector2(float(pt["targetX"]) * T, float(pt["targetY"]) * T), bool(pt.get("allowVehicle", false))); return
 			elif not bool(pt.get("autoTrigger", false)) and wr.grow(16.0).has_point(ppos):
-				current_interactable = {"action": "use_portal", "portal": pt}; hint = _hint("use_portal", str(pt["label"]), Vector2(wr.get_center().x, wr.position.y - 26.0)); break
+				current_interactable = {"action": "use_portal", "portal": pt}; hint = _hint("use_portal" if ShopHours.is_open(str(pt["targetScene"])) else "closed", str(pt["label"]) if ShopHours.is_open(str(pt["targetScene"])) else "Kapalı", Vector2(wr.get_center().x, wr.position.y - 26.0)); break
 	if hint.is_empty() and _race_visible and ppos.distance_to(race_view.start_pos()) < 130.0:
 		nearby_race_start = true; hint = _hint("race", str(GameState.s["nightRace"]["routeName"]), race_view.start_pos() - Vector2(0, 40))
 	if hint.is_empty() and CARGO.has(str(scene_def.get("id", ""))):
@@ -938,9 +844,11 @@ func trigger_interact() -> void:
 	if not nearby_scrap.is_empty(): interact_action_triggered.emit("salvage_scrap", nearby_scrap); return
 	if current_interactable.is_empty(): return
 	var act: String = str(current_interactable.get("action", ""))
+	if not ShopHours.action_open(act): GameState.notify(ShopHours.text(), "info"); return
 	if act == "use_portal":
 		var pt: Dictionary = current_interactable["portal"]
 		if pt["targetScene"] == "world_map": interact_action_triggered.emit("open_map", {}); return
+		if not ShopHours.is_open(str(pt["targetScene"])): GameState.notify(ShopHours.text(), "info"); return
 		SceneRouter.go_to(str(pt["targetScene"]), Vector2(float(pt["targetX"]) * T, float(pt["targetY"]) * T), bool(pt.get("allowVehicle", false))); return
 	interact_action_triggered.emit(act, current_interactable)
 

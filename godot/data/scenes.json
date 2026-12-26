@@ -21385,6 +21385,15 @@
           "label": "Sanayi Ticari Dükkan",
           "action": "business_slot",
           "businessSlotId": "biz_ind_2"
+        },
+        {
+          "id": "tea_house",
+          "x": 23.6,
+          "y": 21.4,
+          "w": 4.0,
+          "h": 1.0,
+          "label": "Çay Ocağı — Çay iç, simit ye",
+          "action": "tea_house"
         }
       ],
       "groundArt": "ind_ground",

@@ -25,6 +25,7 @@ var _v_vol: PackedFloat32Array
 var _v_delay: PackedFloat32Array
 var _active_count: int = 0
 var _eng_rpm: float = 0.0
+var _eng_gear: float = 0.0
 var _eng_vol: float = 0.0
 var _eng_want: float = 0.0
 var _eng_live: float = 0.0       ## Sürüş kodu çağırmayı bırakınca motor susar
@@ -273,26 +274,30 @@ func _fill_audio_buffer() -> void:
 	_active_count = any_left
 	_playback.push_buffer(buf)
 
-## Motor sesi: devirle incelir, gazda açılır. Her sürüş karesinde çağrılır.
-func engine(rpm: float, load: float) -> void:
+## Motor sesi: devirle incelir, gazda açılır. Her vitesin tınısı ayrıdır: altta boğuk ve tok, üstte dolgun ve ince.
+## Her sürüş karesinde çağrılır.
+func engine(rpm: float, load: float, gear_no: int = 0) -> void:
+	_eng_gear = lerpf(_eng_gear, float(gear_no), 0.18)
 	_eng_rpm = rpm; _eng_live = 0.12
 	_eng_want = 0.030 + 0.050 * clampf(load, 0.0, 1.0) + 0.018 * rpm
 
 func _mix_engine(buf: PackedVector2Array, count: int, dt: float) -> void:
-	var dph: float = (34.0 + _eng_rpm * 104.0) * dt
-	var open: float = 0.16 + 0.26 * _eng_rpm
+	var dph: float = (32.0 + _eng_gear * 3.2 + _eng_rpm * 104.0) * dt
+	var open: float = 0.15 + 0.26 * _eng_rpm + 0.012 * _eng_gear
 	for i in range(count):
 		_eng_ph += dph
 		var saw: float = 2.0 * (_eng_ph - floorf(_eng_ph)) - 1.0
 		var half: float = 1.0 if fmod(_eng_ph, 2.0) < 1.0 else -1.0
-		_eng_lp += (saw * 0.7 + half * 0.5 - _eng_lp) * open
+		_eng_lp += (saw * (0.62 + 0.04 * _eng_gear) + half * (0.58 - 0.05 * _eng_gear) - _eng_lp) * open
 		var nv: float = clampf(buf[i].x + _eng_lp * _eng_vol * 1.6, -0.82, 0.82)
 		buf[i] = Vector2(nv, nv)
 	if _eng_ph > 4096.0: _eng_ph = fmod(_eng_ph, 2.0)
 
-func gear(up: bool) -> void:
-	tone(150.0 if up else 190.0, 0.05, "noise", 0.10 if up else 0.05)
-	if up: tone(70.0, 0.07, "triangle", 0.14, 0.02); tone(420.0, 0.06, "noise", 0.05, 0.05)
+## gear_no: geçilen vites (0 = birinci). Üst viteslerde tık daha ince, darbe daha kısadır.
+func gear(up: bool, gear_no: int = 1) -> void:
+	var k: float = float(clampi(gear_no, 0, 6))
+	tone(140.0 + k * 16.0 if up else 190.0 + k * 10.0, 0.05, "noise", 0.10 if up else 0.05)
+	if up: tone(60.0 + k * 9.0, 0.08 - k * 0.006, "triangle", 0.14, 0.02); tone(360.0 + k * 55.0, 0.06, "noise", 0.05, 0.05)
 func nitro_hiss() -> void: tone(5200.0, 0.45, "noise", 0.07); tone(300.0, 0.30, "saw", 0.04)
 
 func tone(freq: float, dur: float, wave: String = "square", vol: float = 0.14, delay: float = 0.0) -> void:
@@ -417,6 +422,8 @@ func level_up() -> void:
 	for i in range(notes.size()): tone(notes[i], 0.14, "triangle", 0.18, i * 0.09)
 func engine_start() -> void: tone(95.0, 0.15, "saw", 0.12, 0.0); tone(135.0, 0.22, "saw", 0.12, 0.12)
 func crash() -> void: tone(85.0, 0.18, "saw", 0.20, 0.0); tone(55.0, 0.20, "square", 0.16, 0.05)
+func warning() -> void: tone(620.0, 0.10, "triangle", 0.14, 0.0); tone(466.0, 0.16, "triangle", 0.14, 0.12)
+func heartbeat() -> void: tone(58.0, 0.10, "triangle", 0.26, 0.0); tone(50.0, 0.12, "triangle", 0.20, 0.16)
 func eat() -> void: tone(420.0, 0.06, "triangle", 0.12, 0.0); tone(520.0, 0.06, "triangle", 0.12, 0.08); tone(620.0, 0.08, "triangle", 0.12, 0.16)
 func door() -> void: tone(240.0, 0.07, "triangle", 0.10, 0.0); tone(310.0, 0.08, "triangle", 0.10, 0.06)
 func race_beep(go: bool = false) -> void: tone(980.0 if go else 440.0, 0.25 if go else 0.12, "square", 0.16)

@@ -4,7 +4,7 @@ extends Control
 ## Dokunmatikte asıl düğmeler ekranda sabittir; balon neyle etkileşileceğini gösterir, balona dokunmak da işe yarar.
 
 const ICONS := {
-	"use_portal": "door", "talk": "chat", "pet": "heart", "salvage": "wrench", "cargo": "box", "race": "flag", "vehicle": "car", "exit_vehicle": "exit",
+	"use_portal": "door", "closed": "cross", "tea_house": "food", "talk": "chat", "pet": "heart", "salvage": "wrench", "cargo": "box", "race": "flag", "vehicle": "car", "exit_vehicle": "exit",
 	"sleep": "home", "cook": "food", "fridge": "food", "market_shop": "food", "restaurant_menu": "food", "gas_shop": "food", "fuel_pump": "fuel", "barber_shop": "scissors",
 	"clothes_shop": "shirt", "shoes_shop": "shoe", "shop_workbay": "wrench", "home_workbench": "wrench", "heritage_car": "wrench", "parts_store": "box", "junk_dealer": "scrap",
 	"tuner_paint": "paint", "vinyl_studio": "paint", "tuner_engine": "turbo", "dyno_bay": "chart", "tuner_neon": "neon", "tuner_body": "car", "open_map": "map", "track_desk": "track",

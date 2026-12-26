@@ -138,6 +138,11 @@ func _load_scenes_json() -> void:
 	SCENES = data.get("scenes", {})
 	WORLD_MAP_NODES = data.get("worldMapNodes", [])
 
+## Uyanınca durulan yer: yatağın yanı
+func wake_spot() -> Vector2:
+	var q: Dictionary = SCENES["home_interior"].get("wakeSpot", {"x": 7, "y": 6})
+	return Vector2(float(q["x"]), float(q["y"])) * TILE
+
 func get_scene(scene_id: String) -> Dictionary:
 	return SCENES.get(scene_id, SCENES.get("home_yard", {}))
 

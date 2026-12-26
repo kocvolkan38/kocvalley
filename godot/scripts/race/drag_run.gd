@@ -139,7 +139,7 @@ func _run(l: Lane, delta: float) -> void:
 		if r >= l.goal: shift(l)
 		var cool: float = lerpf(0.70, 0.93, c.skill)
 		l.nos_on = l.nos > 0.0 and l.gear >= 2 and c.skill > 0.66 and (not mile or l.temp < (cool if l.nos_on else cool - 0.16))
-	if mine: RetroAudio.engine(l.shown, gas if l.lag <= 0.0 else 0.0)
+	if mine: RetroAudio.engine(l.shown, gas if l.lag <= 0.0 else 0.0, l.gear)
 	var a: float = 0.0
 	if l.lag <= 0.0 and r < 1.0:
 		a = l.a0 * float(PULL[kind][l.gear]) * (0.72 + 0.28 * sin(clampf(r, 0.0, 1.0) * PI * 0.62)) * (1.0 - 0.30 * pow(l.v / l.vmax, 2.0)) * gas
@@ -185,7 +185,7 @@ func shift(l: Lane) -> void:
 	if q == 2: l.v += 9.0 if pro else 5.0
 	l.shifts.append(q)
 	if l.car.is_player:
-		ses.player.feel_shift(Vector2.RIGHT, [0.7, 1.1, 1.5][q])
+		ses.player.feel_shift(Vector2.RIGHT, [0.7, 1.1, 1.5][q], l.gear)
 		ses.say(["KÖTÜ VİTES", "İYİ VİTES", "KUSURSUZ VİTES!"][q], 0.7)
 	else: l.goal = _next_goal(l.car)
 

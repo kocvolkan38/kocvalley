@@ -12,7 +12,7 @@ const SHIFTS := 2                 ## Dükkan başına günlük mesai
 const SHIFT_MIN := 60.0
 const SHIFT_ENERGY := 9.0
 const OPEN_MIN := 480.0
-const CLOSE_MIN := 1290.0
+const CLOSE_MIN := 1260.0
 const BILLS := 60                 ## Elektrik, su
 const WAGE := 190                 ## Eleman gündeliği
 const REPAIR := 260               ## Ustaya yaptırılan arıza
@@ -113,7 +113,7 @@ static func shift_block(b: Dictionary) -> String:
 	if bool(b["trouble"]): return "Önce arızayı gider."
 	if int(b["stock"]) <= 0: return "Malzeme bitti."
 	if int(b["shifts"]) >= SHIFTS: return "Bugünkü mesailer tamam."
-	if m < OPEN_MIN or m > CLOSE_MIN: return "Dükkan 08:00 ile 21:30 arası açık."
+	if m < OPEN_MIN or m > CLOSE_MIN: return "Dükkan 08:00 ile 21:00 arası açık."
 	if float(GameState.s["energy"]) < SHIFT_ENERGY: return "Çok yorgunsun!"
 	return ""
 

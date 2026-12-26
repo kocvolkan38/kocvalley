@@ -1,0 +1,152 @@
+class_name Traffic
+extends RefCounted
+## Bölge trafiği: şeritler, saate göre araba sayısı, takip mesafesi ve kavşakta yol verme.
+## Arabalar yollarını birkaç metre önden okur. Karşı karşıya kalan ikiliden biri mutlaka geçer, köşede kilitlenmezler.
+
+const T := 32.0
+## Yoldaki arabalar: çoğu aile arabası, arada bir tuner.
+const SPRITES := ["v_dogan_mint", "v_sahin", "v_kartal", "v_sahin", "v_taxi", "v_dolmus", "v_pickup", "v_van", "v_hatchback", "v_hatchback", "v_sedan", "v_sedan", "v_suv", "v_classic_coupe", "v_sport",
+	"v_peugeot_206", "v_tuner_golf", "v_tuner_civic", "v_tuner_e36", "v_tuner_integra", "v_tuner_ae86", "v_tuner_s15", "v_tuner_eclipse", "v_tuner_supra", "v_tuner_skyline", "v_tuner_charger"]
+const COLORS := ["#d9342b", "#2466c4", "#f0be28", "#2f8a4c", "#f0ece4", "#262a34", "#8a36c4", "#e8641c", "#2aa8a8", "#9aa4b2", "#d85488", "#48648c"]
+## Şeritler, karo olarak. "L" sol/üst dışarı, "R" sağ/alt dışarı: yol haritanın dışından başlar ve dışında biter.
+const LANES := {
+	"home_yard": [[[20.9, 99], [20.9, 14.8], [99, 14.8]], [[99, 13.1], [19.1, 13.1], [19.1, 99]]],
+	"town_center": [[[-9, 22.8], [99, 22.8]], [[99, 21.1], [-9, 21.1]], [[-9, 22.8], [31.1, 22.8], [31.1, 99]]],
+	"industrial_zone": [[[-9, 15.8], [99, 15.8]], [[99, 14.1], [-9, 14.1]], [[-9, 15.8], [7.1, 15.8], [7.1, 29.8], [31.1, 29.8], [31.1, 99]], [[32.9, 99], [32.9, 28.1], [8.9, 28.1], [8.9, 14.1], [-9, 14.1]]],
+	"valley_highway": [[[7.1, -9], [7.1, 18.8], [99, 18.8]], [[99, 17.1], [8.9, 17.1], [8.9, -9]], [[26.1, -9], [26.1, 18.8], [54.9, 18.8], [54.9, -9]]]
+}
+const PER_LANE := {"home_yard": 1, "town_center": 2, "industrial_zone": 2, "valley_highway": 2}
+const BODY := 19.0          ## araba gövdesi: ön ve arkada birer daire
+const CLEAR := 32.0         ## yolumdaki bir gövdeye bundan yakınsa dururum
+const TURN_R := 44.0        ## köşe yumuşatma payı
+
+var cars: Array[Dictionary] = []
+var stage: WorldStage
+var _lanes: Array = []
+var _next_id: int = 0
+var _fill_t: float = 0.0
+var _max: int = 0
+
+func _init(s: WorldStage) -> void: stage = s
+
+## Saate göre yolun kalabalığı: akşam seyrelir, gece yarısından sonra neredeyse boşalır.
+static func rush(minute: float) -> float:
+	var h: float = minute / 60.0
+	if h < 7.5: return 0.6
+	if h < 19.0: return 1.0
+	if h < 21.0: return 0.7
+	if h < 24.0: return 0.4
+	return 0.2
+
+func target() -> int: return maxi(1, roundi(_max * rush(float(GameState.s["timeMinutes"])))) if _max > 0 else 0
+
+static func color_for(spr: String) -> String:
+	if spr in ["v_taxi", "v_dolmus"] or (spr.begins_with("v_tuner_") and randf() < 0.5): return ""   # taksi ve dolmuş kendi renginde kalır
+	return COLORS[randi() % COLORS.size()]
+
+func setup(def: Dictionary) -> void:
+	cars.clear(); _lanes.clear()
+	var edge := Vector2(float(def.get("width", 40)), float(def.get("height", 30))) * T
+	for ln in LANES.get(str(def.get("id", "")), []):
+		var raw: Array[Vector2] = []
+		for q in ln: raw.append(Vector2(-80.0 if q[0] < -5 else (edge.x + 80.0 if q[0] > 90 else q[0] * T), -80.0 if q[1] < -5 else (edge.y + 80.0 if q[1] > 90 else q[1] * T)))
+		_lanes.append(_round(raw))
+	_max = _lanes.size() * int(PER_LANE.get(str(def.get("id", "")), 0))
+
+## Keskin köşeleri yay yapar.
+func _round(raw: Array[Vector2]) -> Array[Vector2]:
+	var out: Array[Vector2] = [raw[0]]
+	for i in range(1, raw.size() - 1):
+		var a := raw[i] + (raw[i - 1] - raw[i]).limit_length(TURN_R); var b := raw[i] + (raw[i + 1] - raw[i]).limit_length(TURN_R)
+		for k in range(6):
+			var u: float = k / 5.0
+			out.append(a.lerp(raw[i], u).lerp(raw[i].lerp(b, u), u))
+	out.append(raw[-1])
+	return out
+
+## Bölgeye girince yol zaten doludur; araba oyuncunun gözünün önünde belirmez.
+func populate(away_from_player: bool = false) -> void:
+	cars.clear()
+	var gap: float = 700.0 if away_from_player else 170.0
+	for n in range(target()):
+		var pts: Array[Vector2] = _lanes[n % _lanes.size()]
+		for attempt in range(12):
+			var seg: int = 1 + randi() % (pts.size() - 1)
+			if attempt < 6: seg = [1, pts.size() - 1][attempt % 2]
+			var at := pts[seg - 1].lerp(pts[seg], randf_range(0.05, 0.9))
+			if at.distance_to(stage.player.world_pos) < gap or not _free(at, 130.0): continue
+			_add(pts, seg, at); break
+
+func _free(at: Vector2, gap: float) -> bool:
+	for c in cars: if at.distance_to(Vector2(c["x"], c["y"])) < gap: return false
+	return true
+
+func _add(pts: Array[Vector2], seg: int, at: Vector2) -> void:
+	_next_id += 1
+	var spr: String = SPRITES[randi() % SPRITES.size()]; var top: float = randf_range(84.0, 122.0)
+	cars.append({"id": _next_id, "pts": pts, "seg": seg, "x": at.x, "y": at.y, "angle": (pts[seg] - pts[seg - 1]).angle(), "speed": top * 0.9, "maxSpeed": top, "sprite": spr, "color": color_for(spr), "wait": 0.0, "pass": 0.0})
+
+## Yolun önümdeki parçası: 14 px aralıkla noktalar.
+func _ahead(c: Dictionary, reach: float) -> PackedVector2Array:
+	var out := PackedVector2Array(); var pts: Array = c["pts"]; var at := Vector2(c["x"], c["y"]); var seg: int = c["seg"]; var left: float = reach
+	while left > 0.0 and seg < pts.size():
+		var d: Vector2 = pts[seg] - at; var n: float = d.length()
+		if n < 14.0: seg += 1; continue
+		at += d / n * 14.0; left -= 14.0; out.append(at)
+	return out
+
+static func _body_gap(c: Dictionary, p: Vector2) -> float:
+	var at := Vector2(c["x"], c["y"]); var f := Vector2.RIGHT.rotated(c["angle"]) * BODY
+	return p.distance_to(Geometry2D.get_closest_point_to_segment(p, at - f, at + f))
+
+func step(delta: float) -> void:
+	if _lanes.is_empty(): return
+	_fill(delta)
+	var me: Vector2 = stage.player.world_pos; var driving: bool = str(GameState.s.get("drivingVehicleUid", "")) != ""
+	var wet: float = lerpf(1.0, 0.82, Weather.rain())
+	var paths: Array[PackedVector2Array] = []
+	for c in cars: paths.append(_ahead(c, 74.0 + float(c["speed"]) * 0.45))
+	for i in range(cars.size() - 1, -1, -1):
+		var c: Dictionary = cars[i]; var pts: Array = c["pts"]; var seg: int = c["seg"]; var at := Vector2(c["x"], c["y"])
+		while seg < pts.size() and at.distance_to(pts[seg]) < 10.0: seg += 1
+		if seg >= pts.size():   # haritadan çıktı: ya yeniden girer ya da akşam seyrelen trafikten düşer
+			cars.remove_at(i); paths.remove_at(i); continue
+		c["seg"] = seg
+		var fwd: Vector2 = (pts[seg] - at).normalized()
+		c["angle"] = lerp_angle(float(c["angle"]), fwd.angle(), minf(1.0, delta * 8.0))
+		var near: float = at.distance_to(me)
+		if near < 130.0 and float(c["speed"]) > 30.0: RetroAudio.play_traffic_pass(1.0 - near / 130.0)
+		var stop: bool = near < (82.0 if driving else 56.0) and ((me - at).normalized().dot(fwd) > 0.25 or near < 48.0)
+		var by_car := false
+		c["pass"] = maxf(0.0, float(c["pass"]) - delta)
+		if not stop and float(c["pass"]) <= 0.0: by_car = _must_wait(i, paths)
+		c["wait"] = float(c["wait"]) + delta if by_car else 0.0
+		# Son çare: iki araba birbirinin yolunu kapattıysa önce gelen geçer, diğeri bekler
+		if float(c["wait"]) > 2.2 and not stop: c["pass"] = 1.6; c["wait"] = 0.0
+		var bend: float = 1.0
+		if paths[i].size() > 2: bend = clampf(1.0 - absf(fwd.angle_to(paths[i][-1] - paths[i][-2])) * 0.35, 0.5, 1.0)
+		c["speed"] = move_toward(float(c["speed"]), 0.0 if stop or by_car else float(c["maxSpeed"]) * bend * wet, delta * (300.0 if stop or by_car else 130.0))
+		c["x"] = at.x + fwd.x * float(c["speed"]) * delta; c["y"] = at.y + fwd.y * float(c["speed"]) * delta
+
+## Yolumda bir araba duruyor ya da yollarımız kesişiyor ve sıra onda.
+func _must_wait(i: int, paths: Array[PackedVector2Array]) -> bool:
+	var c: Dictionary = cars[i]; var at := Vector2(c["x"], c["y"]); var f := Vector2.RIGHT.rotated(c["angle"])
+	for j in range(cars.size()):
+		if j == i: continue
+		var o: Dictionary = cars[j]; var opos := Vector2(o["x"], o["y"])
+		if at.distance_to(opos) > 260.0: continue
+		for k in range(1, paths[i].size()):
+			if _body_gap(o, paths[i][k]) < CLEAR: return true
+		if f.dot(Vector2.RIGHT.rotated(o["angle"])) > 0.8: continue   # aynı yöne gidiyoruz: önümde değilse sorun yok
+		if float(o["pass"]) <= 0.0 and int(o["id"]) > int(c["id"]): continue   # öncelik bende
+		for k in range(paths[i].size()):
+			for m in range(paths[j].size()):
+				if paths[i][k].distance_to(paths[j][m]) < CLEAR and k > 1: return true
+	return false
+
+func _fill(delta: float) -> void:
+	_fill_t -= delta
+	if _fill_t > 0.0 or cars.size() >= target(): return
+	_fill_t = randf_range(1.2, 3.5)
+	var pts: Array[Vector2] = _lanes[randi() % _lanes.size()]
+	if pts[0].distance_to(stage.player.world_pos) > 90.0 and _free(pts[0], 150.0): _add(pts, 1, pts[0])

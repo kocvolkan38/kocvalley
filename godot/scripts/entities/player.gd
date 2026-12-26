@@ -376,9 +376,9 @@ func _update_driving(delta: float, scene: Dictionary, v: Dictionary) -> Vector2:
 ## Vites, nitro ve driftin kamerada ve seste hissedilmesi.
 func _feel_drive(ang: float, throttle: float, delta: float) -> void:
 	var fwd := Vector2.RIGHT.rotated(ang)
-	if gearbox.shifted > 0: feel_shift(fwd, 1.0)
+	if gearbox.shifted > 0: feel_shift(fwd, 1.0, gearbox.gear)
 	elif gearbox.shifted < 0:
-		RetroAudio.gear(false)
+		RetroAudio.gear(false, gearbox.gear)
 		Juice.kick(fwd * 1.6)
 	_feel_nitro(ang)
 	if is_drifting:
@@ -387,10 +387,10 @@ func _feel_drive(ang: float, throttle: float, delta: float) -> void:
 		Juice.rumble(clampf(absf(slip) / 120.0, 0.25, 1.0) * 1.3)
 	else: _drift_rest = maxf(0.0, _drift_rest - delta)
 	if loose > 0.5 and velocity.length() > 140.0: Juice.rumble(0.7)
-	RetroAudio.engine(gearbox.rpm, maxf(0.0, throttle) if gearbox.cut <= 0.0 else 0.0)
+	RetroAudio.engine(gearbox.rpm, maxf(0.0, throttle) if gearbox.cut <= 0.0 else 0.0, gearbox.gear)
 
-func feel_shift(fwd: Vector2, power: float) -> void:
-	RetroAudio.gear(true)
+func feel_shift(fwd: Vector2, power: float, gear_no: int = 1) -> void:
+	RetroAudio.gear(true, gear_no)
 	Juice.kick(fwd * -4.5 * power)
 	_flame = 0.10
 

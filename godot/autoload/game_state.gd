@@ -6,6 +6,7 @@ signal time_changed(minutes: int)
 signal day_changed(day: int, season: String, year: int)
 signal notification_pushed(text: String, kind: String)
 signal daily_report_ready(report: Dictionary)
+signal fainted(report: Dictionary)
 
 const SAVE_PATH := "user://kocvalley_save_v1.json"
 const BACKUP_PATH := "user://kocvalley_save_v1.onceki.json"
@@ -15,6 +16,7 @@ const TEST_DRIVE_SECONDS := 120.0
 var s: Dictionary = {} # Exact 1:1 state dictionary matching TS GameState!
 var time_scale: float = 1.6 # in-game minutes per real second
 var time_paused: bool = false
+var _unfocused: bool = false
 var test_drive_vehicle: Dictionary = {}
 var test_drive_timer: float = 0.0
 var _test_drive_return: Dictionary = {}
@@ -31,15 +33,23 @@ func _process(delta: float) -> void:
 		if test_drive_timer <= 0.0:
 			end_test_drive("timeout")
 			return
+	if _unfocused: return
+	var step: float = minf(delta, 0.1)   # takılan ya da uykudan dönen bilgisayar saati ileri atlatmasın
 	var prev_min: int = int(s["timeMinutes"])
-	s["timeMinutes"] = float(s["timeMinutes"]) + delta * time_scale
-	# Gentle hunger & energy simulation matching web prototype
-	s["hunger"] = maxf(0.0, float(s["hunger"]) - delta * 0.09)
+	s["timeMinutes"] = float(s["timeMinutes"]) + step * time_scale
+	var today: int = int(s["totalDays"])
+	Vitals.tick(step)
+	if int(s["totalDays"]) != today: return   # gece bayıldı, yeni gün başladı
 	if int(s["timeMinutes"]) != prev_min:
 		time_changed.emit(int(s["timeMinutes"]))
 		Sim.on_minute_tick()
 		if int(s["timeMinutes"]) >= Catalog.PASSOUT_MINUTE:
-			Sim.sleep_and_advance_day(true)
+			Sim.sleep_and_advance_day(false, "dawn")
+
+## Pencere arkadayken saat durur; oyuncu bakmıyorken gün bitmez.
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT: _unfocused = true
+	elif what == NOTIFICATION_APPLICATION_FOCUS_IN: _unfocused = false
 
 func reset_new_game() -> void:
 	s = {}

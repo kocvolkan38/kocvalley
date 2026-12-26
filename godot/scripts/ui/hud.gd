@@ -58,6 +58,8 @@ var clock_label: Label
 var toast_panel: PanelContainer
 var toast_label: Label
 var _test_drive_bar: PanelContainer
+var _faint_bar: PanelContainer
+var _faint_lbl: Label
 var _test_drive_lbl: Label
 var _fuel_val_label: Label
 var _toast_icon: TextureRect
@@ -95,6 +97,7 @@ func _ready() -> void:
 	GameState.time_changed.connect(func(_m): _refresh_hud())
 	GameState.notification_pushed.connect(_show_toast)
 	GameState.daily_report_ready.connect(_open_daily_report)
+	GameState.fainted.connect(_open_faint_report)
 	RetroAudio.track_changed.connect(func(t): _show_toast(Loc.f("♪ Şimdi çalıyor: %s", [t]), "info"))
 	SceneRouter.scene_loaded.connect(func(_s, _p): _refresh_hud())
 
@@ -138,8 +141,11 @@ func _process(delta: float) -> void:
 		if _toast_timer <= 0.0 and toast_panel:
 			toast_panel.visible = false
 	if fade_rect:
-		fade_rect.color = Color(0.086, 0.058, 0.043, Juice.fade_alpha)
-		fade_rect.visible = Juice.fade_alpha > 0.01
+		fade_rect.color = Color(0.086, 0.058, 0.043, maxf(Juice.fade_alpha, _faint_dark()))
+		fade_rect.visible = fade_rect.color.a > 0.01
+	# Hangi pencere nasıl açılmış olursa olsun, açıkken saat akmaz
+	if not GameState.time_paused and _window_open(): _set_paused(true)
+	_update_vitals()
 	if atmosphere_rect and not GameState.s.is_empty():
 		var sc: Dictionary = Catalog.get_scene(str(GameState.s.get("currentScene", "")))
 		var is_ext: bool = bool(sc.get("isExterior", false))
@@ -221,6 +227,26 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event.is_action_pressed("ui_cancel"):
 		if modal_overlay.visible: _close_modal()
 		else: _toggle_pause_menu(true)
+
+func _window_open() -> bool:
+	return modal_overlay.visible or title_overlay.visible or pause_overlay.visible or android_phone.visible or minigame.visible or dialogue_box.visible or story_scene.visible or (intro_player != null and intro_player.visible)
+
+## Bayılmaya yakın gözler kararır, sonra yeniden açılır; süre azaldıkça sıklaşır.
+func _faint_dark() -> float:
+	if GameState.s.is_empty() or not Vitals.is_fainting() or GameState.time_paused or Underground.is_racing(): return 0.0
+	var k: float = 1.0 - Vitals.left() / Vitals.GRACE
+	return (0.12 + 0.42 * k) * (0.5 + 0.5 * sin(Time.get_ticks_msec() * 0.001 * lerpf(2.2, 5.5, k)))
+
+func _update_vitals() -> void:
+	if GameState.s.is_empty(): return
+	var beat: float = 0.55 + 0.45 * sin(Time.get_ticks_msec() * 0.007)
+	for q in [[energy_bar, energy_val_label, Vitals.energy_pct()], [hunger_bar, hunger_val_label, Vitals.hunger_pct()]]:
+		var low: bool = q[2] <= Vitals.LOW
+		q[0].modulate = Color.WHITE.lerp(Color("#ff6a55"), beat) if low else Color.WHITE
+		q[1].modulate = q[0].modulate
+	var on: bool = Vitals.is_fainting() and not GameState.time_paused and not Underground.is_racing()
+	_faint_bar.visible = on
+	if on: _faint_lbl.text = Loc.f("Açlıktan bayılacaksın: %d sn içinde bir şey ye!" if Vitals.energy_pct() > 0.0 else "Gözlerin kararıyor: %d sn içinde ye, iç ya da uyu!", [int(ceilf(Vitals.left()))])
 
 ## Dinamik arayüz: 3 saniye hareketten sonra göstergeler çekilir, durunca hemen döner.
 func _update_calm(delta: float) -> void:
@@ -326,6 +352,15 @@ func _build_ui() -> void:
 	speedo_widget.visible = false
 	root.add_child(speedo_widget)
 	speedo_panel = speedo_widget
+
+	_faint_bar = UiKit.panel("toast_bad", [14, 8])
+	var fb := UiKit.row(10)
+	_faint_bar.add_child(fb)
+	fb.add_child(UiKit.icon("alert", 32))
+	_faint_lbl = UiKit.label("", UiKit.F, UiKit.CREAM)
+	fb.add_child(_faint_lbl)
+	_faint_bar.visible = false
+	_strip(root, false, 118).add_child(_faint_bar)
 
 	_test_drive_bar = UiKit.panel("hud_dark", [14, 6])
 	var td_row := UiKit.row(10)
@@ -995,7 +1030,8 @@ func _on_interact_action(action: String, data: Dictionary) -> void:
 		"kart_desk": _open_motor_modal("kart")
 		"strip_desk": _open_motor_modal("prodrag")
 		"strip_garage": _open_strip_garage()
-		"sleep": Sim.sleep_and_advance_day(false)
+		"sleep": _open_bed_modal()
+		"tea_house": _open_food_shop("teahouse", "Çay Ocağı — Tavşan kanı")
 		"cook", "fridge": _open_kitchen_modal()
 		"heritage_car", "home_workbench": _open_heritage_modal()
 		"shop_workbay": _open_workbay_modal()
@@ -2163,8 +2199,33 @@ func _open_underground_hub(tab: String = "dyno") -> void:
 				btex
 			)
 
+func _open_bed_modal() -> void:
+	_open_modal(Loc.f("Yatak — Saat %s", [GameState.format_time()]), "board", "home")
+	var early: bool = float(GameState.s["timeMinutes"]) < 1080.0
+	_add_row_card("Uyu ve günü bitir", Loc.t("Sabah 07:00’de tam enerjiyle uyanırsın. Bugünün hesabı kapanır.") + ("\n!" + Loc.t("Gün daha yeni başladı sayılır, emin misin?") if early else ""), "Uyu", func(): _close_modal(); Sim.sleep_and_advance_day(false))
+	_add_row_card("Biraz kestir", Loc.f("Süre: %d dk | Enerji: +%d", [int(Sim.NAP_MINUTES), int(Sim.NAP_ENERGY)]), "Kestir", func(): _close_modal(); Sim.nap())
+
+const END_REASON := {
+	"dawn": ["Sabaha kadar ayaktaydın", "Hiç uyumadan sabahı ettin. Biraz yorgun başlıyorsun."],
+	"faint_energy": ["Yorgunluktan sızdın", "Gece ayakta kalamadın, komşular seni eve taşıdı. Neyse ki dükkanlar zaten kapalıydı."],
+	"faint_hunger": ["Açlıktan bayıldın", "Gece aç karnına yığıldın, komşular seni eve taşıdı. Neyse ki dükkanlar zaten kapalıydı."]
+}
+
+func _open_faint_report(rep: Dictionary) -> void:
+	_open_modal("Bayıldın!", "board", "alert")
+	_add_note(Loc.t("Açlıktan gözün karardı, yere yığıldın. Mahalleli seni eve taşıdı." if rep["cause"] == "hunger" else "Yorgunluktan yere yığıldın. Mahalleli seni eve taşıdı."))
+	_add_note(Loc.f("%s ile %s arasında baygındın.", [GameState.format_time(float(rep["from"])), GameState.format_time(float(rep["to"]))]))
+	if rep["rows"].is_empty(): return
+	_add_section("Sen yokken", "report")
+	for r in rep["rows"]:
+		var h := UiKit.row(8); modal_body.add_child(h)
+		h.add_child(UiKit.icon(r[0])); h.add_child(UiKit.fit(UiKit.label(r[1]), 780.0))
+
 func _open_daily_report(rep: Dictionary) -> void:
 	_open_modal(Loc.f("Gün Sonu — %s %d, Yıl %d", [Catalog.SEASON_INFO[rep["season"]]["name"], int(rep["day"]), int(rep["year"])]), "board", "report")
+	if END_REASON.has(str(rep.get("reason", ""))):
+		var why: Array = END_REASON[rep["reason"]]
+		_add_section(why[0], "alert"); _add_note(why[1])
 	var net := 0
 	_add_section("Gelirler", "coin")
 	for r in [["wrench", Loc.f("Tamir (%d iş)", [int(rep["jobsCompleted"])]), int(rep["incomeJobs"])], ["car", "Araç ve parça satışı", int(rep["incomeSales"])], ["flag", "Yarış", int(rep["incomeRaces"])], ["shop", "İşletmeler", int(rep.get("incomeBusinesses", 0))]]:

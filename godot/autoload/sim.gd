@@ -483,7 +483,7 @@ func buy_food(food_id: String) -> bool:
 		GameState.s["energy"] = minf(float(GameState.s["maxEnergy"]), float(GameState.s["energy"]) + float(f["energy"]))
 		GameState.s["hunger"] = minf(100.0, float(GameState.s["hunger"]) + float(f["hunger"]))
 		RetroAudio.eat()
-		GameState.notify(Loc.f("%s yedin! (+%d Enerji, +%d Tokluk)", [f["name"], int(f["energy"]), int(f["hunger"])]), "good")
+		GameState.notify(Loc.f("%s içtin! (+%d Enerji, +%d Tokluk)" if f.has("drink") else "%s yedin! (+%d Enerji, +%d Tokluk)", [f["name"], int(f["energy"]), int(f["hunger"])]), "good")
 	GameState.state_changed.emit()
 	return true
 
@@ -922,7 +922,64 @@ func refuel_active_vehicle() -> void:
 	GameState.notify(Loc.f("Depo fullendi! (-%d TL)", [cost]), "good")
 	GameState.state_changed.emit()
 
-func sleep_and_advance_day(passed_out: bool = false) -> void:
+const NAP_MINUTES := 90.0
+const NAP_ENERGY := 30.0
+func nap() -> void:
+	var s: Dictionary = GameState.s
+	s["timeMinutes"] = float(s["timeMinutes"]) + NAP_MINUTES
+	s["energy"] = minf(float(s["maxEnergy"]), float(s["energy"]) + NAP_ENERGY)
+	s["hunger"] = maxf(4.0, float(s["hunger"]) - 6.0)
+	Juice.trigger_fade()
+	GameState.notify("Biraz kestirdin, kendine geldin.", "good")
+	GameState.state_changed.emit()
+
+## Bayılma. Gece olursa ertesi sabaha geçilir ve bir şey kaybedilmez.
+## Gündüz olursa birkaç saat gider: bekleyen müşteri kaçar, işletmeler sahipsiz kalır.
+func faint(cause: String) -> void:
+	var s: Dictionary = GameState.s
+	Juice.trigger_fade(); RetroAudio.crash()
+	if GameState.is_test_driving(): GameState.end_test_drive("timeout")
+	if float(s["timeMinutes"]) >= Vitals.NIGHT:
+		sleep_and_advance_day(true, "faint_" + cause)
+		return
+	var from: float = float(s["timeMinutes"])
+	var lost: float = minf(float(randi_range(8, 20)) * 15.0, 1410.0 - from)   # 2 ile 5 saat
+	var rep := {"cause": cause, "from": from, "to": from + lost, "rows": []}
+	s["timeMinutes"] = from + lost
+
+	var left: Array = s["shopQueue"].filter(func(j: Dictionary) -> bool: return bool(j.get("started", false)))
+	var gone: int = s["shopQueue"].size() - left.size()
+	if bool(s.get("shopOpen", true)):
+		var rep_loss: int = mini(12, gone * 3 + 2)
+		s["shopQueue"] = left
+		s["reputation"] = maxi(0, int(s["reputation"]) - rep_loss)
+		adjust_shop_momentum(-18.0)
+		if gone > 0: rep["rows"].append(["wrench", Loc.f("%d müşteri beklemekten sıkılıp gitti.", [gone])])
+		rep["rows"].append(["star", Loc.f("Dükkanın başında kimse yoktu: Ün -%d, müşteri akışı düştü.", [rep_loss])])
+	for b in Business.mine():
+		if bool(b["staff"]): continue
+		b["rep"] = maxf(5.0, float(b["rep"]) - 8.0); b["stock"] = maxi(0, int(b["stock"]) - 1)
+		rep["rows"].append(["shop", Loc.f("%s sahipsiz kaldı: itibarı ve malzemesi azaldı.", [Business.info(b)["name"]])])
+	var bill: int = mini(int(s["money"]), Economy.cost(180))
+	if bill > 0:
+		s["money"] = int(s["money"]) - bill
+		rep["rows"].append(["coin", Loc.f("Sağlık ocağı masrafı: %d TL", [bill])])
+	s["energy"] = maxf(float(s["energy"]), float(s["maxEnergy"]) * 0.4)
+	s["hunger"] = maxf(float(s["hunger"]), 40.0)
+	s["vitalWarn"] = {}
+	check_pending_orders()
+	_wake_at_home()
+	GameState.save_game()
+	GameState.fainted.emit(rep)
+	GameState.state_changed.emit()
+
+func _wake_at_home() -> void:
+	GameState.s["drivingVehicleUid"] = ""; GameState.s["vehicleSpeed"] = 0.0
+	var at: Vector2 = Catalog.wake_spot()
+	SceneRouter.go_to("home_interior", at, false)
+
+## reason: sleep yattı, dawn sabaha kadar ayaktaydı, faint_energy / faint_hunger gece bayıldı
+func sleep_and_advance_day(passed_out: bool = false, reason: String = "sleep") -> void:
 	var s: Dictionary = GameState.s
 	var rent_exp: int = Catalog.SHOP_DAILY_RENT + Catalog.SHOP_DAILY_UTILITIES
 	var app_exp: int = 0
@@ -936,8 +993,6 @@ func sleep_and_advance_day(passed_out: bool = false) -> void:
 	var biz: Dictionary = Business.settle()
 
 	s["money"] = int(s["money"]) + int(biz["night"]) - rent_exp - app_exp
-	if passed_out:
-		s["money"] = maxi(0, int(s["money"]) - Economy.cost(250))
 
 	var report := {
 		"day": int(s["day"]),
@@ -953,7 +1008,8 @@ func sleep_and_advance_day(passed_out: bool = false) -> void:
 		"expenseApprentices": app_exp,
 		"expenseFoodFuel": int(s["todayStats"]["expenseFoodFuel"]),
 		"jobsCompleted": int(s["todayStats"]["jobsCompleted"]),
-		"passedOut": passed_out
+		"passedOut": passed_out,
+		"reason": reason
 	}
 	s["lastReport"] = report
 
@@ -984,7 +1040,8 @@ func sleep_and_advance_day(passed_out: bool = false) -> void:
 				v["pendingOffer"] = {"buyerName": CUSTOMER_NAMES[randi() % CUSTOMER_NAMES.size()], "amount": bid, "message": "Aracını çok beğendim, nakit bu fiyata anlaşalım!"}
 
 	s["timeMinutes"] = float(Catalog.START_DAY_MINUTE)
-	s["energy"] = float(s["maxEnergy"]) * (0.65 if passed_out else 1.0)
+	s["energy"] = float(s["maxEnergy"]) * (0.8 if passed_out or reason == "dawn" else 1.0)
+	s["vitalWarn"] = {}; s["faintLeft"] = Vitals.GRACE
 	s["hunger"] = maxf(float(s["hunger"]), 55.0)
 	s["npcGiftedToday"] = {}
 	s["scrapNodes"] = GameState.generate_daily_scrap_nodes(int(s["totalDays"]))
@@ -1002,9 +1059,8 @@ func sleep_and_advance_day(passed_out: bool = false) -> void:
 	elif MotorLeague.is_open_day("rally"): GameState.notify("Bugün pistte rallikros var, 09:00 - 20:00 arası.", "info")
 	else: GameState.notify("Bugün pistin düzlüğünde drag var, 09:00 - 20:00 arası.", "info")
 
-	if passed_out:
-		s["drivingVehicleUid"] = ""
-		SceneRouter.go_to("home_interior", Vector2(7 * 32, 6 * 32), false)
+	if passed_out or reason == "dawn":
+		_wake_at_home()
 
 	GameState.save_game()
 	GameState.day_changed.emit(int(s["day"]), str(s["season"]), int(s["year"]))
