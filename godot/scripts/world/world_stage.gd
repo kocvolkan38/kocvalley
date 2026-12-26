@@ -298,29 +298,31 @@ func _spawn_traffic(away_from_player: bool = false) -> void:
 	match sid:
 		"home_yard":
 			lanes = [
-				{"start": Vector2(19.1 * T, -70.0), "end": Vector2(19.1 * T, 14.8 * T), "mid": Vector2(w_px_all + 80.0, 14.8 * T)},
-				{"start": Vector2(w_px_all + 80.0, 13.1 * T), "end": Vector2(20.9 * T, 13.1 * T), "mid": Vector2(20.9 * T, -70.0)}
+				[Vector2(20.9 * T, h_px_all + 70.0), Vector2(20.9 * T, 14.8 * T), Vector2(w_px_all + 80.0, 14.8 * T)],
+				[Vector2(w_px_all + 80.0, 13.1 * T), Vector2(19.1 * T, 13.1 * T), Vector2(19.1 * T, h_px_all + 70.0)]
 			]
 		"town_center":
 			lanes = [
-				{"start": Vector2(-80.0, 22.8 * T), "end": Vector2(w_px_all + 80.0, 22.8 * T)},
-				{"start": Vector2(w_px_all + 80.0, 21.1 * T), "end": Vector2(-80.0, 21.1 * T)},
-				{"start": Vector2(31.2 * T, 22.8 * T), "end": Vector2(31.2 * T, h_px_all + 80.0)}
+				[Vector2(-80.0, 22.8 * T), Vector2(w_px_all + 80.0, 22.8 * T)],
+				[Vector2(w_px_all + 80.0, 21.1 * T), Vector2(-80.0, 21.1 * T)],
+				[Vector2(-80.0, 22.8 * T), Vector2(31.1 * T, 22.8 * T), Vector2(31.1 * T, h_px_all + 80.0)]
 			]
 		"industrial_zone":
 			lanes = [
-				{"start": Vector2(-80.0, 15.8 * T), "end": Vector2(w_px_all + 80.0, 15.8 * T)},
-				{"start": Vector2(w_px_all + 80.0, 14.1 * T), "end": Vector2(-80.0, 14.1 * T)},
-				{"start": Vector2(-80.0, 29.8 * T), "end": Vector2(w_px_all + 80.0, 29.8 * T)}
+				[Vector2(-80.0, 15.8 * T), Vector2(w_px_all + 80.0, 15.8 * T)],
+				[Vector2(w_px_all + 80.0, 14.1 * T), Vector2(-80.0, 14.1 * T)],
+				[Vector2(-80.0, 15.8 * T), Vector2(7.1 * T, 15.8 * T), Vector2(7.1 * T, 29.8 * T), Vector2(31.1 * T, 29.8 * T), Vector2(31.1 * T, h_px_all + 80.0)],
+				[Vector2(32.9 * T, h_px_all + 80.0), Vector2(32.9 * T, 28.1 * T), Vector2(8.9 * T, 28.1 * T), Vector2(8.9 * T, 14.1 * T), Vector2(-80.0, 14.1 * T)]
 			]
 		"valley_highway":
 			lanes = [
-				{"start": Vector2(-80.0, 18.8 * T), "end": Vector2(w_px_all + 80.0, 18.8 * T)},
-				{"start": Vector2(w_px_all + 80.0, 17.1 * T), "end": Vector2(-80.0, 17.1 * T)}
+				[Vector2(7.1 * T, -70.0), Vector2(7.1 * T, 18.8 * T), Vector2(w_px_all + 80.0, 18.8 * T)],
+				[Vector2(w_px_all + 80.0, 17.1 * T), Vector2(8.9 * T, 17.1 * T), Vector2(8.9 * T, -70.0)],
+				[Vector2(26.1 * T, -70.0), Vector2(26.1 * T, 18.8 * T), Vector2(54.9 * T, 18.8 * T), Vector2(54.9 * T, -70.0)]
 			]
 	for ln in lanes:
-		var pts: Array[Vector2] = [ln["start"], ln["end"]]
-		if ln.has("mid"): pts.append(ln["mid"])
+		var pts: Array[Vector2] = []
+		for q in ln: pts.append(q)
 		# Oyuncunun üstünde ya da gözünün önünde belirmesin.
 		var spawn_t: float = randf_range(0.1, 0.7)
 		var pos0: Vector2 = pts[0].lerp(pts[1], spawn_t)
