@@ -71,6 +71,12 @@ var _from_title: bool = false  ## Ayarlar giriş ekranından açıldı, kapanın
 var _dark: bool = false        ## Açık pencere koyu (yarış/yeraltı) görünümde mi
 var _update_checking: bool = false
 var _update_info: Dictionary = {}
+var _upd_req: HTTPRequest = null
+var _upd_bar: ProgressBar = null
+var _upd_lbl: Label = null
+var _upd_expected: int = 0
+var _upd_pct: float = 0.0
+var _upd_stage: String = ""
 
 var modal_overlay: ColorRect
 var story_scene: StoryScene
@@ -178,6 +184,7 @@ func _process(delta: float) -> void:
 		for b in _calm_pause_btns: b.visible = not _racing_view
 		_abandon_btn.visible = _racing_view
 	_update_calm(delta)
+	_tick_update_progress()
 	_update_title_intro_anim(delta)
 	_story_tick(delta)
 	if _test_drive_bar:
@@ -1733,37 +1740,55 @@ func _open_settings_modal() -> void:
 	_add_choice("Duvar kağıdı", "paint", [["sunset", "Gün batımı"], ["neon", "Neon gece"], ["forest", "Orman"], ["cyber", "Buz mavisi"], ["wood", "Ahşap"], ["dark", "Koyu"]], str(GameState.s.get("phoneWallpaper", "sunset")), func(id): GameState.s["phoneWallpaper"] = id; _open_settings_modal())
 	_add_section("Güncelleme", "globe")
 	var cur_v: String = UpdateChecker.current_version()
-	var u_sub: String = Loc.f("Mevcut sürüm: v%s • GitHub üzerinden yeni APK denetlenir.", [cur_v])
+	var u_sub: String = Loc.f("Mevcut sürüm: v%s • GitHub üzerinden yeni sürüm denetlenir.", [cur_v])
 	var u_btn: String = "Güncellemeleri Denetle"
 	var u_cb: Callable = _check_for_updates
 	var u_dis: bool = _update_checking
 	var u_btn2: String = ""
 	var u_cb2: Callable = Callable()
-	if _update_checking:
+	if _upd_req != null and is_instance_valid(_upd_req):
+		u_sub = Loc.f("Güncelleniyor: %s — oyunu kapatma...", [str(_update_info.get("latest", ""))])
+		u_btn = "Güncelleniyor..."
+		u_dis = true
+		u_btn2 = "İptal"
+		u_cb2 = _cancel_update_download
+	elif _update_checking:
 		u_sub = Loc.f("Mevcut sürüm: v%s • GitHub kontrol ediliyor...", [cur_v])
 		u_btn = "Denetleniyor..."
 	elif not _update_info.is_empty():
 		if not bool(_update_info.get("ok", false)):
 			u_sub = Loc.f("Mevcut sürüm: v%s • %s", [cur_v, str(_update_info.get("error", "Hata"))])
 		elif bool(_update_info.get("has_update", false)):
-			u_sub = Loc.f("Yeni sürüm bulundu: %s (mevcut: v%s). Tıklayınca yeni APK indirilir.", [str(_update_info.get("latest", "")), cur_v])
+			var is_pck: bool = str(_update_info.get("mode", "apk")) == "pck"
+			var sz_mb: float = float(_update_info.get("pck_size", 0) if is_pck else _update_info.get("apk_size", 0)) / 1048576.0
+			var mode_txt: String = "Oyunu kapatmadan anında uygulanır" if is_pck else "APK indirilir ve kurulum açılır"
+			u_sub = Loc.f("Yeni sürüm: %s (%.1f MB) — %s.", [str(_update_info.get("latest", "")), sz_mb, mode_txt])
 			u_btn = "Güncelle"
-			var apk_u: String = str(_update_info.get("apk_url", ""))
-			var rel_u: String = str(_update_info.get("release_url", ""))
-			u_cb = func():
-				UpdateChecker.open_update_download(apk_u, rel_u)
-				GameState.notify("Yeni KocValley APK indiriliyor...", "good")
+			u_cb = _start_update_download
 			u_btn2 = "Tekrar Denetle"
 			u_cb2 = _check_for_updates
 		else:
 			u_sub = Loc.f("Oyun güncel! (v%s — en son sürüm %s)", [cur_v, str(_update_info.get("latest", "v" + cur_v))])
 	_add_row_card("Oyun Güncellemesi", u_sub, u_btn, u_cb, u_dis, u_btn2, u_cb2, UiKit.icon_tex("globe"))
+	_upd_bar = null; _upd_lbl = null
+	if (_upd_req != null and is_instance_valid(_upd_req)) or _upd_stage != "":
+		var up_card := UiKit.panel("inset", [12, 8])
+		modal_body.add_child(up_card)
+		var up_v := UiKit.col(6)
+		up_card.add_child(up_v)
+		_upd_lbl = UiKit.label(_upd_stage if _upd_stage != "" else "Güncelleniyor...", UiKit.F, UiKit.INK)
+		up_v.add_child(_upd_lbl)
+		_upd_bar = UiKit.bar("green", 18)
+		_upd_bar.min_value = 0.0; _upd_bar.max_value = 100.0
+		_upd_bar.value = _upd_pct * 100.0
+		up_v.add_child(_upd_bar)
 	var notes_url: String = str(_update_info.get("release_url", "")) if bool(_update_info.get("ok", false)) else UpdateChecker.release_notes_url()
 	_add_row_card("Güncelleme Notları", "GitHub üzerindeki ilgili sürüm sayfasını ve değişiklik notlarını açar.", "Güncelleme Notları", func(): UpdateChecker.open_release_notes(notes_url), false, "", Callable(), UiKit.icon_tex("report"))
 
 func _check_for_updates() -> void:
-	if _update_checking: return
+	if _update_checking or (_upd_req != null and is_instance_valid(_upd_req)): return
 	_update_checking = true
+	_upd_stage = ""
 	_open_settings_modal()
 	UpdateChecker.check_latest(self, func(info: Dictionary) -> void:
 		_update_checking = false
@@ -1773,6 +1798,65 @@ func _check_for_updates() -> void:
 		if bool(info.get("ok", false)) and bool(info.get("has_update", false)):
 			GameState.notify(Loc.f("Yeni sürüm mevcut: %s", [str(info.get("latest", ""))]), "good")
 	)
+
+func _start_update_download() -> void:
+	if _upd_req != null and is_instance_valid(_upd_req): return
+	var is_pck: bool = str(_update_info.get("mode", "apk")) == "pck"
+	_upd_expected = int(_update_info.get("pck_size", 0) if is_pck else _update_info.get("apk_size", 0))
+	_upd_pct = 0.02
+	_upd_stage = "Bağlantı kuruluyor..."
+	_upd_req = UpdateChecker.start_download(self, _update_info, func(pct: float, txt: String) -> void:
+		_upd_pct = pct
+		_upd_stage = txt
+		if _upd_bar and is_instance_valid(_upd_bar): _upd_bar.value = pct * 100.0
+		if _upd_lbl and is_instance_valid(_upd_lbl): _upd_lbl.text = txt
+	, func(res: Dictionary) -> void:
+		_upd_req = null
+		if not bool(res.get("ok", false)):
+			_upd_stage = Loc.f("Hata: %s", [str(res.get("error", "Bilinmeyen hata"))])
+			_upd_pct = 0.0
+			GameState.notify(_upd_stage, "bad")
+			if modal_overlay.visible and modal_title.text == Loc.t("Ayarlar"):
+				_open_settings_modal()
+			return
+		var mode: String = str(res.get("mode", "apk"))
+		if mode == "pck":
+			GameState.save_game()
+			Catalog.reload_all()
+			GameState.notify(Loc.f("KocValley v%s yüklendi! Yenileniyor...", [str(res.get("version", ""))]), "good")
+			await get_tree().create_timer(0.75).timeout
+			get_tree().change_scene_to_file("res://scenes/main.tscn")
+		else:
+			GameState.notify("APK indirildi, kurulum penceresi açıldı.", "good")
+			if modal_overlay.visible and modal_title.text == Loc.t("Ayarlar"):
+				_open_settings_modal()
+	)
+	_open_settings_modal()
+
+func _cancel_update_download() -> void:
+	if _upd_req != null and is_instance_valid(_upd_req):
+		_upd_req.cancel_request()
+		_upd_req.queue_free()
+		_upd_req = null
+	_upd_stage = "Güncelleme iptal edildi."
+	_upd_pct = 0.0
+	if modal_overlay.visible and modal_title.text == Loc.t("Ayarlar"):
+		_open_settings_modal()
+
+func _tick_update_progress() -> void:
+	if _upd_req == null or not is_instance_valid(_upd_req): return
+	var got: int = _upd_req.get_downloaded_bytes()
+	var total: int = _upd_req.get_body_size()
+	if total <= 0: total = _upd_expected
+	if got > 0 and total > 0:
+		var ratio: float = clampf(float(got) / float(total), 0.0, 1.0)
+		_upd_pct = 0.05 + ratio * 0.83
+		_upd_stage = Loc.f("İndiriliyor... %%%d (%.1f / %.1f MB)", [int(round(ratio * 100.0)), float(got) / 1048576.0, float(total) / 1048576.0])
+	elif got > 0:
+		_upd_pct = minf(0.85, _upd_pct + 0.002)
+		_upd_stage = Loc.f("İndiriliyor... (%.1f MB)", [float(got) / 1048576.0])
+	if _upd_bar and is_instance_valid(_upd_bar): _upd_bar.value = _upd_pct * 100.0
+	if _upd_lbl and is_instance_valid(_upd_lbl): _upd_lbl.text = _upd_stage
 
 func _scale_key() -> String:
 	for q in UiPrefs.SCALES: if is_equal_approx(float(q[0]), UiPrefs.scale): return q[0]

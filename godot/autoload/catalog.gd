@@ -49,6 +49,13 @@ const SEASON_ORDER: Array[String] = ["spring", "summer", "autumn", "winter"]
 var _tex_cache: Dictionary = {}
 
 func _ready() -> void:
+	UpdateChecker.apply_saved_patch()
+	reload_all()
+
+func reload_all() -> void:
+	_tex_cache.clear()
+	PART_MAP.clear(); SERVICE_MAP.clear(); FURNITURE_MAP.clear(); HOME_ITEM_MAP.clear()
+	FOOD_MAP.clear(); CAR_MODEL_MAP.clear(); NPC_MAP.clear()
 	_load_catalog_json()
 	_load_scenes_json()
 

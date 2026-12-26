@@ -16,8 +16,10 @@ const LANES := {
 	"valley_highway": [[[7.1, -9], [7.1, 18.8], [99, 18.8]], [[99, 17.1], [8.9, 17.1], [8.9, -9]], [[26.1, -9], [26.1, 18.8], [54.9, 18.8], [54.9, -9]]]
 }
 const PER_LANE := {"home_yard": 1, "town_center": 2, "industrial_zone": 2, "valley_highway": 2}
-const BODY := 19.0          ## araba gövdesi: ön ve arkada birer daire
-const CLEAR := 32.0         ## yolumdaki bir gövdeye bundan yakınsa dururum
+const BODY := 22.0          ## araba gövdesi: ön ve arkada birer daire (80x48 araç ölçüsü)
+const CLEAR := 42.0         ## yolumdaki bir gövdeye bundan yakınsa dururum
+const SEP_LEN := 34.0       ## çarpışma kapsülü yarı uzunluğu
+const SEP_WID := 18.0       ## çarpışma kapsülü yarı genişliği
 const TURN_R := 44.0        ## köşe yumuşatma payı
 
 var cars: Array[Dictionary] = []
@@ -74,7 +76,7 @@ func populate(away_from_player: bool = false) -> void:
 			var seg: int = 1 + randi() % (pts.size() - 1)
 			if attempt < 6: seg = [1, pts.size() - 1][attempt % 2]
 			var at := pts[seg - 1].lerp(pts[seg], randf_range(0.05, 0.9))
-			if at.distance_to(stage.player.world_pos) < gap or not _free(at, 130.0): continue
+			if at.distance_to(stage.player.world_pos) < gap or not _free(at, 165.0): continue
 			_add(pts, seg, at); break
 
 func _free(at: Vector2, gap: float) -> bool:
@@ -105,7 +107,7 @@ func step(delta: float) -> void:
 	var me: Vector2 = stage.player.world_pos; var driving: bool = str(GameState.s.get("drivingVehicleUid", "")) != ""
 	var wet: float = lerpf(1.0, 0.82, Weather.rain())
 	var paths: Array[PackedVector2Array] = []
-	for c in cars: paths.append(_ahead(c, 74.0 + float(c["speed"]) * 0.45))
+	for c in cars: paths.append(_ahead(c, 84.0 + float(c["speed"]) * 0.55))
 	for i in range(cars.size() - 1, -1, -1):
 		var c: Dictionary = cars[i]; var pts: Array = c["pts"]; var seg: int = c["seg"]; var at := Vector2(c["x"], c["y"])
 		while seg < pts.size() and at.distance_to(pts[seg]) < 10.0: seg += 1
@@ -117,31 +119,72 @@ func step(delta: float) -> void:
 		var near: float = at.distance_to(me)
 		if near < 130.0 and float(c["speed"]) > 30.0: RetroAudio.play_traffic_pass(1.0 - near / 130.0)
 		var stop: bool = near < (82.0 if driving else 56.0) and ((me - at).normalized().dot(fwd) > 0.25 or near < 48.0)
-		var by_car := false
 		c["pass"] = maxf(0.0, float(c["pass"]) - delta)
-		if not stop and float(c["pass"]) <= 0.0: by_car = _must_wait(i, paths)
-		c["wait"] = float(c["wait"]) + delta if by_car else 0.0
-		# Son çare: iki araba birbirinin yolunu kapattıysa önce gelen geçer, diğeri bekler
-		if float(c["wait"]) > 2.2 and not stop: c["pass"] = 1.6; c["wait"] = 0.0
+		# Önündeki araca asla çarpma (pass bile bunu delmez!); yalnızca kesişen kavşak kilitlenmesi çözülebilir
+		var front_block: bool = _car_in_front(i, paths)
+		var cross_wait: bool = false
+		if not stop and not front_block and float(c["pass"]) <= 0.0:
+			cross_wait = _crossing_wait(i, paths)
+		var by_car: bool = front_block or cross_wait
+		c["wait"] = float(c["wait"]) + delta if cross_wait else 0.0
+		if float(c["wait"]) > 2.2 and not stop and not front_block:
+			c["pass"] = 1.6; c["wait"] = 0.0
 		var bend: float = 1.0
 		if paths[i].size() > 2: bend = clampf(1.0 - absf(fwd.angle_to(paths[i][-1] - paths[i][-2])) * 0.35, 0.5, 1.0)
-		c["speed"] = move_toward(float(c["speed"]), 0.0 if stop or by_car else float(c["maxSpeed"]) * bend * wet, delta * (300.0 if stop or by_car else 130.0))
-		c["x"] = at.x + fwd.x * float(c["speed"]) * delta; c["y"] = at.y + fwd.y * float(c["speed"]) * delta
+		var brake_rate: float = 520.0 if front_block else 320.0
+		c["speed"] = move_toward(float(c["speed"]), 0.0 if stop or by_car else float(c["maxSpeed"]) * bend * wet, delta * (brake_rate if stop or by_car else 130.0))
+		var nx: float = at.x + fwd.x * float(c["speed"]) * delta
+		var ny: float = at.y + fwd.y * float(c["speed"]) * delta
+		# Sert çakışma koruması: ileri adım başka bir aracın gövdesine giriyorsa anında dur
+		if _overlaps_any(i, Vector2(nx, ny), float(c["angle"])):
+			c["speed"] = 0.0
+		else:
+			c["x"] = nx; c["y"] = ny
 
-## Yolumda bir araba duruyor ya da yollarımız kesişiyor ve sıra onda.
-func _must_wait(i: int, paths: Array[PackedVector2Array]) -> bool:
+## Doğrudan önümdeki şeritte veya burnumun dibinde başka bir araç var mı? (Hiçbir zaman aşılmaz.)
+func _car_in_front(i: int, paths: Array[PackedVector2Array]) -> bool:
+	var c: Dictionary = cars[i]; var at := Vector2(c["x"], c["y"]); var f := Vector2.RIGHT.rotated(c["angle"])
+	for j in range(cars.size()):
+		if j == i: continue
+		var o: Dictionary = cars[j]; var opos := Vector2(o["x"], o["y"])
+		var d_center: float = at.distance_to(opos)
+		if d_center > 260.0: continue
+		var to_o := opos - at
+		# Burnumun hemen önünde çok yakın bir araç varsa kesin dur
+		if d_center < 82.0 and to_o.normalized().dot(f) > 0.35:
+			return true
+		for k in range(paths[i].size()):
+			if _body_gap(o, paths[i][k]) < CLEAR:
+				return true
+	return false
+
+## Kesişen kavşakta başka bir araca öncelik vermem gerekiyor mu?
+func _crossing_wait(i: int, paths: Array[PackedVector2Array]) -> bool:
 	var c: Dictionary = cars[i]; var at := Vector2(c["x"], c["y"]); var f := Vector2.RIGHT.rotated(c["angle"])
 	for j in range(cars.size()):
 		if j == i: continue
 		var o: Dictionary = cars[j]; var opos := Vector2(o["x"], o["y"])
 		if at.distance_to(opos) > 260.0: continue
-		for k in range(1, paths[i].size()):
-			if _body_gap(o, paths[i][k]) < CLEAR: return true
-		if f.dot(Vector2.RIGHT.rotated(o["angle"])) > 0.8: continue   # aynı yöne gidiyoruz: önümde değilse sorun yok
-		if float(o["pass"]) <= 0.0 and int(o["id"]) > int(c["id"]): continue   # öncelik bende
+		if f.dot(Vector2.RIGHT.rotated(o["angle"])) > 0.8: continue
+		if float(o["pass"]) <= 0.0 and int(o["id"]) > int(c["id"]): continue
 		for k in range(paths[i].size()):
 			for m in range(paths[j].size()):
-				if paths[i][k].distance_to(paths[j][m]) < CLEAR and k > 1: return true
+				if paths[i][k].distance_to(paths[j][m]) < CLEAR: return true
+	return false
+
+## İki trafik aracının gövdesi fiziksel olarak üst üste biniyor mu?
+func _overlaps_any(i: int, pos: Vector2, ang: float) -> bool:
+	var cur := Vector2(cars[i]["x"], cars[i]["y"])
+	for j in range(cars.size()):
+		if j == i: continue
+		var o: Dictionary = cars[j]; var opos := Vector2(o["x"], o["y"])
+		if pos.distance_to(opos) > 96.0: continue
+		var hit_next := CarPhysics.contact(pos, ang, SEP_LEN, SEP_WID, opos, float(o["angle"]), SEP_LEN, SEP_WID)
+		if bool(hit_next["hit"]):
+			var hit_cur := CarPhysics.contact(cur, ang, SEP_LEN, SEP_WID, opos, float(o["angle"]), SEP_LEN, SEP_WID)
+			# Yeni temas oluşuyorsa veya mevcut iç içe geçme derinleşiyorsa adımı engelle
+			if not bool(hit_cur["hit"]) or float(hit_next["depth"]) >= float(hit_cur["depth"]) - 0.1:
+				return true
 	return false
 
 func _fill(delta: float) -> void:
@@ -149,4 +192,4 @@ func _fill(delta: float) -> void:
 	if _fill_t > 0.0 or cars.size() >= target(): return
 	_fill_t = randf_range(1.2, 3.5)
 	var pts: Array[Vector2] = _lanes[randi() % _lanes.size()]
-	if pts[0].distance_to(stage.player.world_pos) > 90.0 and _free(pts[0], 150.0): _add(pts, 1, pts[0])
+	if pts[0].distance_to(stage.player.world_pos) > 110.0 and _free(pts[0], 175.0): _add(pts, 1, pts[0])
