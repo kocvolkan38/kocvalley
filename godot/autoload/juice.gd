@@ -30,6 +30,9 @@ func kick(v: Vector2) -> void: _kick_vel += v * 38.0 * _soft()
 ## Sürdüğü her karede çağrılır; çağrı kesilince titreme söner.
 func rumble(px: float) -> void: _rumble_want = maxf(_rumble_want, px * _soft())
 
+## Gamepad titreşimi için anlık sarsıntı
+func felt() -> float: return _kick.length() * 0.12 + _rumble
+
 func trigger_fade() -> void:
 	fade_alpha = 0.85
 

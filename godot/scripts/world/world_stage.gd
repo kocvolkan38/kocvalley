@@ -666,7 +666,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif race_session.is_running(): return
 	elif event.is_action_pressed("quick_save"): GameState.save_game(); GameState.notify("Oyun kaydedildi!", "good")
 	elif event.is_action_pressed("arrange_mode"): toggle_arrange_mode()
-	elif arrange_mode and selected_arrange_id != "" and event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_R: rotate_selected()
+	elif arrange_mode and selected_arrange_id != "" and event.is_action_pressed("rotate_item"): rotate_selected()
 	elif arrange_mode and event is InputEventMouseButton and event.pressed:
 		if event.button_index == MOUSE_BUTTON_RIGHT:
 			selected_arrange_id = ""; GameState.notify("Seçim iptal edildi.", "info"); return
@@ -686,7 +686,7 @@ func arrange_click(mpos: Vector2) -> void:
 		if it.is_empty(): return
 		selected_arrange_id = str(it["id"]); selected_arrange_rot = int(it["rot"])
 		RetroAudio.click()
-		GameState.notify(Loc.f("Seçildi: %s — [R] Çevir | Sol Tık: Yerleştir | Sağ Tık: İptal", [Loc.t(it["label"])]), "info")
+		GameState.notify(Loc.f("Seçildi: %s — %s Çevir | %s Yerleştir", [Loc.t(it["label"]), Binds.word("rotate_item"), Loc.t("Sol tık") if not Binds.pad else Binds.word("interact")]), "info")
 		return
 	var at := room.target(it, mpos); var why := room.problem(it, at, player.world_pos)
 	if why != "": GameState.notify(why, "warn"); return
@@ -701,7 +701,7 @@ func toggle_arrange_mode() -> void:
 	if not can_arrange():
 		GameState.notify("Yerleştirme modu (B) sadece Ev, Garaj veya Dükkan içinde çalışır!", "info"); return
 	arrange_mode = not arrange_mode; selected_arrange_id = ""
-	GameState.notify("Yerleştirme Modu AÇIK — Eşya taşımak için tıkla, [R] çevir, [B] çık" if arrange_mode else "Yerleştirme Modu kapatıldı.", "info")
+	GameState.notify(Loc.f("Yerleştirme Modu AÇIK — Eşyayı seç, %s çevir, %s çık", [Binds.word("rotate_item"), Binds.word("arrange_mode")]) if arrange_mode else "Yerleştirme Modu kapatıldı.", "info")
 
 func _update_living_npcs(delta: float) -> void:
 	for item in _get_active_npcs_in_scene():
@@ -809,7 +809,7 @@ func _check_portals_and_proximity() -> void:
 
 func trigger_toggle_vehicle() -> void:
 	if race_session.is_running():
-		GameState.notify("Yarış sürerken araçtan inemezsin. Bırakmak için [ESC].", "warn")
+		GameState.notify(Loc.f("Yarış sürerken araçtan inemezsin. Bırakmak için %s.", [Binds.word("pause")]), "warn")
 		return
 	if GameState.is_test_driving():
 		GameState.end_test_drive("manual")

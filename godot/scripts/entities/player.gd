@@ -203,7 +203,7 @@ func _update_walking(delta: float, scene: Dictionary) -> Vector2:
 		return Vector2.ZERO
 
 	GameState.s["playerDir"] = PixelArt.dir8_from_vec(dir)
-	is_sprinting = Input.is_action_pressed("nitro") or Input.is_key_pressed(KEY_SHIFT)
+	is_sprinting = Input.is_action_pressed("nitro")
 	walk_anim += delta * (18.0 if is_sprinting else 12.0)
 	if is_sprinting:
 		_smoke_timer -= delta
@@ -238,13 +238,13 @@ func _walks_into_car(col: Dictionary, step: Vector2) -> bool:
 func _update_driving(delta: float, scene: Dictionary, v: Dictionary) -> Vector2:
 	_impact_cooldown = maxf(0.0, _impact_cooldown - delta)
 	_wheelspin = maxf(0.0, _wheelspin - delta)
-	var throttle := Input.get_axis("move_down", "move_up")
-	var steer := Input.get_axis("move_left", "move_right")
+	var throttle := Binds.throttle()
+	var steer := Binds.steer()
 	if touch_vector.length() > 0.1:
 		throttle = -touch_vector.y
 		steer = touch_vector.x
 	_last_steer = lerpf(_last_steer, steer, minf(1.0, delta * 12.0))
-	var horn_down: bool = Input.is_action_pressed("horn") or Input.is_key_pressed(KEY_H)
+	var horn_down: bool = Input.is_action_pressed("horn")
 	if horn_down and not _horn_was_down:
 		_horn_was_down = true
 		var label_h: String = RetroAudio.start_horn(v)

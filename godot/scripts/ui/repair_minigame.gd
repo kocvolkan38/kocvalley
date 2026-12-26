@@ -90,8 +90,8 @@ func launch(game: String, title: String, is_pit: bool = false, seed_n: int = 0, 
 	UiKit.clear(_keys)
 	_keys.visible = not UiPrefs.is_touch()
 	if _keys.visible:
-		for k in scene.keys(): _keys.add_child(UiKit.key({"left": "←", "right": "→", "up": "↑", "down": "↓"}.get(k, k)))
-		_keys.add_child(UiKit.label("ya da fare", UiKit.F, UiKit.SOFT))
+		for k in scene.keys(): _keys.add_child(KeyCap.make({"left": "move_left", "right": "move_right", "up": "move_up", "down": "move_down"}.get(k, "interact")))
+		if not Binds.pad: _keys.add_child(UiKit.label("ya da fare", UiKit.F, UiKit.SOFT))
 	visible = true
 	_canvas.queue_redraw()
 
@@ -104,6 +104,7 @@ func _process(delta: float) -> void:
 	_lock = maxf(0.0, _lock - delta)
 	if _active and _lock <= 0.0:
 		scene.axis = Input.get_vector("move_left", "move_right", "move_up", "move_down") if scene.free_cursor else Vector2.ZERO
+		if scene.free_cursor: scene.axis = (scene.axis + Binds.dpad()).limit_length(1.0)
 		scene.update(delta)
 		elapsed = scene.time
 		if scene.done: _end += delta
@@ -152,6 +153,8 @@ func _unhandled_input(event: InputEvent) -> void:
 	else:
 		for q in [["move_left", Vector2i(-1, 0)], ["move_right", Vector2i(1, 0)], ["move_up", Vector2i(0, -1)], ["move_down", Vector2i(0, 1)]]:
 			if event.is_action_pressed(q[0]): scene.move_focus(q[1]); return
+
+func nudge(d: Vector2i) -> void: if _active and _lock <= 0.0 and not scene.done: scene.move_focus(d)
 
 func _finish(quality_mult: float) -> void:
 	if _showing_result: return

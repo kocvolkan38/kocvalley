@@ -124,6 +124,8 @@ func close_phone() -> void:
 	visible = false
 	closed.emit()
 
+func go_back() -> void: _on_nav_back()
+
 func _on_nav_back() -> void:
 	RetroAudio.click()
 	if current_app != "home":

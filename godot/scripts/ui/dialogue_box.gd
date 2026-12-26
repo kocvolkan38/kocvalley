@@ -68,7 +68,9 @@ func _build_ui() -> void:
 	_tab_row = UiKit.row(4)
 	_tab_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	top.add_child(_tab_row)
-	top.add_child(UiKit.button("Kapat", "red", close_box))
+	var shut := UiKit.button("Kapat", "red", close_box)
+	shut.set_meta("start", true)   # gamepadde A sohbeti kapatır
+	top.add_child(shut)
 
 	_chat_lbl = UiKit.body("", UiKit.INK)
 	_chat_lbl.size_flags_vertical = Control.SIZE_EXPAND_FILL

@@ -172,7 +172,7 @@ static func mode_icon(mode: String) -> String: return {"time": "clock", "drift":
 static func mode_hint(mode: String) -> String:
 	return {
 		"time": "En iyi tek turun sayılır. Çizgiden geçince kronometre başlar.",
-		"drift": "[SPACE] ile virajda yan git. Seri uzadıkça çarpan büyür; pistten çıkarsan seri yanar.",
+		"drift": "El freniyle virajda yan git. Seri uzadıkça çarpan büyür; pistten çıkarsan seri yanar.",
 		"race": "Bitişi ilk gören kazanır. Grid sırası bir önceki etaptan gelir."
 	}[mode]
 

@@ -169,6 +169,10 @@ func _input(event: InputEvent) -> void:
 			skip()
 			get_viewport().set_input_as_handled()
 
+	elif event is InputEventJoypadButton and event.pressed and event.button_index in [JOY_BUTTON_A, JOY_BUTTON_B, JOY_BUTTON_START]:
+		skip()
+		get_viewport().set_input_as_handled()
+
 func _process(delta: float) -> void:
 	if not _playing: return
 	_t += delta

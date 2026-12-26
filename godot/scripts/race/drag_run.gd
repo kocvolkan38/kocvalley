@@ -196,7 +196,7 @@ func _steer(l: Lane, delta: float) -> void:
 	l.wander += delta
 	var push: float = (sin(l.wander * 2.3 + float(c.number)) + 0.6 * sin(l.wander * 4.1)) * lerpf(150.0, 70.0, clampf(l.hook + float(l.gear) * 0.08, 0.0, 1.0)) * clampf(l.v / 240.0, 0.0, 1.0)
 	var hand: float = 0.0
-	if c.is_player: hand = clampf(Input.get_axis("move_left", "move_right") + ses.player.touch_vector.x, -1.0, 1.0) * 330.0
+	if c.is_player: hand = clampf(Binds.steer() + ses.player.touch_vector.x, -1.0, 1.0) * 330.0
 	else: hand = clampf((c.lane - c.lateral) * 9.0 - l.side_v * 2.0, -260.0, 260.0)
 	l.side_v = (l.side_v + (push + hand) * delta) * (1.0 - 2.2 * delta)
 	c.lateral = clampf(c.lateral + l.side_v * delta, c.lane - 40.0, c.lane + 40.0)

@@ -19,7 +19,7 @@ const DEFS := {
 	"leave": ["R", 320.0, 66.0, 32.0, "exit", "toggle_vehicle", "drive"],
 	"use": ["R", 320.0, 148.0, 32.0, "hand", "interact", "drive"],
 	"rotate": ["R", 214.0, 176.0, 36.0, "rotate", "@rotate", "arrange"],
-	"pause": ["T", 0.0, 34.0, 24.0, "gear", "ui_cancel", "race"]
+	"pause": ["T", 0.0, 34.0, 24.0, "gear", "pause", "race"]
 }
 
 var joy_vector: Vector2 = Vector2.ZERO
@@ -114,7 +114,7 @@ func _down(finger: int, pos: Vector2) -> void:
 	if id == "stick": _move(finger, pos); return
 	var act: String = DEFS[id][5]
 	if act == "@rotate": stage.rotate_selected()
-	elif act in ["interact", "toggle_vehicle", "ui_cancel"]: _tap(act)
+	elif act in ["interact", "toggle_vehicle", "pause"]: _tap(act)
 	else: Input.action_press(act)
 
 func _tap(act: String) -> void:

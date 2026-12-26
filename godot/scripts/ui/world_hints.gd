@@ -59,6 +59,7 @@ class Bubble extends Button:
 	var target: Vector2 = Vector2.ZERO
 	var lift: float = 0.0
 	var _t: float = 0.0
+	var _seen: int = -1
 	func _init() -> void:
 		visible = false
 		focus_mode = Control.FOCUS_NONE
@@ -67,9 +68,10 @@ class Bubble extends Button:
 		visible = not h.is_empty()
 		if h.is_empty(): hint = {}; return
 		target = h["pos"]
-		if h.get("label") == hint.get("label") and h["kind"] == hint.get("kind"): return
+		if h.get("label") == hint.get("label") and h["kind"] == hint.get("kind") and _seen == Binds.version: return
+		_seen = Binds.version
 		hint = h.duplicate(); _t = 0.0
-		var w: float = 32.0 + 12.0 + PixelFont.width(str(h["label"])) * 2.0 + 14.0
+		var w: float = KeyCap.width_of(action) + 18.0 + PixelFont.width(str(h["label"])) * 2.0 + 14.0
 		custom_minimum_size = Vector2(w, 40); size = custom_minimum_size
 		queue_redraw()
 	func _process(delta: float) -> void:
@@ -84,6 +86,5 @@ class Bubble extends Button:
 		if UiPrefs.is_touch():
 			draw_texture_rect(UiKit.icon_tex(WorldHints.icon_of(hint["kind"])), Rect2(7, 4, 32, 32), false)
 		else:
-			draw_style_box(UiKit.box("key"), Rect2(8, 7, 26, 26))
-			UiKit.draw_text(self, Vector2(8, 26), "E" if action == "interact" else "F", 16, UiKit.INK, HORIZONTAL_ALIGNMENT_CENTER, 26)
-		UiKit.draw_text(self, Vector2(44, 26), str(hint["label"]), 16, UiKit.CREAM)
+			KeyCap.paint(self, Vector2(8, 4), Binds.pad and int(Binds.pads[action]) >= 0, int(Binds.pads[action] if Binds.pad else Binds.keys[action]))
+		UiKit.draw_text(self, Vector2(KeyCap.width_of(action) + 18.0, 26), str(hint["label"]), 16, UiKit.CREAM)

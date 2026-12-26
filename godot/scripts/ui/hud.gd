@@ -81,6 +81,9 @@ var _modal_sub: Label
 var _modal_money: Label
 var _modal_scroll: ScrollContainer
 var pause_overlay: ColorRect
+var pad_nav: PadNav
+var _back_btn: Button
+var _nav: Array[Callable] = []       ## Geri düğmesinin gideceği yerler, son açılan sonda
 var _toast_timer: float = 0.0
 var _last_toast_text: String = ""
 var _toast_repeat_count: int = 0
@@ -89,6 +92,7 @@ var _pending_minigame_cb: Callable
 func _ready() -> void:
 	Loc.setup()
 	UiPrefs.setup()
+	add_child(Binds.new())
 	if world_stage_path != NodePath():
 		world_stage = get_node(world_stage_path) as WorldStage
 	_build_ui()
@@ -178,7 +182,7 @@ func _process(delta: float) -> void:
 		if td_on:
 			var rem: int = maxi(0, int(ceil(GameState.test_drive_timer)))
 			var vname: String = str(GameState.test_drive_vehicle.get("name", ""))
-			_test_drive_lbl.text = Loc.f("TEST SÜRÜŞÜ • %d:%02d • %s  ([F] Bitir)", [rem / 60, rem % 60, vname])
+			_test_drive_lbl.text = Loc.f("TEST SÜRÜŞÜ • %d:%02d • %s  (%s Bitir)", [rem / 60, rem % 60, vname, Binds.word("toggle_vehicle")])
 	if speedo_widget and world_stage and world_stage.player:
 		var driving: bool = str(GameState.s.get("drivingVehicleUid", "")) != ""
 		speedo_widget.visible = driving and world_stage.race_session.drag == null and not story_scene.visible
@@ -199,34 +203,34 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if intro_player and intro_player.visible: return
 	if title_overlay and title_overlay.visible:
-		if modal_overlay.visible and event.is_action_pressed("ui_cancel"): _close_modal()
+		if modal_overlay.visible and event.is_action_pressed("ui_cancel"): _go_back()
 		return
 	if minigame and minigame.visible: return
 	if dialogue_box and dialogue_box.visible: return
 	if story_scene and story_scene.visible: return
 	if pause_overlay and pause_overlay.visible:
-		if event.is_action_pressed("ui_cancel"):
+		if event.is_action_pressed("ui_cancel") or event.is_action_pressed("pause"):
 			_toggle_pause_menu(false)
 		return
 	if android_phone and android_phone.visible:
-		if event.is_action_pressed("open_phone") or event.is_action_pressed("ui_cancel"):
-			android_phone.close_phone()
+		if event.is_action_pressed("open_phone"): android_phone.close_phone()
+		elif event.is_action_pressed("ui_cancel"): android_phone.go_back()
 		return
 	if Underground.is_racing():
-		if event.is_action_pressed("ui_cancel"): _toggle_pause_menu(true)
+		if event.is_action_pressed("pause"): _toggle_pause_menu(true)
 		return
 	if event.is_action_pressed("open_map"):
 		if modal_overlay.visible: _close_modal()
-		else: _open_world_map()
+		else: _nav.clear(); _open_world_map()
 	elif event.is_action_pressed("open_phone"):
 		if modal_overlay.visible: _close_modal()
 		_open_phone_home()
-	elif event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_I:
+	elif event.is_action_pressed("open_bag"):
 		if modal_overlay.visible: _close_modal()
-		else: _open_inventory_modal()
-	elif event.is_action_pressed("ui_cancel"):
-		if modal_overlay.visible: _close_modal()
-		else: _toggle_pause_menu(true)
+		else: _nav.clear(); _open_inventory_modal()
+	elif modal_overlay.visible:
+		if event.is_action_pressed("ui_cancel"): _go_back()
+	elif event.is_action_pressed("pause"): _toggle_pause_menu(true)
 
 func _window_open() -> bool:
 	return modal_overlay.visible or title_overlay.visible or pause_overlay.visible or android_phone.visible or minigame.visible or dialogue_box.visible or story_scene.visible or (intro_player != null and intro_player.visible)
@@ -388,11 +392,11 @@ func _build_ui() -> void:
 
 	android_phone = AndroidPhoneUI.new()
 	android_phone.closed.connect(func(): _set_paused(false))
-	android_phone.open_map_requested.connect(_open_world_map)
-	android_phone.open_underground_requested.connect(func(): _open_underground_hub("crews"))
-	android_phone.open_settings_requested.connect(_open_settings_modal)
-	android_phone.open_league_requested.connect(_open_league_modal)
-	android_phone.open_track_requested.connect(func(): _open_underground_hub("track"))
+	android_phone.open_map_requested.connect(_go.bind(_phone_back.bind("home"), _open_world_map))
+	android_phone.open_underground_requested.connect(_go.bind(_phone_back.bind("home"), _open_underground_hub.bind("crews")))
+	android_phone.open_settings_requested.connect(_go.bind(_phone_back.bind("home"), _open_settings_modal))
+	android_phone.open_league_requested.connect(_go.bind(_phone_back.bind("race"), _open_league_modal))
+	android_phone.open_track_requested.connect(_go.bind(_phone_back.bind("race"), _open_underground_hub.bind("track")))
 	root.add_child(android_phone)
 
 	dialogue_box = StardewDialogueBox.new()
@@ -424,6 +428,11 @@ func _build_ui() -> void:
 	intro_player.logo_reveal_started.connect(_start_title_logo_slide)
 	intro_player.finished.connect(_finish_title_logo_slide)
 	root.add_child(intro_player)
+
+	pad_nav = PadNav.new()
+	pad_nav.game = minigame
+	pad_nav.windows = func() -> Array: return [minigame, dialogue_box, story_scene, android_phone, pause_overlay, modal_overlay, title_overlay] if not intro_player.visible else []
+	root.add_child(pad_nav)
 
 	fade_rect = ColorRect.new()
 	fade_rect.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -534,9 +543,9 @@ func _build_quick(parent: Control) -> void:
 	_quick_row = UiKit.row(6)
 	_quick_row.size_flags_horizontal = Control.SIZE_SHRINK_END
 	parent.add_child(_quick_row)
-	_arrange_btn = QuickButton.make("sofa", "Eşya düzenle", "B", func(): if world_stage: world_stage.toggle_arrange_mode())
+	_arrange_btn = QuickButton.make("sofa", "Eşya düzenle", "arrange_mode", func(): if world_stage: world_stage.toggle_arrange_mode())
 	_menu_btn = QuickButton.make("gear", "Menü", "", func(): _toggle_pause_menu(true))
-	for b in [_arrange_btn, QuickButton.make("phone", "Telefon", "P", _open_phone_home), QuickButton.make("map", "Harita", "M", _open_world_map), QuickButton.make("bag", "Çanta", "I", _open_inventory_modal), _menu_btn]:
+	for b in [_arrange_btn, QuickButton.make("phone", "Telefon", "open_phone", _open_phone_home), QuickButton.make("map", "Harita", "open_map", _open_world_map), QuickButton.make("bag", "Çanta", "open_bag", _open_inventory_modal), _menu_btn]:
 		_quick_row.add_child(b)
 
 func _build_modal(root: Control) -> void:
@@ -573,6 +582,9 @@ func _build_modal(root: Control) -> void:
 	_modal_money = UiKit.label("", UiKit.F, Color("#ffd98a"))
 	purse.add_child(_modal_money)
 	h.add_child(purse)
+	_back_btn = UiKit.button("Geri", "cream", _go_back, "left")
+	_back_btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	h.add_child(_back_btn)
 	var x := UiKit.button("Kapat", "red", _close_modal)
 	x.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	h.add_child(x)
@@ -616,8 +628,8 @@ func _build_pause_menu(root: Control) -> void:
 		["resume", "car", "Oyuna Dön", "green", func(): _toggle_pause_menu(false)],
 		["abandon", "flag", "Yarışı Bırak (sonuncu sayılırsın)", "red", func(): _toggle_pause_menu(false); if world_stage: world_stage.race_session.forfeit()],
 		["save", "save", "Kaydet", "cream", func(): GameState.save_game(); GameState.notify("Oyun kaydedildi!", "good")],
-		["settings", "gear", "Ayarlar", "cream", func(): _toggle_pause_menu(false); _open_settings_modal()],
-		["controls", "gamepad", "Kontroller", "cream", func(): _toggle_pause_menu(false); _open_controls_modal()],
+		["settings", "gear", "Ayarlar", "cream", func(): _toggle_pause_menu(false); _go(_toggle_pause_menu.bind(true), _open_settings_modal)],
+		["controls", "gamepad", "Kontroller", "cream", func(): _toggle_pause_menu(false); _go(_toggle_pause_menu.bind(true), _open_controls_modal)],
 		["title", "home", "Ana Menü", "cream", func(): GameState.save_game(); _toggle_pause_menu(false); _show_title()],
 		["quit", "exit", "Kaydet ve Çık", "red", func(): GameState.save_game(); get_tree().quit()]
 	]:
@@ -640,26 +652,14 @@ func _toggle_pause_menu(show_menu: bool) -> void:
 	_set_paused(show_menu)
 	RetroAudio.click()
 
-func _open_controls_modal() -> void:
+func _open_controls_modal(tab: String = "") -> void:
+	if tab == "": tab = "pad" if Binds.pad else "keys"
 	_open_modal("Kontroller", "board", "gamepad")
-	for c in [
-		[["W", "A", "S", "D"], "Yürü / araç sür", "Yön tuşları da olur."], [["SHIFT"], "Koş / nitro", "Yürürken basılı tut koş, sürerken nitro."],
-		[["SPACE"], "El freni", "Sürerken drift başlatır."], [["H"], "Korna", "Araca ve motosiklete göre farklı korna çalar."], [["E"], "Etkileşim", "Yaklaşınca nesnenin üstünde belirir."], [["F"], "Araca bin / in", "Tuş, aracın üstünde belirir."],
-		[["B"], "Eşya düzenle", "Ev, garaj ve dükkan içinde. [R] ile döndür."], [["P"], "Telefon", ""], [["M"], "Harita", ""], [["I"], "Çanta", ""],
-		[["F5"], "Hızlı kayıt", ""], [["F11"], "Tam ekran", ""], [["ESC"], "Menü / kapat", ""]
-	]:
-		var p := UiKit.panel("card")
-		modal_body.add_child(p)
-		var h := UiKit.row(12)
-		p.add_child(h)
-		var keys := UiKit.row(4)
-		keys.custom_minimum_size.x = 130
-		h.add_child(keys)
-		for k in c[0]: keys.add_child(UiKit.key(k))
-		var tl := UiKit.label(c[1])
-		tl.custom_minimum_size.x = 220
-		h.add_child(tl)
-		h.add_child(UiKit.body(c[2]))
+	_add_tabs([["keys", "Klavye", "report"], ["pad", "Gamepad", "gamepad"]], tab, _open_controls_modal)
+	modal_body.add_child(ControlsBoard.new().setup(tab))
+	if tab == "pad":
+		_add_choice("Tuş simgeleri", "tv", [["auto", "Kendin tanı"], ["xbox", "Xbox"], ["ps", "PlayStation"]], Binds.brand_pick, func(id): Binds.pick_brand(id); _open_controls_modal("pad"))
+		_add_toggle("Titreşim", "Çarpışma, nitro ve viteste gamepad titrer.", "run", Binds.vibrate, func(): Binds.vibrate = not Binds.vibrate; UiPrefs.save(); _open_controls_modal("pad"))
 
 func _build_title_screen(root: Control) -> void:
 	title_overlay = ColorRect.new()
@@ -896,6 +896,7 @@ func _open_modal(title: String, look: String = "board", icon_name: String = "") 
 	_modal_icon.visible = icon_name != ""
 	if icon_name != "": _modal_icon.texture = UiKit.icon_tex(icon_name)
 	modal_overlay.visible = true
+	_back_btn.visible = not _nav.is_empty()
 	_set_paused(true)
 	if not same: RetroAudio.click()
 	_restore_scroll(keep)
@@ -905,6 +906,7 @@ func _restore_scroll(y: int) -> void:
 	if is_instance_valid(_modal_scroll): _modal_scroll.scroll_vertical = y
 
 func _close_modal() -> void:
+	_nav.clear()
 	modal_overlay.visible = false
 	if _from_title:
 		_from_title = false
@@ -1012,6 +1014,7 @@ func _add_tabs(tabs: Array, current: String, cb: Callable) -> void:
 		var id: String = t[0]
 		var on: bool = id == current
 		var b := UiKit.button(t[1], ("tab_dark_on" if on else "tab_dark") if _dark else ("tab_on" if on else "tab"), func(): _modal_scroll.scroll_vertical = 0; cb.call(id), t[2] if t.size() > 2 else "")
+		b.set_meta("tab", on)
 		h.add_child(b)
 
 func _add_vehicle_picker(vehicles: Array, current_uid: String, cb: Callable) -> void:
@@ -1023,6 +1026,7 @@ func _add_vehicle_picker(vehicles: Array, current_uid: String, cb: Callable) -> 
 		f.add_child(UiKit.button(str(veh["name"]), "green" if uid == current_uid else "cream", func(): cb.call(uid)))
 
 func _on_interact_action(action: String, data: Dictionary) -> void:
+	_nav.clear()
 	match action:
 		"open_map": _open_world_map()
 		"read_plaque": play_story({"id": "plaque", "lines": [{"note": "“Koç Ali Usta ve Torunu. Vadinin Altın Anahtarı.”"}, {"note": "Altında küçük harflerle bir satır daha var: “Bir şeyi onarmak, onu saklamaktan daha cesurdur.”"}]})
@@ -1129,7 +1133,21 @@ func _open_world_map() -> void:
 			Loc.f("Bölge: %s | Saat: 21:00–01:15 | Giriş: %d TL | 1. ödül: %d TL", [Catalog.get_district_name(race_scene), int(nr.get("entryFee", 0)), int(nr.get("prizeMoney", 0))]),
 			"Ayrıntılar", _open_race_info_modal, false, "", Callable(), UiKit.icon_tex("flag"))
 
+## Pencereden pencereye geçiş: Geri düğmesi `back` ile önceki yere döner.
+func _go(back: Callable, open: Callable) -> void:
+	_nav.append(back); open.call()
+
+func _go_back() -> void:
+	if _nav.is_empty(): _close_modal(); return
+	var cb: Callable = _nav.pop_back()
+	modal_overlay.visible = false
+	RetroAudio.click(); cb.call()
+
+func _phone_back(app: String) -> void:
+	_set_paused(true); android_phone.open_phone(app)
+
 func _open_phone_home() -> void:
+	_nav.clear()
 	if modal_overlay.visible:
 		modal_overlay.visible = false
 	_set_paused(true)
@@ -1229,6 +1247,7 @@ func _open_race_info_modal() -> void:
 		_add_row_card(Loc.f("%s — %s", [rv["name"], Catalog.CAR_MODEL_MAP[str(rv["modelId"])]["name"]]), Loc.f("Düz yolda son hız: %d km/s | %s", [int(float(rst["maxSpeed"]) * CarPhysics.KMH), verdict if my_pace > 0.0 else ""]), "", Callable(), false, "", Callable(), _veh_thumb_tex(str(rveh["category"]), str(rv["modelId"]), -1, str(rv["color"])))
 
 func _open_race_results(setup: Dictionary, result: Dictionary, reward: Dictionary) -> void:
+	_nav.clear()
 	minigame.cancel()
 	if not reward.get("track", {}).is_empty():
 		_open_track_results(setup, result, reward)
@@ -1707,6 +1726,7 @@ func _open_settings_modal() -> void:
 		_add_toggle("Dokunmatik kontroller", "Dokunmatik ekran yokken de yön kolu ve düğmeleri gösterir.", "gamepad", UiPrefs.force_touch, func():
 			UiPrefs.force_touch = not UiPrefs.force_touch; UiPrefs.save(); _rebuild_ui())
 	_add_section("Oynanış", "gamepad")
+	_add_row_card("Kontroller", "Klavye tuşlarını ve gamepad düğmelerini gör, değiştir.", "Aç", _go.bind(_open_settings_modal, _open_controls_modal), false, "", Callable(), UiKit.icon_tex("gamepad"))
 	_add_choice("Ekonomi", "coin", Economy.LEVELS.map(func(l): return [l["id"], l["name"]]), str(Economy.level()["id"]), func(id):
 		Economy.set_level(id); _open_settings_modal())
 	_add_note(str(Economy.level()["desc"]))
@@ -1960,7 +1980,7 @@ func _open_business_modal(focus_slot_id: String) -> void:
 func _open_business_list() -> void:
 	_open_modal("Kiralık ve Satılık Dükkanlar", "board", "shop")
 	for slot in GameState.s["businesses"]:
-		_add_row_card(Loc.f("%s (%s) — %s", [slot["name"], Catalog.get_district_name(slot["district"]), SLOT_STATES.get(slot["status"], slot["status"])]), Loc.f("Günlük Kira: %d TL | Satın Alma: %d TL", [int(slot["dailyRent"]), int(slot["buyPrice"])]), "Bak", _open_business_modal.bind(str(slot["id"])), false, "", Callable(), UiKit.icon_tex("shop"))
+		_add_row_card(Loc.f("%s (%s) — %s", [slot["name"], Catalog.get_district_name(slot["district"]), SLOT_STATES.get(slot["status"], slot["status"])]), Loc.f("Günlük Kira: %d TL | Satın Alma: %d TL", [int(slot["dailyRent"]), int(slot["buyPrice"])]), "Bak", _go.bind(_open_business_list, _open_business_modal.bind(str(slot["id"]))), false, "", Callable(), UiKit.icon_tex("shop"))
 
 ## Mesai: dükkanın mini oyunu oynanır, puan kasaya ve itibara yazılır.
 func _work_shift(sid: String) -> void:
@@ -2007,7 +2027,7 @@ func _open_tuner_modal(kind: String, title: String, veh_uid: String = "") -> voi
 			"Katmanlı Vinil & Özel Kaplama Stüdyosu",
 			"Aracının üzerine katman katman şerit, alev, tribal, yıldız, karbon kaput tasarla (konum, ölçek, açı, renk)!",
 			"Vinil Stüdyosunu Aç!",
-			func(): _open_vinyl_studio_modal(str(v["uid"])),
+			_go.bind(_open_tuner_modal.bind(kind, title, str(v["uid"])), _open_vinyl_studio_modal.bind(str(v["uid"]))),
 			false, "", Callable(), vtex
 		)
 	var list: Array = Catalog.TUNER_PAINT_CATALOG if kind == "paint" else (Catalog.TUNER_BODY_CATALOG if kind == "body" else (Catalog.TUNER_NEON_CATALOG if kind == "neon" else Catalog.TUNER_ENGINE_CATALOG))
@@ -2076,6 +2096,7 @@ func _open_rival_prices(key: String, title: String) -> void:
 		_add_row_card(Loc.f("%s: %d TL", [sv["name"], int(rp.get(sid, sv["marketPrice"]))]), Loc.f("Senin fiyatın: %d TL", [int(GameState.s["servicePrices"].get(sid, sv["marketPrice"]))]), "", Callable())
 
 func _open_npc_modal(npc: Dictionary) -> void:
+	_nav.clear()
 	if modal_overlay.visible:
 		modal_overlay.visible = false
 	_set_paused(true)
@@ -2212,6 +2233,7 @@ const END_REASON := {
 }
 
 func _open_faint_report(rep: Dictionary) -> void:
+	_nav.clear()
 	_open_modal("Bayıldın!", "board", "alert")
 	_add_note(Loc.t("Açlıktan gözün karardı, yere yığıldın. Mahalleli seni eve taşıdı." if rep["cause"] == "hunger" else "Yorgunluktan yere yığıldın. Mahalleli seni eve taşıdı."))
 	_add_note(Loc.f("%s ile %s arasında baygındın.", [GameState.format_time(float(rep["from"])), GameState.format_time(float(rep["to"]))]))
@@ -2222,6 +2244,7 @@ func _open_faint_report(rep: Dictionary) -> void:
 		h.add_child(UiKit.icon(r[0])); h.add_child(UiKit.fit(UiKit.label(r[1]), 780.0))
 
 func _open_daily_report(rep: Dictionary) -> void:
+	_nav.clear()
 	_open_modal(Loc.f("Gün Sonu — %s %d, Yıl %d", [Catalog.SEASON_INFO[rep["season"]]["name"], int(rep["day"]), int(rep["year"])]), "board", "report")
 	if END_REASON.has(str(rep.get("reason", ""))):
 		var why: Array = END_REASON[rep["reason"]]

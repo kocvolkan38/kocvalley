@@ -692,7 +692,7 @@ func open_cargo_box(cargo_id: String) -> bool:
 				if not GameState.s["ownedFurniture"].has(cb["itemId"]):
 					GameState.s["ownedFurniture"].append(cb["itemId"])
 			RetroAudio.wrench()
-			GameState.notify(Loc.f("Kargo açıldı: %s kuruldu! (B tuşuyla yerini değiştirebilirsin)", [cb["name"]]), "good")
+			GameState.notify(Loc.f("Kargo açıldı: %s kuruldu! (%s ile yerini değiştirebilirsin)", [cb["name"], Binds.word("arrange_mode")]), "good")
 			if cb["itemKind"] == "shop": Workshop.on_installed(str(cb["itemId"]))
 			check_milestones()
 			GameState.state_changed.emit()

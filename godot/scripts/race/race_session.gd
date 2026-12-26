@@ -202,7 +202,7 @@ func go_green() -> void:
 
 func _tick_drag(delta: float) -> void:
 	if state != State.COUNTDOWN: elapsed += delta
-	player.throttle_input = maxf(Input.get_axis("move_down", "move_up"), -player.touch_vector.y)
+	player.throttle_input = maxf(Binds.throttle(), -player.touch_vector.y)
 	drag.tick(delta)
 	player.set_world_pos(me.pos)
 	player.velocity = me.vel

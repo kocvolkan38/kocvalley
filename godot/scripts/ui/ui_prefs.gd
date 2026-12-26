@@ -11,13 +11,10 @@ static var force_touch: bool = false
 static var touch: Dictionary = {}      ## düğme kimliği -> [dx, dy, boyut]; köşeden uzaklık
 
 static func setup() -> void:
-	if not InputMap.has_action("handbrake"):
-		InputMap.add_action("handbrake")
-		var k := InputEventKey.new()
-		k.physical_keycode = KEY_SPACE
-		InputMap.action_add_event("handbrake", k)
 	var cfg := ConfigFile.new()
-	if cfg.load(FILE) != OK: return
+	var found: bool = cfg.load(FILE) == OK
+	Binds.setup(cfg)
+	if not found: return
 	scale = clampf(float(cfg.get_value("ui", "scale", 1.0)), 0.8, 1.3)
 	dynamic = bool(cfg.get_value("ui", "dynamic", true))
 	force_touch = bool(cfg.get_value("ui", "force_touch", false))
@@ -30,6 +27,7 @@ static func save() -> void:
 	cfg.set_value("ui", "dynamic", dynamic)
 	cfg.set_value("ui", "force_touch", force_touch)
 	cfg.set_value("ui", "touch", touch)
+	Binds.store(cfg)
 	cfg.save(FILE)
 
 static func has_touch_screen() -> bool: return DisplayServer.is_touchscreen_available()
