@@ -38,8 +38,76 @@ func sync(session: RaceSession, scene_id: String) -> bool:
 		_painted = _track and str(race["routeId"]) != "pist_dogu"
 		_build_marks()
 		_meetup = RaceSession.make_rivals(race)
-		RaceSession.place_on_grid(_meetup, _path, _start_s)
+		if session.is_running() or _track:
+			RaceSession.place_on_grid(_meetup, _path, _start_s)
+		else:
+			_place_ambient_racers()
 	return true
+
+func _place_ambient_racers() -> void:
+	var n: int = _meetup.size()
+	if n == 0 or _path == null: return
+	for i in range(n):
+		var c := _meetup[i]
+		# Gece yarışçıları kendi aralarında pistte canlı yarışıyor olsun
+		var off: float = _start_s + 140.0 + float(i) * 155.0
+		c.progress = fposmod(off, _path.length)
+		c.lateral = -24.0 if i % 2 == 0 else 24.0
+		c.lane = c.lateral
+		c.base_lane = clampf(c.lateral * 0.75 + randf_range(-8.0, 8.0), -28.0, 28.0)
+		c.pos = _path.point_at(c.progress) + _path.normal_at(c.progress) * c.lateral
+		c.ang = _path.tangent_at(c.progress).angle()
+		c.vel = _path.tangent_at(c.progress) * minf(c.max_speed * 0.65, 195.0)
+		c.nitro = 1.0
+		c.nitro_on = false
+
+func step_ambient(delta: float) -> void:
+	if _path == null or _meetup.is_empty() or _track or _ses != null: return
+	var dt: float = minf(delta, 0.05)
+	for c in _meetup:
+		var ai: Dictionary = RaceAI.decide(c, _path, _meetup, dt)
+		var throttle: float = float(ai.get("throttle", 1.0))
+		var steer: float = float(ai.get("steer", 0.0))
+		var want_nos: bool = bool(ai.get("nitro", false)) and c.has_nitro and c.nitro > 0.2
+		c.nitro_on = want_nos
+		if want_nos: c.nitro = maxf(0.0, c.nitro - 0.35 * dt)
+		else: c.nitro = minf(1.0, c.nitro + 0.08 * dt)
+		var top_spd: float = c.max_speed * (1.12 if want_nos else 0.88)
+		var res: Dictionary = CarPhysics.step(c.vel, c.ang, throttle, steer, false, top_spd, c.accel * 0.9, c.handling, dt, 0.0, 1.0)
+		c.vel = res["vel"]
+		c.ang = res["ang"]
+		c.braking = throttle < -0.15
+		c.pos += c.vel * dt
+		var proj: Vector2 = _path.project(c.pos, c.progress)
+		c.progress = fposmod(proj.x, _path.length)
+		c.lateral = proj.y
+		# Yoldan taşarsa yumuşakça şeridine geri çek
+		var lim: float = _path.half - 16.0
+		if absf(c.lateral) > lim:
+			c.lateral = clampf(c.lateral, -lim, lim)
+			c.pos = _path.point_at(c.progress) + _path.normal_at(c.progress) * c.lateral
+	# Araçların birbirinin içinden geçmemesi için yumuşak ayırma
+	for i in range(_meetup.size()):
+		for j in range(i + 1, _meetup.size()):
+			var a := _meetup[i]; var b := _meetup[j]
+			var hit := CarPhysics.contact(a.pos, a.ang, 18.0, 14.0, b.pos, b.ang, 18.0, 14.0)
+			if bool(hit["hit"]):
+				var push: Vector2 = hit["normal"] * (float(hit["depth"]) * 0.52)
+				a.pos += push; b.pos -= push
+
+func organizer_pos() -> Vector2:
+	if _path == null: return Vector2.ZERO
+	var n: Vector2 = _path.normal_at(_start_s)
+	var side: Vector2 = n if n.y <= 0.0 else -n
+	return start_pos() + side * (_path.half + 28.0)
+
+static func organizer_look() -> Dictionary:
+	return {
+		"skin": "#d6a47c", "hair": "#1d181a", "style": "short",
+		"beard": "goatee", "hat": "cap", "hatc": "#e0463a", "glasses": "shades",
+		"top": "racing", "shirt": "#262a38", "accent": "#f2c230",
+		"pants": "#223044", "shoe": "#e84a3c"
+	}
 
 func path() -> RacePath:
 	return _path
@@ -165,6 +233,22 @@ func add_signs(draw_list: Array) -> void:
 		# Ekranın altındaki direk uzun olduğu için yolu kapatmasın diye dışarı alınır.
 		var p: Vector2 = start_pos() + side * (_path.half + (72.0 if side.y > 0.5 else 16.0))
 		draw_list.append({"y": p.y + 6.0, "type": "race_flag", "pos": p})
+	if _ses == null and not _track and _path != null:
+		var op: Vector2 = organizer_pos()
+		draw_list.append({"y": op.y + 4.0, "type": "race_organizer", "pos": op})
+
+func draw_organizer(ci: CanvasItem, pos: Vector2, clock: float) -> void:
+	ci.draw_circle(pos + Vector2(0, 4), 10.0, Color(0.08, 0.05, 0.04, 0.34))
+	var tex: Texture2D = PersonArt.tex(organizer_look(), "s", int(clock * 2.0), false)
+	if tex: ci.draw_texture_rect(tex, Rect2((pos + Vector2(0, 4) - PersonArt.FOOT).round(), PersonArt.DRAW), false)
+	# Elinde sallanan küçük damalı start bayrağı
+	var wave: float = sin(clock * 5.0) * 2.0
+	var fx: float = pos.x + 11.0; var fy: float = pos.y - 26.0 + wave
+	ci.draw_line(Vector2(fx, pos.y - 8.0), Vector2(fx, fy), Color("#d9d5c8"), 2.0)
+	for cx in range(3):
+		for cy in range(2):
+			ci.draw_rect(Rect2(fx + 1.0 + cx * 4.0, fy + cy * 4.0, 4.0, 4.0), Color("#f4f0e6") if (cx + cy) % 2 == 0 else Color("#17181d"))
+	UiKit.draw_text(ci, pos + Vector2(-90.0, -52.0), Loc.t("Yarış Organizatörü"), 16, Color("#ffd98a"), HORIZONTAL_ALIGNMENT_CENTER, 180, Color("#17181d"))
 
 ## Dönülecek yönü gösteren sarı-siyah ok levhası. Okun yönü ekrandaki gidişe göre seçilir.
 func draw_sign(ci: CanvasItem, sg: Dictionary) -> void:

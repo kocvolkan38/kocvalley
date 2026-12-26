@@ -27,7 +27,7 @@ tamir ve ticaret  ->  para ve ustalık  ->  alet, araba, işletme
 
 ## 3. Tamir dükkanı
 
-- Müşteri aracıyla gelir ve sıraya girer. Bekledikçe sabrı azalır, çok beklerse gider.
+- Müşteri aracıyla gelir ve sıraya girer. Dükkan mesai saatleri **09:00–18:00** arasıdır; bu saatler dışında yeni müşteri gelmez, 18:00'de bekleyen müşteriler gün sonu ayrılır. Bekledikçe sabrı azalır, çok beklerse gider.
 - 13 iş vardır. Her iş seviye, parça ve bazıları da alet ister. Alet yoksa o müşteri geri döner; kaçan para o aletin kartında yazar.
 - İş bir mini oyunla yapılır. Sonuç ücreti değiştirir: normal, +%10 ya da +%25 bahşiş.
 - Fiyatı oyuncu belirler. Usta Hasan ve Şimşek Servis'in fiyatları iki günde bir değişir.
@@ -90,6 +90,7 @@ Bütün para `Economy.earn`, `Economy.cost` ve `Economy.resale` işlevlerinden g
 - Şanzıman beş ileri otomatiktir. Vites büyürken güç 0,20 saniye kesilir ve devir düşer.
 - Hızlı araç virajda fren ister: dönüş, hız arttıkça yol tutuşla sınırlanır.
 - Nitro yalnızca takılı olan araçta çalışır. El freni kaydırır.
+- Turbo takılı araçlarda devirle yükselen türbin ıslığı, yüksek devirde gaz bırakınca ve vites geçişlerinde gerçekçi blow-off / flutter sesi duyulur.
 - `H` tuşu korna çalar; ses araç türüne göre değişir (scooter, klasik çift ton, spor/tuner, kamyonet/SUV havalı korna, sedan, kart).
 - Araç satış noktalarında (OtoNet, İkinci El Oto Pazarı, telefon OtoNet) 2 dakikalık hasarsız ve ücretsiz test sürüşü yapılabilir; test sürüşündeki hasar veya yakıt tüketimi oyuncuyu etkilemez.
 - Dış bölgeler arası yol geçişleri karşılıklı kenarlardan bağlanır (soldan çıkınca yeni bölgenin sağından, alttan çıkınca üstünden girilir).
@@ -108,7 +109,7 @@ Drag şeritleri ekranda kısaltılmış uzun yollar olduğu için çarpanları b
 
 ## 7. Yarışlar
 
-**Sokak ligi** (21:00'den sonra). Üç lig: Mahalle, Sanayi, Gece. Her ligde yedi sabit rakip ve bir lig ağası vardır. Sezonlar 5, 6 ve 7 yarıştır. Puanlar 10, 6, 3, 1. İlk üçe giren lig ağasıyla finale çıkar, onu yenen bir üst lige geçer.
+**Sokak ligi** (21:00'den sonra). Üç lig: Mahalle, Sanayi, Gece. Her ligde yedi sabit rakip ve bir lig ağası vardır. Sezonlar 5, 6 ve 7 yarıştır. Puanlar 10, 6, 3, 1. İlk üçe giren lig ağasıyla finale çıkar, onu yenen bir üst lige geçer. Akşam yarış saatinde rakipler sokakta kendi aralarında canlı yarışır; oyuncu start kenarındaki Yarış Organizatörü ile konuşup katıldığında sahne yeniden açılarak tüm araçlar başlangıç çizgisinde start bekler.
 
 **Pist günü** (üç günde bir, kayıt 09:00-16:00). Üç kupa vardır: Halk Günü, Kulüp Kupası ve Vadi Pro Serisi. Bir günde tur yarışı, drift gösterisi ve grid yarışı koşulur. Uzun yarışlarda pit durağı vardır: lastik, yakıt, hasar ve yağmur.
 

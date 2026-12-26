@@ -8,7 +8,9 @@ signal edit_finished
 
 ## kimlik: [köşe, x, y, yarıçap, simge, iş, ne zaman görünür]
 const DEFS := {
-	"stick": ["L", 136.0, 136.0, 70.0, "", "", "all"],
+	"stick": ["L", 136.0, 136.0, 70.0, "", "", "foot"],
+	"steer_l": ["L", 88.0, 108.0, 52.0, "left", "move_left", "drive"],
+	"steer_r": ["L", 218.0, 108.0, 52.0, "right", "move_right", "drive"],
 	"interact": ["R", 96.0, 100.0, 48.0, "hand", "interact", "foot"],
 	"ride": ["R", 208.0, 74.0, 38.0, "car", "toggle_vehicle", "foot"],
 	"run": ["R", 104.0, 212.0, 36.0, "run", "nitro", "foot"],
@@ -18,7 +20,7 @@ const DEFS := {
 	"handbrake": ["R", 208.0, 180.0, 36.0, "drift", "handbrake", "drive"],
 	"leave": ["R", 320.0, 66.0, 32.0, "exit", "toggle_vehicle", "drive"],
 	"use": ["R", 320.0, 148.0, 32.0, "hand", "interact", "drive"],
-	"rotate": ["R", 214.0, 176.0, 36.0, "rotate", "@rotate", "arrange"],
+	"rotate": ["R", 104.0, 110.0, 44.0, "rotate", "@rotate", "arrange"],
 	"pause": ["T", 0.0, 34.0, 24.0, "gear", "pause", "race"]
 }
 
@@ -53,9 +55,12 @@ func radius(id: String) -> float: return float(DEFS[id][3]) * float(_spec(id)[2]
 func _shown(id: String) -> bool:
 	var w: String = DEFS[id][6]
 	if editing: return w == "all" or w == ("drive" if _edit_drive else "foot")
+	if stage != null and stage.arrange_mode:
+		if id == "rotate": return stage.selected_arrange_id != ""
+		return id == "stick"
 	if w == "all": return true
 	if w == "race": return Underground.is_racing()
-	if w == "arrange": return stage != null and stage.arrange_mode and stage.selected_arrange_id != ""
+	if w == "arrange": return false
 	if Underground.is_racing() and id in ["leave", "use"]: return false
 	return w == _mode
 
@@ -84,18 +89,36 @@ func _release_all() -> void:
 	for f in _fingers.keys(): _up(f)
 	joy_vector = Vector2.ZERO
 
+func owns_point(pos: Vector2) -> bool:
+	return visible and not editing and _hit(pos) != ""
+
 func _input(event: InputEvent) -> void:
 	if not visible: return
 	if editing: return
 	if event is InputEventScreenTouch:
 		if event.pressed: _down(event.index, event.position)
-		else: _up(event.index)
-	elif event is InputEventScreenDrag: _move(event.index, event.position)
-	elif not UiPrefs.has_touch_screen(): # masaüstünde deneme: fare tek parmak sayılır
-		if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
+		else:
+			if _fingers.has(event.index):
+				_up(event.index)
+				get_viewport().set_input_as_handled()
+	elif event is InputEventScreenDrag:
+		if _fingers.has(event.index):
+			_move(event.index, event.position)
+			get_viewport().set_input_as_handled()
+	elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
+		if UiPrefs.has_touch_screen():
+			# Android dokunmatiklerde üretilen sanal fare tıklamasının dünya/düzenleme moduna sızmasını engelle
+			if _hit(event.position) != "":
+				get_viewport().set_input_as_handled()
+		else: # masaüstünde deneme: fare tek parmak sayılır
 			if event.pressed: _down(-1, event.position)
-			else: _up(-1)
-		elif event is InputEventMouseMotion and _fingers.has(-1): _move(-1, event.position)
+			else:
+				if _fingers.has(-1):
+					_up(-1)
+					get_viewport().set_input_as_handled()
+	elif not UiPrefs.has_touch_screen() and event is InputEventMouseMotion and _fingers.has(-1):
+		_move(-1, event.position)
+		get_viewport().set_input_as_handled()
 
 func _hit(pos: Vector2) -> String:
 	var best := ""
@@ -134,7 +157,7 @@ func _up(finger: int) -> void:
 	var id: String = _fingers[finger]
 	_fingers.erase(finger)
 	if id == "stick": joy_vector = Vector2.ZERO; _knob = Vector2.ZERO
-	elif DEFS[id][5] in ["move_up", "move_down", "nitro", "handbrake"]: Input.action_release(DEFS[id][5])
+	elif DEFS[id][5] in ["move_up", "move_down", "move_left", "move_right", "nitro", "handbrake"]: Input.action_release(DEFS[id][5])
 
 func _draw() -> void:
 	if editing: draw_rect(Rect2(Vector2.ZERO, size), Color(0.05, 0.03, 0.02, 0.45))
@@ -173,7 +196,7 @@ func _build_panel() -> void:
 	var tabs := UiKit.row(6)
 	v.add_child(tabs)
 	for q in [["Yürürken", false], ["Sürerken", true]]:
-		tabs.add_child(UiKit.button(q[0], "green" if _edit_drive == q[1] else "cream", func(): _edit_drive = q[1]; _picked = "stick"; _build_panel()))
+		tabs.add_child(UiKit.button(q[0], "green" if _edit_drive == q[1] else "cream", func(): _edit_drive = q[1]; _picked = "steer_l" if _edit_drive else "stick"; _build_panel()))
 	var h := UiKit.row(8)
 	v.add_child(h)
 	h.add_child(UiKit.button("Küçült", "wood", _resize.bind(-0.1)))
@@ -184,7 +207,7 @@ func _build_panel() -> void:
 	h.add_child(UiKit.button("Büyüt", "wood", _resize.bind(0.1)))
 	var h2 := UiKit.row(8)
 	v.add_child(h2)
-	h2.add_child(UiKit.button("Sıfırla", "red", func(): UiPrefs.touch = {}; _picked = "stick"; _sync()))
+	h2.add_child(UiKit.button("Sıfırla", "red", func(): UiPrefs.touch = {}; _picked = "steer_l" if _edit_drive else "stick"; _sync()))
 	h2.add_child(UiKit.button("Kaydet ve bitir", "green", finish_edit))
 	_sync()
 	await get_tree().process_frame

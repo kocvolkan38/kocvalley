@@ -202,6 +202,8 @@ func _process(delta: float) -> void:
 	if _traffic_cd > 0.0: _traffic_cd -= delta
 	_eng_live -= delta
 	_eng_vol = move_toward(_eng_vol, _eng_want if _eng_live > 0.0 else 0.0, delta * 0.55)
+	_turbo_live -= delta
+	_turbo_vol = move_toward(_turbo_vol, _turbo_want if _turbo_live > 0.0 else 0.0, delta * 0.65)
 	var horn_on: bool = false
 	if _horn_held or (_horn_elapsed > 0.0 and _horn_elapsed < _horn_min_sec):
 		_horn_elapsed += delta
@@ -220,7 +222,7 @@ func _fill_audio_buffer() -> void:
 	var frames_avail: int = _playback.get_frames_available()
 	if frames_avail <= 64: return
 	var count: int = mini(frames_avail, 512)
-	if muted or (_active_count <= 0 and _eng_vol <= 0.001 and _horn_vol <= 0.001 and _rain_vol <= 0.001):
+	if muted or (_active_count <= 0 and _eng_vol <= 0.001 and _horn_vol <= 0.001 and _rain_vol <= 0.001 and _turbo_vol <= 0.001 and _bov_t <= 0.0):
 		var silent := PackedVector2Array()
 		silent.resize(count)
 		silent.fill(Vector2.ZERO)
@@ -270,10 +272,82 @@ func _fill_audio_buffer() -> void:
 			any_left += 1
 
 	if _eng_vol > 0.001: _mix_engine(buf, count, dt)
+	if _turbo_vol > 0.001: _mix_turbo(buf, count, dt)
+	if _bov_t > 0.0: _mix_bov(buf, count, dt)
 	if _horn_vol > 0.001: _mix_horn(buf, count, dt)
 	if _rain_vol > 0.001: _mix_rain(buf, count)
 	_active_count = any_left
 	_playback.push_buffer(buf)
+
+## Turbo spool (türbin ıslığı) + Blow-Off Valve (BOV / flutter: gaz bırakınca ve vites geçişinde "psshh-stututu")
+var _turbo_boost: float = 0.0
+var _turbo_vol: float = 0.0
+var _turbo_want: float = 0.0
+var _turbo_live: float = 0.0
+var _turbo_ph: float = 0.0
+var _turbo_air_lp: float = 0.0
+var _bov_t: float = 0.0
+var _bov_dur: float = 0.36
+var _bov_amp: float = 0.0
+var _bov_shift: bool = false
+var _bov_ph: float = 0.0
+var _bov_lp_lo: float = 0.0
+var _bov_lp_hi: float = 0.0
+
+func turbo(boost: float, load: float) -> void:
+	_turbo_boost = clampf(boost, 0.0, 1.0)
+	_turbo_live = 0.14
+	var b: float = maxf(0.0, _turbo_boost - 0.14) / 0.86
+	_turbo_want = b * (0.016 + 0.032 * clampf(load, 0.0, 1.0))
+
+func turbo_bov(boost: float, is_shift: bool = false) -> void:
+	if muted: return
+	var b: float = clampf(boost, 0.25, 1.0)
+	_bov_dur = 0.23 if is_shift else lerpf(0.30, 0.44, b)
+	_bov_t = _bov_dur
+	_bov_amp = (0.14 if is_shift else 0.17) * lerpf(0.55, 1.0, b)
+	_bov_shift = is_shift
+	_bov_ph = 0.0
+
+func _mix_turbo(buf: PackedVector2Array, count: int, dt: float) -> void:
+	var freq: float = lerpf(1350.0, 3850.0, _turbo_boost)
+	var dph: float = freq * dt
+	for i in range(count):
+		_turbo_ph += dph
+		var whine: float = sin(_turbo_ph * TAU) * 0.65 + sin(_turbo_ph * 2.0 * TAU) * 0.20
+		var n: float = randf_range(-1.0, 1.0)
+		_turbo_air_lp += (n - _turbo_air_lp) * 0.35
+		var air: float = (n - _turbo_air_lp) * 0.45
+		var nv: float = clampf(buf[i].x + (whine + air) * _turbo_vol, -0.82, 0.82)
+		buf[i] = Vector2(nv, nv)
+	if _turbo_ph > 4096.0: _turbo_ph = fmod(_turbo_ph, 1.0)
+
+func _mix_bov(buf: PackedVector2Array, count: int, dt: float) -> void:
+	var inv_d: float = 1.0 / maxf(0.05, _bov_dur)
+	for i in range(count):
+		if _bov_t <= 0.0: break
+		var prog: float = 1.0 - (_bov_t * inv_d) # 0 -> 1
+		var attack: float = minf(1.0, prog * 18.0)
+		var decay: float = pow(maxf(0.0, 1.0 - prog), 1.55)
+		# Vites geçişinde keskin tek boşaltma ("psshh!"), gaz bırakınca flutter ("psshh-tu-tu-tu!")
+		var flutter: float = 1.0
+		if not _bov_shift and prog > 0.14:
+			var pulse_hz: float = lerpf(21.0, 13.5, prog)
+			flutter = 0.32 + 0.68 * pow(maxf(0.0, sin((prog - 0.14) * _bov_dur * pulse_hz * TAU)), 1.6)
+		var n: float = randf_range(-1.0, 1.0)
+		_bov_lp_lo += (n - _bov_lp_lo) * 0.16
+		var bp: float = n - _bov_lp_lo # orta-yüksek bant hava basıncı
+		_bov_lp_hi += (bp - _bov_lp_hi) * 0.62
+		var hiss: float = _bov_lp_hi
+		# Basınç düşerken türbin ıslığının hızla inmesi
+		var w_freq: float = lerpf(3200.0, 1050.0, prog)
+		_bov_ph += w_freq * dt
+		var whistle: float = sin(_bov_ph * TAU) * (0.28 if _bov_shift else 0.36) * (1.0 - prog * 0.65)
+		var sample: float = (hiss * 0.95 + whistle) * attack * decay * flutter * _bov_amp
+		var nv: float = clampf(buf[i].x + sample, -0.82, 0.82)
+		buf[i] = Vector2(nv, nv)
+		_bov_t -= dt
+	if _bov_t < 0.0: _bov_t = 0.0
 
 ## Yağmur: süzülmüş hışırtı ve arada tek tek damlalar. İçeride boğuk gelir.
 var _rain_vol: float = 0.0

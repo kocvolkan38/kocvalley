@@ -155,6 +155,15 @@ func drive_stats(v: Dictionary) -> Dictionary:
 func has_nitro(v: Dictionary) -> bool:
 	return bool(v.get("tunerMods", {}).get("nos", false)) or str(v.get("category", "")) in ["tuner", "sport"]
 
+func has_turbo(v: Dictionary) -> bool:
+	if v.is_empty(): return false
+	if bool(v.get("tunerMods", {}).get("turbo", false)): return true
+	for m in v.get("mods", []):
+		if "turbo" in str(m).to_lower(): return true
+	for pid in v.get("engineTuning", {}).get("parts", []):
+		if "turbo" in str(pid).to_lower() or "intercooler" in str(pid).to_lower(): return true
+	return false
+
 func calc_dyno(v: Dictionary) -> Dictionary:
 	var t := ensure_tuning(v)
 	var gear: float = clampf(float(t.get("gearRatio", 1.0)), 0.85, 1.2)

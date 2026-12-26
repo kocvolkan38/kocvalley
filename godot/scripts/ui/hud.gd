@@ -57,6 +57,7 @@ var clock_label: Label
 var toast_panel: PanelContainer
 var toast_label: Label
 var _test_drive_bar: PanelContainer
+var _arrange_bar: PanelContainer
 var _faint_bar: PanelContainer
 var _faint_lbl: Label
 var _test_drive_lbl: Label
@@ -68,6 +69,8 @@ var _title_board: PanelContainer
 var _title_anim_t: float = -1.0
 var _from_title: bool = false  ## Ayarlar giriş ekranından açıldı, kapanınca oraya dönülür
 var _dark: bool = false        ## Açık pencere koyu (yarış/yeraltı) görünümde mi
+var _update_checking: bool = false
+var _update_info: Dictionary = {}
 
 var modal_overlay: ColorRect
 var story_scene: StoryScene
@@ -259,23 +262,26 @@ func _update_calm(delta: float) -> void:
 	var moving: bool = pl != null and not GameState.time_paused and (pl.is_moving or pl.velocity.length() > 12.0)
 	_move_sec = _move_sec + delta if moving else 0.0
 	var telling: bool = story_scene.visible
-	var hide_now: bool = _racing_view or telling or (UiPrefs.dynamic and _move_sec > 3.0)
+	var arranging: bool = world_stage != null and world_stage.arrange_mode
+	var hide_now: bool = _racing_view or telling or arranging or (UiPrefs.dynamic and _move_sec > 3.0)
 	_calm_alpha = move_toward(_calm_alpha, 0.0 if hide_now else 1.0, delta * (4.0 if hide_now else 6.0))
-	if _racing_view or telling: _calm_alpha = 0.0
+	if _racing_view or telling or arranging: _calm_alpha = 0.0
 	for c in _calm_hud:
 		c.modulate.a = _calm_alpha
 		c.visible = _calm_alpha > 0.02
-	quest_box.modulate.a = maxf(_calm_alpha, 1.0 if quest_box.is_new() and not _racing_view and not telling else 0.0)
+	quest_box.modulate.a = maxf(_calm_alpha, 1.0 if quest_box.is_new() and not _racing_view and not telling and not arranging else 0.0)
 	quest_box.shown = quest_box.modulate.a > 0.02
-	# Araç kullanırken harita yön bulmak için kalır
+	# Araç kullanırken harita yön bulmak için kalır; düzenleme modunda tamamen gizlenir
 	var driving: bool = str(GameState.s.get("drivingVehicleUid", "")) != ""
 	minimap.modulate.a = 1.0 if _racing_view or driving else _calm_alpha
-	if story_scene.visible: minimap.modulate.a = 0.0
+	if story_scene.visible or arranging: minimap.modulate.a = 0.0
 	minimap.visible = minimap.modulate.a > 0.02
+	if hints: hints.visible = not arranging
+	if _arrange_bar: _arrange_bar.visible = arranging
 	if UiPrefs.is_touch():
 		minimap.offset_top = _side.offset_top + _side.size.y + 8.0; minimap.offset_bottom = minimap.offset_top + 128.0
-	_arrange_btn.visible = world_stage != null and world_stage.can_arrange()
-	_menu_btn.visible = UiPrefs.is_touch()
+	_arrange_btn.visible = world_stage != null and world_stage.can_arrange() and not arranging
+	_menu_btn.visible = UiPrefs.is_touch() and not arranging
 
 func _set_paused(p: bool) -> void:
 	GameState.time_paused = p
@@ -373,6 +379,16 @@ func _build_ui() -> void:
 	td_row.add_child(UiKit.icon("car", 24))
 	_test_drive_lbl = UiKit.label("", UiKit.F, Color("#ffd98a"))
 	td_row.add_child(_test_drive_lbl)
+
+	_arrange_bar = UiKit.panel("hud_dark", [12, 6])
+	var ar_row := UiKit.row(10)
+	_arrange_bar.add_child(ar_row)
+	ar_row.add_child(UiKit.icon("sofa", 22))
+	ar_row.add_child(UiKit.label("Yerleştirme Modu", UiKit.F, Color("#ffd98a")))
+	var ar_exit := UiKit.button("Bitir", "red", func(): if world_stage and world_stage.arrange_mode: world_stage.toggle_arrange_mode())
+	ar_row.add_child(ar_exit)
+	_arrange_bar.visible = false
+	_strip(root, false, 14).add_child(_arrange_bar)
 	var td_end := UiKit.button("Bitir", "red", func(): GameState.end_test_drive("manual"))
 	td_row.add_child(td_end)
 	_test_drive_bar.visible = false
@@ -1196,7 +1212,7 @@ func _open_race_info_modal() -> void:
 	_open_modal(Loc.f("%s — %s", [StreetLeague.race_title(nr), nr["routeName"]]), "dark", "flag")
 	var final: bool = str(nr["kind"]) == "final"
 	var prizes: String = Loc.f("Ödül: %d TL", [int(nr["prizeMoney"])]) if final else Loc.f("Ödüller: %d / %d / %d TL", [int(nr["prizeMoney"]), int(float(nr["prizeMoney"]) * 0.45), int(float(nr["prizeMoney"]) * 0.15)])
-	var status: String = "Rakibin start çizgisinde bekliyor." if final else "Yarışçılar toplandı!"
+	var status: String = "Rakibin start çizgisinde bekliyor." if final else "Yarışçılar pistte kapışıyor! Katılmak için organizatörle konuş."
 	if bool(nr["completedTonight"]): status = "Bu geceki yarış bitti. Yarın yeni rota."
 	elif not Underground.is_race_hour(): status = "21:00 - 01:15 arası toplanırlar."
 	_add_row_card(
@@ -1711,6 +1727,48 @@ func _open_settings_modal() -> void:
 	_add_section("Telefon", "phone")
 	_add_choice("Tema", "phone", [["blue", "Klasik"], ["amoled", "Siyah"], ["gold", "Altın"], ["tuner", "Neon"]], str(GameState.s.get("phoneTheme", "blue")), func(id): GameState.s["phoneTheme"] = id; _open_settings_modal())
 	_add_choice("Duvar kağıdı", "paint", [["sunset", "Gün batımı"], ["neon", "Neon gece"], ["forest", "Orman"], ["cyber", "Buz mavisi"], ["wood", "Ahşap"], ["dark", "Koyu"]], str(GameState.s.get("phoneWallpaper", "sunset")), func(id): GameState.s["phoneWallpaper"] = id; _open_settings_modal())
+	_add_section("Güncelleme", "globe")
+	var cur_v: String = UpdateChecker.current_version()
+	var u_sub: String = Loc.f("Mevcut sürüm: v%s • GitHub üzerinden yeni APK denetlenir.", [cur_v])
+	var u_btn: String = "Güncellemeleri Denetle"
+	var u_cb: Callable = _check_for_updates
+	var u_dis: bool = _update_checking
+	var u_btn2: String = ""
+	var u_cb2: Callable = Callable()
+	if _update_checking:
+		u_sub = Loc.f("Mevcut sürüm: v%s • GitHub kontrol ediliyor...", [cur_v])
+		u_btn = "Denetleniyor..."
+	elif not _update_info.is_empty():
+		if not bool(_update_info.get("ok", false)):
+			u_sub = Loc.f("Mevcut sürüm: v%s • %s", [cur_v, str(_update_info.get("error", "Hata"))])
+		elif bool(_update_info.get("has_update", false)):
+			u_sub = Loc.f("Yeni sürüm bulundu: %s (mevcut: v%s). Tıklayınca yeni APK indirilir.", [str(_update_info.get("latest", "")), cur_v])
+			u_btn = "Güncelle"
+			var apk_u: String = str(_update_info.get("apk_url", ""))
+			var rel_u: String = str(_update_info.get("release_url", ""))
+			u_cb = func():
+				UpdateChecker.open_update_download(apk_u, rel_u)
+				GameState.notify("Yeni KocValley APK indiriliyor...", "good")
+			u_btn2 = "Tekrar Denetle"
+			u_cb2 = _check_for_updates
+		else:
+			u_sub = Loc.f("Oyun güncel! (v%s — en son sürüm %s)", [cur_v, str(_update_info.get("latest", "v" + cur_v))])
+	_add_row_card("Oyun Güncellemesi", u_sub, u_btn, u_cb, u_dis, u_btn2, u_cb2, UiKit.icon_tex("globe"))
+	var notes_url: String = str(_update_info.get("release_url", "")) if bool(_update_info.get("ok", false)) else UpdateChecker.release_notes_url()
+	_add_row_card("Güncelleme Notları", "GitHub üzerindeki ilgili sürüm sayfasını ve değişiklik notlarını açar.", "Güncelleme Notları", func(): UpdateChecker.open_release_notes(notes_url), false, "", Callable(), UiKit.icon_tex("report"))
+
+func _check_for_updates() -> void:
+	if _update_checking: return
+	_update_checking = true
+	_open_settings_modal()
+	UpdateChecker.check_latest(self, func(info: Dictionary) -> void:
+		_update_checking = false
+		_update_info = info
+		if modal_overlay.visible and modal_title.text == Loc.t("Ayarlar"):
+			_open_settings_modal()
+		if bool(info.get("ok", false)) and bool(info.get("has_update", false)):
+			GameState.notify(Loc.f("Yeni sürüm mevcut: %s", [str(info.get("latest", ""))]), "good")
+	)
 
 func _scale_key() -> String:
 	for q in UiPrefs.SCALES: if is_equal_approx(float(q[0]), UiPrefs.scale): return q[0]
@@ -1736,7 +1794,8 @@ func _open_workbay_modal() -> void:
 	_open_modal(Loc.f("Koç Oto Tamir — Müşteri akışı %%%d", [mom]), "board", "wrench")
 	var q: Array = GameState.s["shopQueue"]
 	if q.is_empty():
-		_add_row_card("Şu an bekleyen müşteri yok", "Dükkan açıkken (08:00–20:00) ününe ve fiyatlarına göre Ekonomik / Standart / VIP müşteriler gelir.", "", Callable())
+		var hours_msg: String = "Dükkan mesai saatlerinde (09:00–18:00) açıkken ününe ve fiyatlarına göre Ekonomik / Standart / VIP müşteriler gelir." if Sim.is_shop_hours() else "Mesai saatleri dışındasın. Müşteriler yalnızca 09:00–18:00 arasında gelir."
+		_add_row_card("Şu an bekleyen müşteri yok", hours_msg, "", Callable())
 		WorkshopBoard.hint_card(modal_body, _open_shop_furniture_modal)
 		return
 	for i in range(q.size()):

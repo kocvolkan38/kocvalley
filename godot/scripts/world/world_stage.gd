@@ -373,6 +373,8 @@ func _process(delta: float) -> void:
 	Juice.tick(delta)
 	RetroAudio.update_ambient(str(scene_def.get("id", "")), GameState.is_night(), delta, race_session.is_running())
 	_race_visible = race_view.sync(race_session, str(scene_def.get("id", "")))
+	if _race_visible and not race_session.is_running():
+		race_view.step_ambient(delta)
 	_sync_road_closure()
 	_update_living_world(delta)
 	_update_living_npcs(delta)
@@ -660,11 +662,17 @@ func _start_race(setup: Dictionary, v: Dictionary = GameState.get_active_vehicle
 	GameState.s["drivingVehicleUid"] = str(v["uid"])
 	v["parkedScene"] = str(setup["scene"])
 	_starting = true
+	# Yarışa girerken sahne yeniden açılır, trafik/serbest yarışçılar temizlenir ve araçlar grid'de start bekler
+	Juice.trigger_fade()
 	if str(GameState.s["currentScene"]) != str(setup["scene"]):
 		SceneRouter.go_to(str(setup["scene"]), player.world_pos, true)
+	else:
+		load_scene(str(setup["scene"]), player.world_pos)
 	_starting = false
 	skidmarks.clear()
 	race_session.begin(setup, player)
+	_race_visible = race_view.sync(race_session, str(scene_def.get("id", "")))
+	_sync_road_closure()
 	GameState.state_changed.emit()
 	return true
 
@@ -804,8 +812,11 @@ func _check_portals_and_proximity() -> void:
 				SceneRouter.go_to(str(pt["targetScene"]), Vector2(float(pt["targetX"]) * T, float(pt["targetY"]) * T), bool(pt.get("allowVehicle", false))); return
 			elif not bool(pt.get("autoTrigger", false)) and wr.grow(16.0).has_point(ppos):
 				current_interactable = {"action": "use_portal", "portal": pt}; hint = _hint("use_portal" if ShopHours.is_open(str(pt["targetScene"])) else "closed", str(pt["label"]) if ShopHours.is_open(str(pt["targetScene"])) else "Kapalı", Vector2(wr.get_center().x, wr.position.y - 26.0)); break
-	if hint.is_empty() and _race_visible and ppos.distance_to(race_view.start_pos()) < 130.0:
-		nearby_race_start = true; hint = _hint("race", str(GameState.s["nightRace"]["routeName"]), race_view.start_pos() - Vector2(0, 40))
+	if hint.is_empty() and _race_visible and not race_session.is_running():
+		var org_p: Vector2 = race_view.organizer_pos()
+		var org_rad: float = 120.0 if str(GameState.s.get("drivingVehicleUid", "")) != "" else 92.0
+		if ppos.distance_to(org_p) < org_rad:
+			nearby_race_start = true; hint = _hint("race", "Yarış Organizatörü ile konuş", org_p - Vector2(0, 56))
 	if hint.is_empty() and CARGO.has(str(scene_def.get("id", ""))):
 		var cpos: Vector2 = (CARGO[str(scene_def["id"])] + Vector2(0.8, 1.1)) * T
 		for cb in GameState.s.get("cargoBoxes", []):
@@ -1525,6 +1536,7 @@ func _draw_items(ci: CanvasItem, from: int, to: int) -> void:
 			"race_sign": race_view.draw_sign(ci, item["sign"])
 			"race_flag": race_view.draw_flag(ci, item["pos"], _anim_clock)
 			"race_tree": race_view.draw_tree(ci, item["pos"])
+			"race_organizer": race_view.draw_organizer(ci, item["pos"], _anim_clock)
 			"lamp":
 				var tex: Texture2D = Catalog.get_sprite(str(scene_def.get("lampArt", "prop_lamp")))
 				if tex and _ground_art:

@@ -58,6 +58,13 @@ const MILESTONES: Array[Dictionary] = [
 	{"id": "m_mile_king", "title": "Çölün Hakimi", "hint": "Sarıkum Mili'nin dört düellosunu da kazan.", "targetScene": "sarikum", "rewardMoney": 25000, "rewardXp": 1000}
 ]
 
+const SHOP_OPEN_MIN: int = 540   ## 09:00
+const SHOP_CLOSE_MIN: int = 1080 ## 18:00
+
+func is_shop_hours(now_m: int = -1) -> bool:
+	var m: int = int(GameState.s["timeMinutes"]) if now_m < 0 else now_m
+	return m >= SHOP_OPEN_MIN and m < SHOP_CLOSE_MIN
+
 func on_minute_tick() -> void:
 	check_pending_orders()
 	tick_customer_patience()
@@ -74,13 +81,23 @@ func adjust_shop_momentum(delta_val: float) -> void:
 
 func tick_customer_patience() -> void:
 	var now_m: int = int(GameState.s["timeMinutes"])
-	if now_m < 480 or now_m > 1200: return
+	var q: Array = GameState.s["shopQueue"]
+	# Mesai 18:00'de biter: henüz başlanmamış bekleyen müşteriler gün sonu nazikçe ayrılır
+	if now_m >= SHOP_CLOSE_MIN:
+		var removed := 0
+		for i in range(q.size() - 1, -1, -1):
+			if not bool(q[i].get("started", false)):
+				q.remove_at(i); removed += 1
+		if removed > 0:
+			GameState.notify("Mesai saati (18:00) bitti, bekleyen müşteriler yarın gelmek üzere ayrıldı.", "info")
+			GameState.state_changed.emit()
+		return
+	if now_m < SHOP_OPEN_MIN: return
 	var in_shop: bool = str(GameState.s["currentScene"]) == "repair_shop"
 	var has_app: bool = GameState.s.get("apprentices", []).size() > 0
-	var q: Array = GameState.s["shopQueue"]
 
-	# Neglecting open shop during peak hours (09:00-17:00) slowly reduces customer flow momentum
-	if bool(GameState.s.get("shopOpen", true)) and not in_shop and not has_app and now_m >= 540 and now_m <= 1020:
+	# Mesai saatlerinde (09:00-18:00) açık dükkana uğramazsan müşteri akışı yavaşça düşer
+	if bool(GameState.s.get("shopOpen", true)) and not in_shop and not has_app:
 		adjust_shop_momentum(-0.22)
 
 	if q.is_empty(): return
@@ -194,6 +211,7 @@ func get_home_max_energy_bonus() -> float:
 	return b
 
 func ensure_welcome_customer() -> void:
+	if not is_shop_hours(): return
 	var q: Array = GameState.s["shopQueue"]
 	if q.is_empty() and GameState.s["activeJob"] == null:
 		q.append({
@@ -214,7 +232,12 @@ func ensure_welcome_customer() -> void:
 func maybe_spawn_customer() -> void:
 	if not bool(GameState.s.get("shopOpen", true)): return
 	var now_m: int = int(GameState.s["timeMinutes"])
-	if now_m < 480 or now_m > 1200: return
+	if now_m < SHOP_OPEN_MIN or now_m >= SHOP_CLOSE_MIN: return
+	var flags: Dictionary = GameState.s.get("scenarioFlags", {})
+	if not bool(flags.get("welcome_customer_done", false)):
+		flags["welcome_customer_done"] = true
+		ensure_welcome_customer()
+		return
 	var q: Array = GameState.s["shopQueue"]
 	if q.size() >= 4: return
 	var cd: int = int(GameState.s.get("dailyCustomerCooldown", 20)) - 1

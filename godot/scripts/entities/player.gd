@@ -57,6 +57,9 @@ var _has_prev_tires: bool = false
 var _smoke_timer: float = 0.0
 var _horn_was_down: bool = false
 var _last_steer: float = 0.0
+var _turbo_boost: float = 0.0
+var _prev_throttle: float = 0.0
+var _bov_cd: float = 0.0
 
 const ROOM_ZOOM := 1.62
 @onready var camera: Camera2D = $Camera2D
@@ -165,6 +168,8 @@ func _physics_process(delta: float) -> void:
 		if _horn_was_down:
 			_horn_was_down = false
 			RetroAudio.stop_horn()
+		_turbo_boost = 0.0
+		_prev_throttle = 0.0
 		vel = _update_walking(delta, scene)
 		current_speed_kmh = 0
 		is_drifting = false
@@ -374,10 +379,32 @@ func _update_driving(delta: float, scene: Dictionary, v: Dictionary) -> Vector2:
 	is_moving = velocity.length() > 5.0
 	return velocity
 
-## Vites, nitro ve driftin kamerada ve seste hissedilmesi.
+## Vites, nitro, turbo ve driftin kamerada ve seste hissedilmesi.
 func _feel_drive(ang: float, throttle: float, delta: float) -> void:
 	var fwd := Vector2.RIGHT.rotated(ang)
-	if gearbox.shifted > 0: feel_shift(fwd, 1.0, gearbox.gear)
+	var v: Dictionary = GameState.get_active_vehicle()
+	var has_t: bool = Underground.has_turbo(v)
+	_bov_cd = maxf(0.0, _bov_cd - delta)
+	if has_t:
+		var target_boost: float = clampf((gearbox.rpm - 0.30) / 0.65, 0.0, 1.0) * maxf(0.0, throttle) if gearbox.cut <= 0.0 else 0.0
+		if nos_active: target_boost = minf(1.0, target_boost + 0.25)
+		_turbo_boost = move_toward(_turbo_boost, target_boost, delta * (2.6 if target_boost > _turbo_boost else 3.4))
+		RetroAudio.turbo(_turbo_boost, maxf(0.0, throttle))
+		# Yüksek devirde/basınçta gazı bırakınca blow-off / turbo flutter sesi
+		if _prev_throttle > 0.35 and throttle <= 0.12 and _turbo_boost >= 0.38 and _bov_cd <= 0.0:
+			RetroAudio.turbo_bov(_turbo_boost, false)
+			_turbo_boost *= 0.22
+			_bov_cd = 0.36
+	else:
+		_turbo_boost = 0.0
+	_prev_throttle = throttle
+
+	if gearbox.shifted > 0:
+		feel_shift(fwd, 1.0, gearbox.gear)
+		if has_t and _turbo_boost >= 0.26 and _bov_cd <= 0.0:
+			RetroAudio.turbo_bov(_turbo_boost, true)
+			_turbo_boost *= 0.30
+			_bov_cd = 0.24
 	elif gearbox.shifted < 0:
 		RetroAudio.gear(false, gearbox.gear)
 		Juice.kick(fwd * 1.6)
