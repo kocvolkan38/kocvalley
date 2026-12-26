@@ -161,6 +161,8 @@ func _process(delta: float) -> void:
 				tint = Color(0.95, 0.44, 0.14, ((hr - 17.5) / 2.5) * 0.22)
 			elif hr >= 20.0:
 				tint = Color(0.05, 0.09, 0.26, 0.20 + minf(1.0, (hr - 20.0) / 1.8) * 0.34)
+			var rain: float = 0.0 if str(sc.get("climate", "")) == "desert" else Weather.rain()   # yağmur bulutu gündüz ışığını soğutur
+			if rain > 0.01: tint = tint.blend(Color(0.17, 0.23, 0.36, 0.20 * rain))
 		atmosphere_rect.color = tint
 		atmosphere_rect.visible = tint.a > 0.005
 		_night_glow.visible = world_stage != null and world_stage.has_night_glow()

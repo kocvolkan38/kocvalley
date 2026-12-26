@@ -58,7 +58,7 @@ Aynı görselde farklı piksel boyu karışmaz. Döndürme yalnızca araçlarda 
 ## 5. Dünya
 - **Binalar** önden görünür, renkli kiremit çatı ve taş temel taşır. Her binanın bir ayırt edici eşyası olur.
 - **Eşyalar** kullanılmış görünür: yamalı saksı, eğri çit, yağ lekesi. Boş alan bırakılır, yürüme yolu açık kalır.
-- **İnsanlar** büyük başlı ve sade yüzlüdür; kişiliği saç, sakal ve kıyafet taşır. Hepsi `PersonArt` ile parçalardan çizilir (saç, sakal, üst, alt, ayakkabı, şapka, gözlük). Konuşma portresi aynı parçalardan gelir, yani dünyadaki kişiyle portresi hep aynıdır. Yeni kişi için resim değil, parça listesi yazılır.
+- **İnsanlar** büyük başlı ve sade yüzlüdür; kişiliği saç, sakal ve kıyafet taşır. Hepsi `PersonArt` ile parçalardan çizilir (saç, sakal, üst, mont, alt, ayakkabı, şapka, kask, eldiven, atkı, gözlük). Mont üstün üstüne biner, içindekinin rengi yakada görünür. Konuşma portresi aynı parçalardan gelir, yani dünyadaki kişiyle portresi hep aynıdır. Yeni kişi için resim değil, parça listesi yazılır.
 - **Hayvanlar** (`PetArt`) kedi, köpek, tavuk ve kuşlardır: iri baş, iki tonlu tüy, kısa yürüyüş. Renk ve desen hayvana göre değişir. Sokak hayvanları çimende ve parkta gezer, asfaltta durmaz. Sahipli köpek yalnızca kaldırımda, tasmasıyla ve sahibinin yanında yürür.
 - **Ağaçlar** (`tools/generate_trees.gd`, 48×64) yaprak kümelerinden kurulur: üstte açık, altta koyu küme, kenarda tek tük yaprak. Yedi tür vardır: çınar, kavak, çam, meyve, huş, söğüt, akçaağaç. Her türün dört mevsimi çizilir; ilkbaharda meyve çiçek açar, kışın yaprak dökülür, çam karlanır. Bölgenin türleri `world_stage.gd` içindeki `TREES` listesindedir. Rüzgarda tam piksel kayarlar.
 - **Araçlar** 80×48 dünya pikselidir, üstten görünüşü yolda, yandan görünüşü menüde kullanılır; ikisi `tools/generate_cars.gd` içindeki aynı gövde tanımından çıkar. Tarz 90'lar ve 2000'lerin başı: köşeli sedan, sivri burunlu kupe, sıcak hatch, geniş kanat, yan etek, iri jant. Bir araba önce siluetinden tanınır, sonra farından ve stopundan. Boya `PixelArt.paint` ile renklenir; cam, lastik ve far boyanmaz. **Neon** üstten bakışta arabanın çevresinde, yandan bakışta yalnızca gövdenin altında, iki tekerin arasında ve yerde parlar. Motosiklet ve scooter üstü açık olduğundan sürerken oyuncunun başı, gövdesi ve gidonu tutan kolları üstten görünür.
@@ -68,11 +68,14 @@ Aynı görselde farklı piksel boyu karışmaz. Döndürme yalnızca araçlarda 
 - **Pro drag arabası** 80×48 çizilir: arkada dev geniş slikler, önde ince lastik, kaputtan taşan kompresör, kuyrukta denge tekeri. Bitişte kırmızı-beyaz çizgili paraşüt açılır.
 - **Kupalar** (`tools/generate_trophies.gd`, 14×18): biçim yarış türünü, metal dereceyi (altın, gümüş, bronz), boy ve kaide klası anlatır. En görkemlisi çöl kupasıdır. Raf üç boydur: 4, 10 ve 21 göz.
 - **Sarıkum Mili** yalnızca ilkbahar ve yaz şenliğinde doludur: sahne, yemek arabaları, balon, sergi arabaları, yol boyunca seyirci. Şenlik eşyası sahne dosyasında `only` işareti taşır, gölgesini zemin değil oyun çizer. Şenlik dışında yol boş ve sessizdir.
+- **Mobilya dört yöne döner** ama resmi çevrilmez: yan ve arka görünüşü ayrı çizilir (`tools/generate_room_sides.gd`: `<ad>_l` önü sola, `<ad>_b` arkadan; önü sağa bakan `_l` görselinin aynasıdır). Saksı ve varil gibi yuvarlak eşya yalnızca aynalanır, halı ve lift gerçekten döner. Yeni eşya eklenince yan görünüşü de çizilir.
+- **Oda bölme:** iç mekan ara duvarla bölünebilir (scenes.json `room.parts` ve `room.areas`). Her bölümün döşemesi ve duvar kağıdı ayrıdır; ara duvar üstten kalınlığıyla, kapı boşluğunda alnıyla görünür. Evde yatak odası böyledir.
+- **Su birikintileri** (`tools/generate_puddles.gd`, `pud_0`-`pud_7`): yumuşak biçimli tek parça leke, üst kenarı koyu, alt kenarında ince açık çizgi. Yağmurla dolar, sonra yavaşça kurur. Yolda, kaldırımda, betonda ve toprakta olur; çimende ve çölde olmaz.
 - **Bayrak** kullanılmaz (damalı yarış bayrağı ve renkli flama serbest).
 
 ## 6. Tabelalar
 - Tabela **yalnızca dükkanda** olur. Evde, komşuda, dede garajında ve muhtarlıkta tabela yoktur; bina kendi görünüşüyle tanınır.
-- Düz levha üstüne yazı yazılmaz. Her iş kolunun kendi biçimi, simgesi ve süsü vardır: berberde dönen direkler, yakıtta pompa, turbocuda salyangoz ve alev, markette meyve kasası ve tente.
+- Düz levha üstüne yazı yazılmaz. Her iş kolunun kendi biçimi, simgesi ve süsü vardır: berberde dönen direkler, yakıtta pompa, turbocuda salyangoz ve alev, markette meyve kasası ve tente, yarış giyimde kask ve damalı kuyruk.
 - Yapı: sol 32 piksel simge (levhadan taşar), orta 8 piksel yazı kadar tekrarlanır, sağ 16 piksel süs. Çizimler `tools/generate_shop_signs.gd`, renk ve yazı payları `scripts/world/sign_painter.gd` içindeki `TRADES`.
 - Harfler kabartmadır: altta ve sağda gölge rengi. Yazı resme **basılmaz**, oyun seçili dilde basar.
 - Yol levhası, reklam panosu ve pist çadırı tabela değil dekordur; onlarda da yazı `text_c()` ile kaydedilir.
@@ -92,9 +95,14 @@ Aynı görselde farklı piksel boyu karışmaz. Döndürme yalnızca araçlarda 
 - Lig ekranı düzeni: üstte lig afişi, altında tek ana düğmeli sıradaki yarış kartı, solda takvim, sağda puan durumu. Parça seviyesi üç küçük kareyle gösterilir.
 - Bileşenler `scripts/ui/ui_kit.gd` (`UiKit`) içindedir. Yeni ekran elle stil yazmaz, `UiKit` kullanır. Parçaları `tools/generate_ui_kit.gd` çizer.
 
+- **Portre çerçevesi:** konuşma portresi, çırak kartı, telefon ve mini oyun dahil her portre ahşap ve pirinç köşeli aynı çerçevede durur (`UiKit.portrait`, `UiKit.draw_portrait`). Çerçevesiz portre kullanılmaz.
+- **Geri düğmesi:** başka bir pencereden ya da telefondan açılan her ekranda Kapat'ın yanında Geri vardır. Esc ve gamepad'de iptal düğmesi de bir adım geri gider.
+- **Gamepad simgeleri:** bağlanan alete göre çizilir; Xbox'ta renkli harf, PlayStation'da şekil (`pad_xb_*`, `pad_ps_*`). Ayarlardaki şema gamepad'in kendisidir, her düğmenin işi çizgiyle yanına yazılır (`tools/generate_gamepad.gd`).
+
 **Yazı:** başlık, etiket ve sayılar `PixelFont` (16 / 24 / 32). İki satırdan uzun açıklama Nunito (15, büyük yazı açıkken 18). Aynı karta en çok iki yazı boyu.
 
-**Görünüş ekranı** (berber, giyim, ayakkabı, evdeki ayna): solda büyük ve dönebilen önizleme, sağda parça kartları. Kart gerçek karakterin üstünde gösterir; satın alınan parça "Dolabında" yazar.
+**Görünüş ekranı** (berber, giyim, ayakkabı, yarış giyim, evdeki gardırop ve ayna): solda büyük ve dönebilen önizleme, sağda parça kartları. Kart gerçek karakterin üstünde gösterir; satın alınan parça "Dolabında" yazar. Kıyafetler bölmelere ayrılır, her bölmenin 16×16 simgesi vardır (`Wardrobe.CATS`); gardırop yalnızca alınmış parçaları gösterir. Berberde düğme "Tıraş ol" yazar.
+**Dünya haritası** (`scripts/ui/world_map_view.gd`): ahşap masaya serilmiş kabartmalı vadi haritası. Bölgeler kendi küçük binalarıyla görünür, yollar ve dere akar; mevsim, gece ve yağmur haritaya da yansır. Bölge seçilince sağda kartı açılır.
 **Kupa rafı:** kupa göze sürüklenir ya da önce kupaya sonra göze tıklanır. Rafa sığmayan "Alt göz"de bekler.
 **Açılış fragmanı** (`scripts/ui/intro_player.gd`): oyun açılırken 8 hızlı oyun-içi piksel sanat sahnesi (oto tamir, gece sokak yarışı, pist, pit stop, karting, pro drag, rallikros, Sarıkum Mili çöl yarışı) 144 BPM epik aksiyon müziğiyle (`assets/intro/intro_music.ogg`) akar; ardından `KOÇVADİSİ` logosu ekranın ortasına vurur, sola kayar ve ana menü sağdan sahneye girer. ESC, Boşluk ya da "Jeneriği Geç" ile anında atlanır; giriş ekranından "Jeneriği İzle" ile tekrar oynatılır.
 **Köşe haritası** (`scripts/ui/corner_minimap.gd`): her dış bölgenin gerçek pişmiş `groundArt` zemininden üretilir; nehir ve su karoları saydam/siyah boşluk bırakmadan durgun mavi çizilir; `#23150e` çizgili bina çatıları, sağ üstte pusula gülü, yönlü oyuncu oku ve parklı araç işareti taşır. Yarışta otomatik koyu asfalt (`hud_dark`) görünümüne geçer; tıklayınca Dünya Haritasını açar.
@@ -107,7 +115,7 @@ Aynı görselde farklı piksel boyu karışmaz. Döndürme yalnızca araçlarda 
 - Çizilmiş bir **sahne** olur: motor bloğu, jant, kablo demeti, tezgah. Sahne 300×150 sanat pikselidir ve 2 kat gösterilir; temel sınıf `scripts/minigame/mini_scene.gd`. Yalnızca çubuk ve düğmeden oluşan oyun yapılmaz.
 - Kuralı tek cümle anlatır. Fare, klavye ve dokunma ile oynanır. 5-20 saniye sürer.
 - Hedef bölge yeşil, tehlike kırmızı, oyuncunun elindeki şey altın ya da krem renktedir. Renkle birlikte biçim de değişir.
-- Dönen parçalar (bijon, kasnak, jant) sahne içinde döndürülebilir; "döndürme yok" kuralının tek istisnası budur.
+- Dönen parçalar (bijon, kasnak, jant) sahne içinde döndürülebilir; "döndürme yok" kuralının istisnası budur (dünyada yalnızca araçlar, halı ve lift döner).
 - Pit oyunları aynı kurala uyar ama 5-10 saniyede biter, her pitte başka oyun gelir. Çabukluk pit süresini kısaltır.
 - İşletme mesaileri dükkanın kendi yerinde geçer: ahşap tezgah (`bg_counter`), fayanslı yıkama (`bg_wash`), devre levhası (`bg_board`). Müşterisi olan oyunda portre solda durur ve ruh hali yüzünden okunur; kalan müşteri sağ üstte küçük kutularla sayılır.
 - Her vuruşta küçük sarsıntı, kıvılcım ya da damla ve ses olur. Sonuç tek satır ve yıldızla verilir.
@@ -116,7 +124,9 @@ Aynı görselde farklı piksel boyu karışmaz. Döndürme yalnızca araçlarda 
 - Hareket az kareli ve keskindir. Arayüz geçişi 0,15-0,25 saniye.
 - Lastik dumanı krem beyazı yuvarlaklar; pistte daha kalın. Kıvılcım altın, nitro camgöbeği.
 - Uzun dragda hararet çubuğu camgöbeğinden kırmızıya döner; motor kaynarsa kırmızı yazı çıkar.
-- Toprakta duman yerine kahverengi toz kalkar. Yağmur eğik, ikişer piksellik açık mavi çizgilerdir ve ekranı hafif lacivertler.
+- Toprakta duman yerine kahverengi toz kalkar. Yağmur eğik, ikişer piksellik açık mavi çizgilerdir ve ekranı hafif lacivertler; her damla düştüğü yerde iki karelik sıçrama bırakır, suda ve birikintide halka açar.
+- **Yansıma** ayna gibi durmaz. Suya düşen görüntü satır satır tam piksel kayar, akıntıyla kopar, kıyıdan uzaklaştıkça silinir (`assets/shaders/ripple.gdshader`). Kişi, bina, ağaç, lamba, eşya ve araç yansır. Gece lamba, tabela ve far ışığı suda titreyen dikey iz bırakır.
+- **Arkası görünme:** oyuncu bina, ağaç ya da büyük eşyanın arkasında kalınca yalnızca çevresi yuvarlak açılır. Kenarı yumuşak geçer ama piksel ızgarasına oturur (`see_through.gdshader`). Yumuşak geçişe yalnızca burada ve ışıkta izin vardır.
 - Işık halkası yalnızca lamba, far, neon ve ekranda. Ekran sarsıntısı kısa olur ve ayardan azaltılabilir.
 - **Sürüş hissi:** vites geçişinde kamera gidiş yönünde küçük bir itme alır, nitro açılınca daha güçlü bir itme ve ince titreşim, driftte kaymayla artan hafif titreşim olur. Hiçbiri yolu okumayı zorlaştırmaz.
 - **Final gecesi:** soluk mavi, yavaş akan sis; yol boyunca elinde fener tutan kasabalılar. Seyirci çimende durur, asfalta basmaz. Yol o gece trafiğe kapalıdır. Kazanılan plaket sanayi girişine dikilir (`tools/generate_plaque.gd`).
@@ -141,3 +151,4 @@ Aynı görselde farklı piksel boyu karışmaz. Döndürme yalnızca araçlarda 
 - **2026-12-26:** Hız göstergesi gerçek ölçeğe çekildi. İşletme penceresi, dükkan üstü uyarı simgesi ve yedi yeni mini oyun sahnesi eklendi.
 - **2026-12-26:** Hızlı kurgulu oyun-içi piksel sanat açılış fragmanı (`scripts/ui/intro_player.gd`, logo ortaya vurup sola kayarak menüyü açar) ve oyunun `groundArt` zeminine uyumlu pusulalı/yönlü köşe haritası (`scripts/ui/corner_minimap.gd`) eklendi.
 - **2026-12-26:** Köşe haritasında nehirler durgun mavi çizilir hale getirildi, hız göstergesi kompaktlaştı, hikaye seçenekleri konuşma kutusu içine çerçeveli taşındı, motosiklette üstten sürücü çizimi eklendi, binalardaki bayrak ve "DEDEDEN TORUNA" alt yazısı kaldırıldı.
+- **2026-12-27:** Dünya haritası ve portre çerçeveleri yenilendi. Mobilyaya yan ve arka görünüş, eve yatak odası ve 20 yeni eşya, giyime mont, eldiven, atkı ve yarış parçaları, piste yarış giyim mağazası eklendi. Su ve birikinti yansımaları, yağmur, arkası görünme, gamepad simgeleri ve Geri düğmesi kuralları yazıldı.

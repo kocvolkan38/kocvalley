@@ -13,10 +13,20 @@ Oyunun nasıl çizildiği, sürüldüğü ve hızlı tutulduğu.
 ## 2. Dünyanın çizimi
 
 - Dünya düğümlerden değil, tek bir çizim listesinden oluşur (`world_stage.gd`). Her karede görünen nesneler toplanır, ayak hizasına (y) göre sıralanır ve çizilir.
-- Dört katman vardır: zemin, gölgeler, toplamalı ışık (neon, far, lamba), nesneler.
+- Katmanlar alttan üste: su, suya düşen görüntüler, zemin, birikintiler, gölgeler, toplamalı ışık (neon, far, lamba), nesneler, oyuncunun önündekiler, efektler (parçacık, yağmur, yazı).
+- Liste karede bir kez hazırlanır (`_collect_items`); çizim, yansıma ve arkası görünme aynı listeyi kullanır.
 - Bölge zeminleri önceden pişirilmiş büyük resimlerdir. Bitki ve ağaç örtüsü mevsime göre değişir.
 - Ekran dışındaki nesneler listeye hiç girmez.
 - İç mekanlar aynı listeyi kullanır; eşya yerleşimi `room_view.gd` dosyasındadır.
+
+**Yansıma** (`world_mirror.gd`, `ripple.gdshader`)
+
+- Pişmiş zeminde suyun yeri saydamdır. Su ve ters çizilen görüntüler zeminin altına konur; kıyı biçimini zemin keser.
+- Birikintiler çocuklarını kendi biçimine kırpan bir katmandadır (`clip_children`); yansımalar o katmanın içinde çizilir. Yerleri bölgenin tohumundan gelir, hep aynı çukurlar dolar.
+- Gölgelendirici her satırı ayrı kaydırır, kayma tam sanat pikselidir. Kıyıda duranın görüntüsü suyun başladığı yerden iner.
+- Gece ışık izleri karanlık örtüsünün üstüne satır satır çizilir ve birikintinin dolu aralığına kırpılır.
+
+**Arkası görünme** (`see_through.gdshader`): oyuncunun gövdesindeki altı noktadan en az ikisi önündeki eşyanın dolu pikseline denk gelirse, öndeki katman oyuncunun çevresinde saydamlaşır.
 
 ## 3. Çarpışma
 
@@ -28,7 +38,7 @@ Oyunun nasıl çizildiği, sürüldüğü ve hızlı tutulduğu.
 - Hız, aracın burnuna göre ileri ve yana olmak üzere ikiye ayrılır. Yana kayma tutunmayla söner. El freni ve toprak tutunmayı azaltır; drift buradan doğar.
 - Hız arttıkça dönüş yarıçapı büyür, bu yüzden viraj öncesi fren gerekir.
 - Oyuncu ve rakipler aynı `CarPhysics.step` işlevini çağırır.
-- Şanzıman hız oranından vites seçer, geçişte gücü keser. İbre motor devrini gösterir.
+- Şanzıman hız oranından vites seçer, geçişte gücü keser. Her vites farklı bir devire düşer ve motor sesi vitese göre değişir. İbre motor devrini gösterir.
 - Kamera vites ve nitroda kısa bir itme alır, driftte hafifçe titrer.
 - Göstergedeki hız fizikten ayrıdır: `CarPhysics.kmh(piksel, yer)` görüntüdeki ölçeğe çevirir. Sayı saniyede yaklaşık 12 kez yazılır, titremez.
 
@@ -51,6 +61,8 @@ Oyunun nasıl çizildiği, sürüldüğü ve hızlı tutulduğu.
 - Bütün pencereler `UiKit` parçalarıyla kurulur. Paneller dokuz dilimli piksel resimlerdir.
 - Ekran parçaları ayrı dosyalardadır (`league_board.gd`, `business_board.gd` gibi); `hud.gd` onları açar ve kapatır.
 - Oyuncu yürürken göstergeler çekilir, durunca döner.
+- Açılan pencereler bir geri yığınında tutulur; Geri düğmesi bir öncekine döner.
+- Tuşlar `binds.gd` içinde tanımlanır, cihaza kaydedilir ve `InputMap` buradan kurulur. En son kullanılan alet (klavye, Xbox, PlayStation) işaretlerin görünüşünü belirler. Menülerde gamepad ile gezinme `pad_nav.gd` dosyasındadır.
 - Etkileşim işaretleri nesnenin üstünde belirir. Yakında birden çok nesne varsa en yakını seçilir.
 
 ## 8. Hikaye üretimi

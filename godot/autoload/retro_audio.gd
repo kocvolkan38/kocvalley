@@ -220,7 +220,7 @@ func _fill_audio_buffer() -> void:
 	var frames_avail: int = _playback.get_frames_available()
 	if frames_avail <= 64: return
 	var count: int = mini(frames_avail, 512)
-	if muted or (_active_count <= 0 and _eng_vol <= 0.001 and _horn_vol <= 0.001):
+	if muted or (_active_count <= 0 and _eng_vol <= 0.001 and _horn_vol <= 0.001 and _rain_vol <= 0.001):
 		var silent := PackedVector2Array()
 		silent.resize(count)
 		silent.fill(Vector2.ZERO)
@@ -271,8 +271,22 @@ func _fill_audio_buffer() -> void:
 
 	if _eng_vol > 0.001: _mix_engine(buf, count, dt)
 	if _horn_vol > 0.001: _mix_horn(buf, count, dt)
+	if _rain_vol > 0.001: _mix_rain(buf, count)
 	_active_count = any_left
 	_playback.push_buffer(buf)
+
+## Yağmur: süzülmüş hışırtı ve arada tek tek damlalar. İçeride boğuk gelir.
+var _rain_vol: float = 0.0
+var _rain_open: float = 0.3
+var _rain_lp: float = 0.0
+var _rain_drop: float = 0.0
+func _mix_rain(buf: PackedVector2Array, count: int) -> void:
+	for i in range(count):
+		_rain_lp += (randf_range(-1.0, 1.0) - _rain_lp) * _rain_open
+		if randf() < 0.0011: _rain_drop = randf_range(0.5, 1.0)
+		_rain_drop *= 0.985
+		var nv: float = clampf(buf[i].x + (_rain_lp * 0.8 + randf_range(-1.0, 1.0) * _rain_drop * _rain_open) * _rain_vol, -0.82, 0.82)
+		buf[i] = Vector2(nv, nv)
 
 ## Motor sesi: devirle incelir, gazda açılır. Her vitesin tınısı ayrıdır: altta boğuk ve tok, üstte dolgun ve ince.
 ## Her sürüş karesinde çağrılır.
@@ -323,6 +337,9 @@ func tone(freq: float, dur: float, wave: String = "square", vol: float = 0.14, d
 	_active_count += 1
 
 func update_ambient(scene_id: String, is_night: bool, dt: float, is_racing: bool = false) -> void:
+	var outside: bool = bool(Catalog.get_scene(scene_id).get("isExterior", false))
+	var rain: float = 0.0 if scene_id == DesertMile.SCENE else Weather.rain()
+	_rain_vol = move_toward(_rain_vol, rain * (0.085 if outside else 0.055), dt * 0.05); _rain_open = 0.42 if outside else 0.10
 	if muted: return
 	var season: String = str(GameState.s.get("season", "spring"))
 	var target_track: String = "street_race" if is_racing else ""

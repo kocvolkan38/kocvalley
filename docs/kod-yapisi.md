@@ -25,6 +25,7 @@ WorldStage  -- eylem sinyali -->  GameHUD  -->  mini oyun, telefon, pencereler
 ```
 Main
 ├── WorldStage (Node2D)      dünya, trafik, kasabalılar, yarış görüntüsü
+│   ├── WorldMirror katmanları   su, birikinti, yansıma
 │   └── Player (Node2D)      yürüme ve sürüş
 │       └── Camera2D
 └── HUD (CanvasLayer)        göstergeler, pencereler, telefon, mini oyun, hikaye sahnesi, açılış jeneriği
@@ -82,6 +83,9 @@ Main
 | Yeni tamir işi | `catalog.json` SERVICES'e ekle, `MiniGames.JOBS` listesine oyununu yaz |
 | Yeni mini oyun | `MiniScene`'den sınıf türet, `MiniGames.make` içine ekle, çizimini `generate_minigame_art.gd` ile üret |
 | Yeni işletme türü | `catalog.json` BUSINESS_TYPE_INFO ve `Business.KINDS` |
+| Yeni ev eşyası | `catalog.json` HOME_ITEMS (`room`, `sprite`), `scenes.json` home_interior `props` (varsayılan yeri), çizimi `generate_room_props.gd` ve yan görünüşü `generate_room_sides.gd` |
+| Yeni kıyafet | `catalog.json` CLOTHES_CATALOG (`slot`, `cat`, yarış mağazasınınsa `race`), çizimi `person_art.gd` |
+| Yeni tuş | `Binds.ACTIONS` |
 | Yeni araba | `catalog.json` CAR_MODELS, çizimi `generate_cars.gd` |
 | Yeni pencere | `GameHUD` içinde aç, içini ayrı bir `*_board.gd` dosyasında kur |
 | Yeni hikaye sahnesi | `diyalog.md`, sonra `build_story.gd` |

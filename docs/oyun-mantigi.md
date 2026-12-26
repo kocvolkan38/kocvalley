@@ -14,10 +14,15 @@ tamir ve ticaret  ->  para ve ustalık  ->  alet, araba, işletme
 
 ## 2. Zaman, enerji ve gün sonu
 
-- Gerçek 1 saniye oyunda 1,6 dakikadır. Gün 07:00'de başlar, 02:00'de oyuncu bayılır ve evde uyanır.
+- Gerçek 1 saniye oyunda 1,6 dakikadır. Gün 07:00'de başlar. Gün kendiliğinden bitmez: oyuncu yatınca, gece bayılınca ya da sabahı edince biter ve sebebi ekranda yazar.
 - Menü, mini oyun ve yarış sırasında saat durur.
 - Mevsim 14 gündür. Sıra: ilkbahar, yaz, sonbahar, kış. Yıl ilkbaharda artar.
 - Tamir, hurda sökme ve mesai enerji ister. Yemek enerji ve tokluk verir, uyku enerjiyi doldurur.
+- **Enerji ve tokluk** %25 ve %10'a düşünce uyarı çıkar. Sıfıra inince 30 saniye tanınır; bu sürede yenip içilmez ya da uyunmazsa oyuncu bayılır. Gece yarısından sonra enerji kendiliğinden erir.
+- **Bayılma:** 21:00'den önceyse rastgele birkaç saat geçer, dükkan ve işletmeler bundan zarar görür. 21:00'den sonraysa ertesi sabah uyanılır, bir şey kaybedilmez.
+- **Dükkanlar 21:00'de kapanır.** Ev, garaj, kendi dükkanın ve benzinlik açık kalır. Akşam yaya ve trafik azalır.
+- **Hava:** her günün havası tarihinden hesaplanır. Yağmur ihtimali ilkbaharda %42, yazın %14, sonbaharda %50, kışın %22'dir. Yağmurda trafik yavaşlar, yolda birikinti oluşur; çöle yağmaz.
+- **Çay ocağı:** çay ve simit satılır, ikisi de enerji ve tokluk verir. 21:00'de kapanır.
 - Gün kapanınca (`Sim.sleep_and_advance_day`) sırayla şunlar olur: kira ve çırak ücreti düşülür, işletmelerin hesabı yapılır, gün sonu raporu hazırlanır, tarih ilerler, kargo gelir, satılık araçlara teklif çıkar, gece yarışı ve piyasa yenilenir, oyun kaydedilir.
 
 ## 3. Tamir dükkanı
@@ -128,7 +133,16 @@ Drag şeritleri ekranda kısaltılmış uzun yollar olduğu için çarpanları b
 - Doğan SLX altı aşamada toplanır.
 - Kasabalılara hediye verilir, balık tutulur, hurdalıktan parça sökülür, araba alınıp satılır.
 
-## 9. Tuşlar
+## 9. Ev ve kıyafet
+
+- Ev iki bölümdür: salon ve yatak odası. Yatak odasında yatak, gardırop ve boy aynası vardır.
+- 27 ev eşyası satılır (salon, yatak odası, mutfak, eğlence, duvar). Bir kısmı en yüksek enerjiyi artırır; kitaplık ve maket vitrini tecrübe kazandırır.
+- Ev, garaj ve dükkanda eşyalar taşınır ve dört yöne döndürülür. Eşya kapıyı ya da yolu kapatacaksa konmaz. Duvardaki eşya duvarda kalır, dönmez.
+- Satın alınan kıyafet gardıropta bölmesine göre durur ve bedava değiştirilir. Seda Moda günlük, Taban Kundura ayakkabı, pistteki **Pole Yarış Giyim** yalnızca yarış kıyafeti satar.
+
+## 10. Tuşlar
+
+Bütün tuşlar ve gamepad düğmeleri Ayarlar > Kontroller ekranından değiştirilir. Bağlanan gamepad Xbox ya da PlayStation olarak tanınır, ekrandaki işaretler ona göre değişir. Aşağıdakiler varsayılan klavye tuşlarıdır.
 
 | Tuş | Yürürken | Sürerken |
 | --- | --- | --- |
@@ -138,11 +152,11 @@ Drag şeritleri ekranda kısaltılmış uzun yollar olduğu için çarpanları b
 | H | | korna çal |
 | Shift | koş | nitro |
 | P, M | telefon, harita | telefon, harita |
-| B | eşya yerleştir | |
+| B, R | eşya yerleştir, eşyayı döndür | |
 | F5, F11, Esc | kaydet, tam ekran, duraklat | aynı |
 
 Dokunmatik ekranda bunların yerini yön kolu ve düğmeler alır; yerleri ayarlardan değiştirilebilir.
 
-## 10. Kayıt
+## 11. Kayıt
 
 Oyun tek dosyaya yazılır: `user://kocvalley_save_v1.json`. Uyuyunca kendiliğinden, F5 ile elle kaydedilir. Yeni oyunda eski kaydın yedeği `kocvalley_save_v1.onceki.json` adıyla saklanır. Eski kayıtta olmayan alanlar yüklenirken tamamlanır.

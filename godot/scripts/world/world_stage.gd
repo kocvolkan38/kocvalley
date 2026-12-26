@@ -75,6 +75,12 @@ var _cached_active_npcs: Array = []
 var _shadow_layer: Node2D
 var _neon_layer: Node2D
 var _entity_layer: Node2D
+var _front_layer: Node2D       ## oyuncunun önünde kalanlar; onu örtünce çevresinde açılır (see_through.gdshader)
+var _top_layer: Node2D         ## parçacık, ok, yağmur, düzenleme imleci: hiç saydamlaşmaz
+var mirror := WorldMirror.new()
+var draw_items: Array = []     ## bu karede çizilecekler, ayak hizasına göre sıralı
+var _split: int = 0            ## draw_items içinde oyuncudan sonraki ilk sıra
+var _reveal: float = 0.0
 var _car_shadow_tex: Texture2D
 var _neon_pool_tex: Texture2D
 var _neon_rim_tex: Texture2D
@@ -115,6 +121,14 @@ func _ready() -> void:
 	_entity_layer.z_index = 3
 	_entity_layer.draw.connect(_draw_entities)
 	add_child(_entity_layer)
+	_front_layer = Node2D.new(); _front_layer.z_index = 3
+	var see := ShaderMaterial.new(); see.shader = load("res://assets/shaders/see_through.gdshader"); _front_layer.material = see
+	_front_layer.draw.connect(func() -> void: _draw_items(_front_layer, _split, draw_items.size()))
+	add_child(_front_layer)
+	_top_layer = Node2D.new(); _top_layer.z_index = 3
+	_top_layer.draw.connect(_draw_top)
+	add_child(_top_layer)
+	mirror.setup(self)
 
 	race_session = RaceSession.new()
 	race_session.name = "RaceSession"
@@ -178,15 +192,19 @@ func load_scene(scene_id: String, spawn_pos: Vector2) -> void:
 	var rows: int = int(scene_def.get("height", 15))
 	player.set_camera_limits(cols, rows, RoomView.is_room(scene_def))
 	_bake_static_ground()
+	mirror.load_scene(scene_def)
 	_init_living_world()
 	Sim.check_milestones()
 	_redraw_all()
 
 func _redraw_all() -> void:
+	_collect_items()
+	_update_reveal()
+	mirror.redraw()
 	queue_redraw()
 	if _shadow_layer: _shadow_layer.queue_redraw()
 	if _neon_layer: _neon_layer.queue_redraw()
-	if _entity_layer: _entity_layer.queue_redraw()
+	for n in [_entity_layer, _front_layer, _top_layer]: if n: n.queue_redraw()
 
 ## Çölde mevsim yoktur: hep yaz görünür.
 func _look_season() -> String: return "summer" if str(scene_def.get("climate", "")) == "desert" else str(GameState.s.get("season", "spring"))
@@ -442,7 +460,17 @@ func _hit_test(out: Dictionary, pos: Vector2, rad: float, cpos: Vector2, cang: f
 	out["push"] += hit["normal"] * (float(hit["depth"]) + 0.8)
 	out["normal"] = hit["normal"]
 
+## Birikintiden geçen araç su sıçratır.
+func _splash(at: Vector2, ang: float) -> void:
+	if randf() > 0.55 or not mirror.wet_at(at): return
+	for side in [-1.0, 1.0]:
+		var v := Vector2(randf_range(-30, 10), side * randf_range(40, 90)).rotated(ang)
+		world_particles.append({"x": at.x + v.x * 0.22, "y": at.y + v.y * 0.22, "vx": v.x, "vy": v.y - 26.0, "size": randf_range(3.0, 6.0), "color": Color(0.80, 0.92, 1.0, 0.8), "life": 0.34, "maxLife": 0.34})
+
 func _update_living_world(delta: float) -> void:
+	if not mirror._seen.is_empty():
+		if str(GameState.s.get("drivingVehicleUid", "")) != "" and player.velocity.length() > 60.0: _splash(player.world_pos, float(GameState.s.get("vehicleAngle", 0.0)))
+		for car in traffic_cars: if float(car["speed"]) > 40.0: _splash(Vector2(car["x"], car["y"]), float(car["angle"]))
 	if not _road_closed: traffic.step(delta)
 
 	var sroutes: Array = scene_def.get("sidewalkRoutes", [])
@@ -879,7 +907,6 @@ func _draw() -> void:
 	for batch in _baked_ground_batches:
 		draw_mesh(batch["mesh"], batch["tex"])
 	if _ground_art:
-		_draw_soft_water(cam_center)
 		var pad: float = -RoomView.PAD if RoomView.is_room(scene_def) else 0.0
 		for layer in [_ground_veg, _ground_art, _ground_over]:
 			if layer: draw_texture_rect(layer, Rect2(pad, pad, layer.get_width() * 2.0, layer.get_height() * 2.0), false)
@@ -938,11 +965,11 @@ func _draw() -> void:
 		draw_rect(Rect2(float(iz["x"]) * T, float(iz["y"]) * T, float(iz["w"]) * T, float(iz["h"]) * T), Color(0.95, 0.85, 0.35, 0.14))
 
 ## Pişmiş zeminin altındaki su: kıyı biçimini zemin verir, burada yalnızca yüzey ve akıntı çizilir.
-func _draw_soft_water(cam: Vector2) -> void:
+func _draw_soft_water(ci: CanvasItem, cam: Vector2) -> void:
 	for wt in _water_cache:
 		var r: Rect2 = wt["rect"]
 		if absf(r.position.x - cam.x) > 880.0 or absf(r.position.y - cam.y) > 560.0: continue
-		draw_rect(r, Color("#2b7ba3"))
+		ci.draw_rect(r, Color("#2b7ba3"))
 	for wt in _water_cache:
 		var r: Rect2 = wt["rect"]
 		if absf(r.position.x - cam.x) > 880.0 or absf(r.position.y - cam.y) > 560.0: continue
@@ -954,8 +981,9 @@ func _draw_soft_water(cam: Vector2) -> void:
 			var len_px: float = snappedf(6.0 + a * (10.0 + float(seed_v % 9)), 2.0)
 			var px: float = r.position.x + snappedf(float((seed_v * 7) % 32) + ph * 22.0, 2.0)
 			var py: float = r.position.y + float(((seed_v * 5) % 14) * 2 + k * 2)
-			if (seed_v + k) % 3 == 0: draw_rect(Rect2(px, py, len_px * 1.6, 4.0), Color(0.10, 0.36, 0.52, 0.30 * a))
-			else: draw_rect(Rect2(px, py, len_px, 2.0), Color(0.74, 0.93, 0.98, 0.42 * a))
+			if (seed_v + k) % 3 == 0: ci.draw_rect(Rect2(px, py, len_px * 1.6, 4.0), Color(0.10, 0.36, 0.52, 0.30 * a))
+			else: ci.draw_rect(Rect2(px, py, len_px, 2.0), Color(0.74, 0.93, 0.98, 0.42 * a))
+		mirror.water_rings(ci, r, tx, ty)
 
 ## Etkileşim alanı: yaklaşınca beliren dört köşe işareti (zemini boyamaz).
 func _draw_corner_marks(r: Rect2, near: Vector2) -> void:
@@ -996,6 +1024,7 @@ func _draw_shadows_and_neon_spill() -> void:
 	var sid: String = str(scene_def.get("id", ""))
 	var is_ext: bool = bool(scene_def.get("isExterior", false))
 
+	if is_ext and mirror.wet() > 0.02: _shadow_layer.draw_rect(Rect2(player.world_pos - Vector2(1000, 640), Vector2(2000, 1280)), Color(0.09, 0.13, 0.24, 0.15 * mirror.wet()))
 	# Player active car contact shadow + saturated neon floor spill
 	var av: Dictionary = GameState.get_active_vehicle()
 	if not av.is_empty():
@@ -1122,6 +1151,7 @@ func draw_night_glow(ci: CanvasItem) -> void:
 		_glow(ci, pole + Vector2(38, 26), Vector2(76, 46), Color(1.0, 0.76, 0.40, 0.28))
 		_glow(ci, head, Vector2(26, 22), Color(1.0, 0.84, 0.55, 0.70))
 		ci.draw_rect(Rect2(head - Vector2(7, 2), Vector2(14, 4)), Color(1.0, 0.92, 0.70, 0.8))
+		mirror.streak(ci, head, pole.y + 30.0, 13.0, Color(1.0, 0.72, 0.36, 0.50))
 	for li in scene_def.get("lights", []):
 		var at := Vector2(float(li["x"]), float(li["y"])) * T
 		if absf(at.x - cam.x) > 660.0 or absf(at.y - cam.y) > 500.0: continue
@@ -1138,6 +1168,7 @@ func draw_night_glow(ci: CanvasItem) -> void:
 		var neon: bool = look[1].has("glow") or look[1]["trade"] in ["neon", "turbo", "vinyl"]
 		_glow(ci, mid, sr.size * Vector2(0.85, 1.4), Color(Color(shine), 0.55 if neon else 0.30))
 		ci.draw_texture_rect(stex, sr, false, Color(1, 1, 1, 0.75 if neon else 0.55))
+		mirror.streak(ci, mid, (float(b["y"]) + float(b["h"])) * T + 2.0, sr.size.x * 0.34, Color(Color(shine), 0.50 if neon else 0.30))
 	var beams: Array = []
 	var av: Dictionary = GameState.get_active_vehicle()
 	if not av.is_empty():
@@ -1145,6 +1176,10 @@ func draw_night_glow(ci: CanvasItem) -> void:
 		beams.append([player.world_pos, float(GameState.s.get("vehicleAngle", 0.0)), 230.0, Color(0.55, 0.82, 1.0, 0.58) if xenon else Color(1.0, 0.84, 0.52, 0.52)])
 	for c in _race_cars(): beams.append([c.pos, c.ang, 190.0, Color(1.0, 0.84, 0.52, 0.40)])
 	for car in traffic_cars: beams.append([Vector2(float(car["x"]), float(car["y"])), float(car["angle"]), 180.0, Color(1.0, 0.84, 0.52, 0.40)])
+	if not mirror._seen.is_empty(): # farlar ve stoplar birikintide uzar
+		for b in beams:
+			for q in [[31.0, Color(1.0, 0.90, 0.66, 0.60)], [-33.0, Color(1.0, 0.16, 0.10, 0.62)]]:
+				for side in [-11.0, 11.0]: var lamp: Vector2 = b[0] + Vector2(q[0], side).rotated(b[1]); mirror.streak(ci, lamp, lamp.y + 8.0, 6.0, q[1])
 	for b in beams:
 		ci.draw_set_transform_matrix(view * Transform2D(b[1], b[0]))
 		var reach: float = b[2]
@@ -1286,12 +1321,12 @@ func _sign_rect(b: Dictionary, look: Array, tex: Texture2D) -> Rect2:
 	var k: float = SIGN_Y.get(look[0], 0.31)
 	return Rect2((Vector2((float(b["x"]) + float(b["w"]) * 0.5) * T, float(b["y"]) * T - 24.0 + (float(b["h"]) * T + 26.0) * k) - sz * 0.5).round(), sz)
 
-func _draw_entities() -> void:
-	if scene_def.is_empty() or GameState.s.is_empty(): return
-	var ci: CanvasItem = _entity_layer
+## Karede görünen her şeyi ayak hizasına göre sıralar. Çizim, yansıma ve saydamlık aynı listeyi kullanır.
+func _collect_items() -> void:
+	draw_items = []; _split = 0
+	if scene_def.is_empty() or GameState.s.is_empty() or not player: return
 	var season: String = _look_season()
 	var is_ext: bool = bool(scene_def.get("isExterior", false))
-	var night: bool = GameState.is_night()
 	var sid: String = str(scene_def.get("id", ""))
 	var cam_center: Vector2 = player.world_pos
 
@@ -1363,8 +1398,97 @@ func _draw_entities() -> void:
 		for c in _race_cars(): draw_list.append({"y": c.pos.y + 14.0, "type": "race_car", "car": c})
 
 	draw_list.sort_custom(func(a, b): return float(a["y"]) < float(b["y"]))
+	draw_items = draw_list; _split = draw_list.size()
+	for i in range(draw_list.size()): if draw_list[i]["type"] == "player": _split = i + 1; break
 
-	for item in draw_list:
+# --- Oyuncunun önü ------------------------------------------------------------
+const BODY := [Vector2(0, -38), Vector2(-8, -26), Vector2(8, -26), Vector2(0, -18), Vector2(-6, -6), Vector2(6, -6)]
+var _pixels: Dictionary = {}   ## doku -> resmi (yalnız oyuncuyu örten eşyalar için okunur)
+
+## Oyuncunun en az iki noktası önündeki bir eşyanın dolu pikseline denk geliyorsa çevresi açılır.
+func _update_reveal() -> void:
+	if not _front_layer or not player: return
+	var car: bool = not GameState.s.is_empty() and str(GameState.s.get("drivingVehicleUid", "")) != ""
+	var me: Vector2 = player.world_pos; var hidden := 0
+	for i in range(_split, draw_items.size()):
+		if hidden >= 2: break
+		if not draw_items[i]["type"] in ["building", "prop", "tree", "room_item"]: continue
+		for g in shapes_of(draw_items[i]):
+			if not g[1].grow(30.0).has_point(me): continue
+			for b in BODY: if _covers(g[0], g[1], me + (b * Vector2(2.6, 0.5) + Vector2(0, 8) if car else b), g.size() > 3 and g[3]): hidden += 1
+	_reveal = move_toward(_reveal, 1.0 if hidden >= 2 else 0.0, get_process_delta_time() * 5.0)
+	var m: ShaderMaterial = _front_layer.material
+	m.set_shader_parameter("centre", me + (Vector2.ZERO if car else Vector2(0, -20))); m.set_shader_parameter("amount", _reveal)
+	m.set_shader_parameter("inner", 40.0 if car else 22.0); m.set_shader_parameter("outer", 104.0 if car else 72.0)
+
+func _covers(tex: Texture2D, r: Rect2, p: Vector2, flip: bool) -> bool:
+	if not r.has_point(p): return false
+	if not _pixels.has(tex):
+		var im := tex.get_image()
+		if im and im.is_compressed(): im.decompress()
+		_pixels[tex] = im
+	var img: Image = _pixels[tex]
+	if img == null: return false
+	var uv := (p - r.position) / r.size
+	if flip: uv.x = 1.0 - uv.x
+	return img.get_pixel(clampi(int(uv.x * img.get_width()), 0, img.get_width() - 1), clampi(int(uv.y * img.get_height()), 0, img.get_height() - 1)).a > 0.5
+
+## Dik duran bir eşyanın görselleri: [doku, dünyadaki yeri, ayak hizası, aynalı mı]
+func shapes_of(item: Dictionary) -> Array:
+	var tex: Texture2D
+	match item["type"]:
+		"building":
+			var r := Rect2(item["x"] - 8, item["by"] - 24, item["w"] + 16, item["h"] + 26); var look: Array = _building_look(item["b"]); tex = Catalog.get_sprite(look[0])
+			if tex == null: return []
+			var out: Array = [[tex, r, r.end.y]]
+			if not look[1].is_empty(): var stex: Texture2D = SignPainter.building(look[1], int((item["w"] - 6.0) / 2.0)); out.append([stex, _sign_rect(item["b"], look, stex), r.end.y])
+			return out
+		"prop":
+			tex = Catalog.get_sprite(item["sprite"]); var r := Rect2(item["x"], item["py"], item["w"], item["h"])
+			return [] if tex == null else [[tex, r, r.end.y - 2.0]]
+		"room_item":
+			var it: Dictionary = item["it"]; tex = room._tex(it)
+			return [] if tex == null or it.has("flat") or it.has("wall") else [[tex, room.rect(it), room.rect(it).end.y, it.get("flip", false)]]
+		"tree":
+			tex = Catalog.get_sprite(item["sprite"]); var r := Rect2(float(item["x"]) - 32.0, float(item["ty"]) - 88.0, 96, 128)
+			return [] if tex == null else [[tex, r, r.position.y + 122.0]]
+		"lamp":
+			tex = Catalog.get_sprite(str(scene_def.get("lampArt", "prop_lamp")))
+			return [] if tex == null or _ground_art == null else [[tex, Rect2(item["x"] + 5, item["ly"] - 68, 48, 100), item["ly"] + 30.0]]
+		"player": return [] if str(GameState.s.get("drivingVehicleUid", "")) != "" else _person(PersonArt.player_look(), player.world_pos, str(GameState.s.get("playerDir", "s")), int(player.walk_anim) if player.is_moving else int(player.idle_anim), player.is_moving)
+		"npc": return _person(PersonArt.look_of(item["npc"]), Vector2(item["x"], item["ny"]), str(item["rt"]["dir"]), int(item["rt"]["phase"]), bool(item["rt"]["moving"]))
+		"ped": return _person(item["ped"]["look"], Vector2(item["ped"]["x"], item["ped"]["y"]), str(item["ped"]["dir"]), int(item["ped"]["walkPhase"]), true)
+		"fan": return _person(PersonArt.passerby(item["n"]), item["at"], item["dir"], 0, false)
+		"pet", "leash":
+			var pet: Dictionary = item["pet"] if item["type"] == "pet" else item["ped"]["dog"]
+			if float(pet.get("z", 0.0)) > 60.0: return []
+			tex = PetArt.tex(str(pet["kind"]), str(pet["coat"]), str(pet.get("mark", "")), str(pet["dir"]) == "left", int(pet["phase"]), str(pet["pose"]) if str(pet.get("pose", "")) != "" else ("sit" if float(pet["sit"]) > 0.0 else "walk"))
+			return [[tex, Rect2((Vector2(pet["x"], float(pet["y"]) - float(pet.get("z", 0.0))) - PetArt.FOOT).round(), PetArt.DRAW), float(pet["y"])]]
+	return []
+
+func _person(look: Dictionary, at: Vector2, dir: String, frame: int, moving: bool) -> Array:
+	return [[PersonArt.tex(look, dir, frame, moving), Rect2((at + Vector2(0, 4) - PersonArt.FOOT).round(), PersonArt.DRAW), at.y + 6.0]]
+
+## Üstten görünen araç: [doku, orta nokta, açı, ölçü]; araç değilse boş.
+func car_shape(item: Dictionary) -> Array:
+	const S := Vector2(80, 48)
+	match item["type"]:
+		"player":
+			var v: Dictionary = GameState.get_active_vehicle()
+			if v.is_empty(): return []
+			return [PixelArt.vehicle_tex(v), player.world_pos, float(GameState.s.get("vehicleAngle", 0.0)), Vector2(v["size"][0], v["size"][1]) if v.has("guest") else S]
+		"vehicle": return [PixelArt.vehicle_tex(item["v"]), Vector2(item["x"], item["vy"]), 0.0, S]
+		"traffic": return [PixelArt.paint(str(item["car"].get("sprite", "v_taxi")), str(item["car"].get("color", ""))), Vector2(item["car"]["x"], item["car"]["y"]), float(item["car"]["angle"]), S]
+		"race_car": return [PixelArt.paint(item["car"].sprite, item["car"].paint), item["car"].pos, item["car"].ang, item["car"].size]
+	return []
+
+func _draw_entities() -> void: _draw_items(_entity_layer, 0, _split)
+
+func _draw_items(ci: CanvasItem, from: int, to: int) -> void:
+	if scene_def.is_empty() or GameState.s.is_empty(): return
+	var sid: String = str(scene_def.get("id", ""))
+	for i in range(from, mini(to, draw_items.size())):
+		var item: Dictionary = draw_items[i]
 		match item["type"]:
 			"building":
 				var x: float = item["x"]; var y: float = item["by"]; var bw: float = item["w"]; var bh: float = item["h"]
@@ -1474,7 +1598,11 @@ func _draw_entities() -> void:
 			"pet":
 				PetArt.draw(ci, item["pet"])
 
-	# Enterable door arrows + Night race cars/checkpoints + particles + popups
+## Kapı okları, parçacıklar, böcekler, mevsim yaprakları, yağmur, yerleştirme görüntüsü ve yazılar.
+func _draw_top() -> void:
+	if scene_def.is_empty() or GameState.s.is_empty(): return
+	var ci: CanvasItem = _top_layer; var season: String = _look_season(); var night: bool = GameState.is_night()
+	var is_ext: bool = bool(scene_def.get("isExterior", false))
 	if is_ext:
 		var ppos := player.world_pos
 		for pt in scene_def.get("portals", []):
@@ -1511,6 +1639,7 @@ func _draw_entities() -> void:
 		if pcol.a > 0.01:
 			for wp in weather_particles:
 				ci.draw_rect(Rect2(float(wp["x"]), float(wp["y"]), float(wp["size"]), float(wp["size"])), pcol)
+		mirror.draw_rain(ci, player.world_pos)
 
 	if arrange_mode:
 		room.draw_arrange(ci, selected_arrange_id, selected_arrange_rot, arrange_point(), player.world_pos)
