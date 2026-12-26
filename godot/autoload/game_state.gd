@@ -46,10 +46,15 @@ func _process(delta: float) -> void:
 		if int(s["timeMinutes"]) >= Catalog.PASSOUT_MINUTE:
 			Sim.sleep_and_advance_day(false, "dawn")
 
-## Pencere arkadayken saat durur; oyuncu bakmıyorken gün bitmez.
+## Pencere arkadayken saat durur ve Android/masaüstü çıkışında otomatik kaydeder.
 func _notification(what: int) -> void:
-	if what == NOTIFICATION_APPLICATION_FOCUS_OUT: _unfocused = true
-	elif what == NOTIFICATION_APPLICATION_FOCUS_IN: _unfocused = false
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT or what == NOTIFICATION_APPLICATION_PAUSED:
+		_unfocused = true
+		if not s.is_empty(): save_game()
+	elif what == NOTIFICATION_APPLICATION_FOCUS_IN or what == NOTIFICATION_APPLICATION_RESUMED:
+		_unfocused = false
+	elif what == NOTIFICATION_WM_CLOSE_REQUEST:
+		if not s.is_empty(): save_game()
 
 func reset_new_game() -> void:
 	s = {}
@@ -160,6 +165,7 @@ func reset_new_game() -> void:
 		"businesses": create_initial_businesses(),
 		"cargoBoxes": [],
 		"placedPositions": {},
+		"layoutV": 2,
 		"scrapNodes": generate_daily_scrap_nodes(1),
 		"usedParts": [],
 		"junkDealerStock": generate_junk_dealer_stock(1),
@@ -445,6 +451,8 @@ func load_game() -> bool:
 	if typeof(parsed) != TYPE_DICTIONARY or not parsed.has("money"):
 		return false
 	s = parsed
+	if not s.has("placedPositions") or typeof(s["placedPositions"]) != TYPE_DICTIONARY:
+		s["placedPositions"] = {}
 	if str(s.get("drivingVehicleUid", "")) in [MotorGarage.UID, TEST_DRIVE_UID]: s["drivingVehicleUid"] = "" # yarış ortasında kapanmış kayıt
 	# Dükkan adları koddan gelir; eski kayıtta eski ad kalmasın.
 	for def in create_initial_businesses():

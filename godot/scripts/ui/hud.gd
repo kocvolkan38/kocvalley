@@ -79,6 +79,9 @@ var _upd_lbl: Label = null
 var _upd_expected: int = 0
 var _upd_pct: float = 0.0
 var _upd_stage: String = ""
+var _sleep_fade: float = 0.0
+var _sleeping: bool = false
+var _sleep_pending_report: Dictionary = {}
 
 var modal_overlay: ColorRect
 var story_scene: StoryScene
@@ -110,7 +113,7 @@ func _ready() -> void:
 	GameState.state_changed.connect(_refresh_hud)
 	GameState.time_changed.connect(func(_m): _refresh_hud())
 	GameState.notification_pushed.connect(_show_toast)
-	GameState.daily_report_ready.connect(_open_daily_report)
+	GameState.daily_report_ready.connect(_on_daily_report_ready)
 	GameState.fainted.connect(_open_faint_report)
 	RetroAudio.track_changed.connect(func(t): _show_toast(Loc.f("♪ Şimdi çalıyor: %s", [t]), "info"))
 	SceneRouter.scene_loaded.connect(func(_s, _p): _refresh_hud())
@@ -149,15 +152,17 @@ func _rebuild_ui() -> void:
 	_open_settings_modal()
 
 func _process(delta: float) -> void:
-	if story_scene.visible or (intro_player and intro_player.visible): toast_panel.visible = false   # bildirimler sahne/jenerik bitince görünür
+	if story_scene.visible or _sleeping or (intro_player and intro_player.visible): toast_panel.visible = false   # bildirimler sahne/uyku/jenerik bitince görünür
 	elif _toast_timer > 0.0:
 		toast_panel.visible = true
 		_toast_timer -= delta
 		if _toast_timer <= 0.0 and toast_panel:
 			toast_panel.visible = false
 	if fade_rect:
-		fade_rect.color = Color(0.086, 0.058, 0.043, maxf(Juice.fade_alpha, _faint_dark()))
-		fade_rect.visible = fade_rect.color.a > 0.01
+		var a: float = maxf(maxf(Juice.fade_alpha, _faint_dark()), _sleep_fade)
+		fade_rect.color = Color(0.03, 0.02, 0.02, a) if _sleep_fade > 0.01 else Color(0.086, 0.058, 0.043, a)
+		fade_rect.visible = a > 0.01
+		fade_rect.mouse_filter = Control.MOUSE_FILTER_STOP if _sleeping else Control.MOUSE_FILTER_IGNORE
 	# Hangi pencere nasıl açılmış olursa olsun, açıkken saat akmaz
 	if not GameState.time_paused and _window_open(): _set_paused(true)
 	_update_vitals()
@@ -215,6 +220,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		var is_fs := DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN
 		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED if is_fs else DisplayServer.WINDOW_MODE_FULLSCREEN)
 		return
+	if _sleeping: return
 	if intro_player and intro_player.visible: return
 	if title_overlay and title_overlay.visible:
 		if modal_overlay.visible and event.is_action_pressed("ui_cancel"): _go_back()
@@ -247,7 +253,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event.is_action_pressed("pause"): _toggle_pause_menu(true)
 
 func _window_open() -> bool:
-	return modal_overlay.visible or title_overlay.visible or pause_overlay.visible or android_phone.visible or minigame.visible or dialogue_box.visible or story_scene.visible or (intro_player != null and intro_player.visible)
+	return _sleeping or modal_overlay.visible or title_overlay.visible or pause_overlay.visible or android_phone.visible or minigame.visible or dialogue_box.visible or story_scene.visible or (intro_player != null and intro_player.visible)
 
 ## Bayılmaya yakın gözler kararır, sonra yeniden açılır; süre azaldıkça sıklaşır.
 func _faint_dark() -> float:
@@ -2403,8 +2409,37 @@ func _open_underground_hub(tab: String = "dyno") -> void:
 func _open_bed_modal() -> void:
 	_open_modal(Loc.f("Yatak — Saat %s", [GameState.format_time()]), "board", "home")
 	var early: bool = float(GameState.s["timeMinutes"]) < 1080.0
-	_add_row_card("Uyu ve günü bitir", Loc.t("Sabah 07:00’de tam enerjiyle uyanırsın. Bugünün hesabı kapanır.") + ("\n!" + Loc.t("Gün daha yeni başladı sayılır, emin misin?") if early else ""), "Uyu", func(): _close_modal(); Sim.sleep_and_advance_day(false))
+	_add_row_card("Uyu ve günü bitir", Loc.t("Sabah 07:00’de tam enerjiyle uyanırsın. Bugünün hesabı kapanır.") + ("\n!" + Loc.t("Gün daha yeni başladı sayılır, emin misin?") if early else ""), "Uyu", _begin_sleep_transition)
 	_add_row_card("Biraz kestir", Loc.f("Süre: %d dk | Enerji: +%d", [int(Sim.NAP_MINUTES), int(Sim.NAP_ENERGY)]), "Kestir", func(): _close_modal(); Sim.nap())
+
+func _begin_sleep_transition() -> void:
+	if _sleeping: return
+	_sleeping = true
+	_sleep_pending_report.clear()
+	_close_modal()
+	_set_paused(true)
+	var tw_out := create_tween()
+	tw_out.tween_property(self, "_sleep_fade", 1.0, 1.05).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	await tw_out.finished
+	Sim.sleep_and_advance_day(false)
+	_set_paused(true)
+	await get_tree().create_timer(0.45).timeout
+	var tw_in := create_tween()
+	tw_in.tween_property(self, "_sleep_fade", 0.0, 0.95).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	await tw_in.finished
+	_sleeping = false
+	if not _sleep_pending_report.is_empty():
+		var rep := _sleep_pending_report.duplicate(true)
+		_sleep_pending_report.clear()
+		_open_daily_report(rep)
+	else:
+		_set_paused(false)
+
+func _on_daily_report_ready(rep: Dictionary) -> void:
+	if _sleeping:
+		_sleep_pending_report = rep
+		return
+	_open_daily_report(rep)
 
 const END_REASON := {
 	"dawn": ["Sabaha kadar ayaktaydın", "Hiç uyumadan sabahı ettin. Biraz yorgun başlıyorsun."],
@@ -2426,6 +2461,7 @@ func _open_faint_report(rep: Dictionary) -> void:
 func _open_daily_report(rep: Dictionary) -> void:
 	_nav.clear()
 	_open_modal(Loc.f("Gün Sonu — %s %d, Yıl %d", [Catalog.SEASON_INFO[rep["season"]]["name"], int(rep["day"]), int(rep["year"])]), "board", "report")
+	RetroAudio.cash_register()
 	if END_REASON.has(str(rep.get("reason", ""))):
 		var why: Array = END_REASON[rep["reason"]]
 		_add_section(why[0], "alert"); _add_note(why[1])

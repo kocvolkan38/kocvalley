@@ -507,6 +507,15 @@ func play_dyno_rev() -> void:
 
 func click() -> void: tone(540.0, 0.05, "square", 0.09)
 func cash() -> void: tone(880.0, 0.08, "triangle", 0.16, 0.0); tone(1174.0, 0.14, "triangle", 0.18, 0.07)
+## Yazar kasa çekmecesi + zil + bozuk para şıngırtısı (gün sonu parasal özette çalar)
+func cash_register() -> void:
+	tone(180.0, 0.04, "noise", 0.14, 0.00)
+	tone(240.0, 0.05, "square", 0.10, 0.04)
+	tone(1568.0, 0.34, "triangle", 0.22, 0.09)
+	tone(3136.0, 0.26, "sine", 0.15, 0.09)
+	tone(2093.0, 0.14, "triangle", 0.16, 0.16)
+	tone(2637.0, 0.15, "triangle", 0.16, 0.23)
+	tone(3136.0, 0.22, "triangle", 0.18, 0.30)
 func wrench() -> void: tone(320.0, 0.06, "saw", 0.11, 0.0); tone(460.0, 0.07, "square", 0.09, 0.08)
 func level_up() -> void:
 	var notes := [523.0, 659.0, 784.0, 1046.0]

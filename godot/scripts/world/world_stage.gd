@@ -712,7 +712,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		if event.button_index == MOUSE_BUTTON_RIGHT:
 			selected_arrange_id = ""; GameState.notify("Seçim iptal edildi.", "info"); return
 		if event.button_index == MOUSE_BUTTON_LEFT:
-			arrange_click(get_global_mouse_position())
+			arrange_click(get_canvas_transform().affine_inverse() * event.position)
 
 ## Her basışta çeyrek tur: önden, önü sola, arkadan, önü sağa.
 func rotate_selected() -> void:
@@ -732,6 +732,8 @@ func arrange_click(mpos: Vector2) -> void:
 	it = room.turned(it, selected_arrange_rot)
 	var at := room.target(it, mpos); var why := room.problem(it, at, player.world_pos)
 	if why != "": GameState.notify(why, "warn"); return
+	if not GameState.s.has("placedPositions") or typeof(GameState.s["placedPositions"]) != TYPE_DICTIONARY:
+		GameState.s["placedPositions"] = {}
 	GameState.s["placedPositions"][selected_arrange_id] = {"scene": str(scene_def["id"]), "x": at.x / T, "y": at.y / T, "rot": selected_arrange_rot}
 	selected_arrange_id = ""
 	RetroAudio.click(); GameState.notify("Eşya yerleştirildi!", "good")
@@ -753,8 +755,25 @@ func can_arrange() -> bool: return str(scene_def.get("id", "")) in ["home_interi
 func toggle_arrange_mode() -> void:
 	if not can_arrange():
 		GameState.notify("Yerleştirme modu (B) sadece Ev, Garaj veya Dükkan içinde çalışır!", "info"); return
-	arrange_mode = not arrange_mode; selected_arrange_id = ""; arrange_cursor = player.world_pos - Vector2(0, 40)
-	GameState.notify(Loc.f("Yerleştirme Modu AÇIK — Eşyayı seç, %s çevir, %s çık", [Binds.word("rotate_item"), Binds.word("arrange_mode")]) if arrange_mode else "Yerleştirme Modu kapatıldı.", "info")
+	if arrange_mode:
+		# Seçili eşya sadece çevrildiyse (yerleştirilmeden Bitir'e basıldıysa) yeni yönünü koruyup kaydet
+		if selected_arrange_id != "":
+			var cur := room.find(selected_arrange_id)
+			if not cur.is_empty() and int(cur.get("rot", 0)) != selected_arrange_rot:
+				var turned_it := room.turned(cur, selected_arrange_rot)
+				var at := room.clamp_pos(turned_it, cur["pos"])
+				if room.problem(turned_it, at, player.world_pos) == "":
+					if not GameState.s.has("placedPositions") or typeof(GameState.s["placedPositions"]) != TYPE_DICTIONARY:
+						GameState.s["placedPositions"] = {}
+					GameState.s["placedPositions"][selected_arrange_id] = {"scene": str(scene_def["id"]), "x": at.x / T, "y": at.y / T, "rot": selected_arrange_rot}
+					_refresh_room()
+		arrange_mode = false
+		selected_arrange_id = ""
+		GameState.save_game()
+		GameState.notify("Yerleştirme Modu kapatıldı ve kaydedildi.", "info")
+		return
+	arrange_mode = true; selected_arrange_id = ""; arrange_cursor = player.world_pos - Vector2(0, 40)
+	GameState.notify(Loc.f("Yerleştirme Modu AÇIK — Eşyayı seç, %s çevir, %s çık", [Binds.word("rotate_item"), Binds.word("arrange_mode")]), "info")
 
 func _update_living_npcs(delta: float) -> void:
 	for item in _get_active_npcs_in_scene():
