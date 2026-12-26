@@ -352,11 +352,16 @@ func start_test_drive(model_id: String, color_hex: String = "", cond: float = 10
 		"maxSpeed": float(m["maxSpeed"]),
 		"accel": float(m["accel"]),
 		"handling": float(m["handling"]),
+		"purchasePrice": 0,
+		"investedCost": 0,
 		"mods": [],
 		"tunerMods": {},
-		"guest": true,
-		"isTestDrive": true,
-		"size": [80.0, 48.0]
+		"tuning": {},
+		"forSale": false,
+		"askingPrice": 0,
+		"daysListed": 0,
+		"parkedScene": "",
+		"isTestDrive": true
 	}
 	test_drive_timer = TEST_DRIVE_SECONDS
 	s["drivingVehicleUid"] = TEST_DRIVE_UID

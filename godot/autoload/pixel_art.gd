@@ -346,7 +346,7 @@ func vehicle_hex(v: Dictionary) -> String:
 	return "" if bool(v.get("isHeritage", false)) or v.has("guest") or v.get("color", "") == null else str(v.get("color", ""))
 
 func vehicle_tex(v: Dictionary, side: bool = false) -> Texture2D:
-	var n: String = str(v["sprite"]) if v.has("guest") else get_vehicle_sprite_name(str(v["category"]), str(v["modelId"]), int(v.get("heritageStage", -1)))
+	var n: String = str(v["sprite"]) if (v.has("guest") and v.has("sprite")) else get_vehicle_sprite_name(str(v.get("category", "sedan")), str(v.get("modelId", "")), int(v.get("heritageStage", -1)))
 	return paint(side_of(n) if side else n, vehicle_hex(v))
 
 func dir8_from_vec(v: Vector2) -> String:
