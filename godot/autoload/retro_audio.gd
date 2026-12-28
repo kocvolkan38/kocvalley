@@ -190,9 +190,10 @@ func _ready() -> void:
 	_v_vol.resize(MAX_VOICES); _v_vol.fill(0.0)
 	_v_delay.resize(MAX_VOICES); _v_delay.fill(0.0)
 	_player = AudioStreamPlayer.new()
+	_player.playback_type = AudioServer.PLAYBACK_TYPE_STREAM
 	var gen := AudioStreamGenerator.new()
 	gen.mix_rate = MIX_RATE
-	gen.buffer_length = 0.14
+	gen.buffer_length = 0.22 if OS.has_feature("web") else 0.14
 	_player.stream = gen
 	_player.volume_db = -6.0
 	add_child(_player)

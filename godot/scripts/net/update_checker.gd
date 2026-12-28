@@ -133,7 +133,7 @@ static func start_download(host: Node, info: Dictionary, on_stage: Callable, on_
 		return null
 
 	var req := HTTPRequest.new()
-	req.use_threads = true
+	req.use_threads = not OS.has_feature("web")
 	req.download_file = TMP_PATH
 	req.max_redirects = 8
 	req.timeout = 0.0

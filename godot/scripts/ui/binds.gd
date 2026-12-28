@@ -111,7 +111,7 @@ static func steer() -> float:
 static func key_name(code: int) -> String:
 	if code <= 0: return "-"
 	if NAMES.has(code): return Loc.t(NAMES[code])
-	var real: int = DisplayServer.keyboard_get_keycode_from_physical(code as Key) if DisplayServer.get_name() != "headless" else code
+	var real: int = DisplayServer.keyboard_get_keycode_from_physical(code as Key) if DisplayServer.get_name() != "headless" and not OS.has_feature("web") else code
 	return OS.get_keycode_string(real as Key).to_upper()
 
 static func pad_icon(code: int) -> String:

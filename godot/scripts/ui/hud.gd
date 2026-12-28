@@ -684,6 +684,7 @@ func _build_pause_menu(root: Control) -> void:
 		["title", "home", "Ana Menü", "cream", func(): GameState.save_game(); _toggle_pause_menu(false); _show_title()],
 		["quit", "exit", "Kaydet ve Çık", "red", func(): GameState.save_game(); get_tree().quit()]
 	]:
+		if it[0] == "quit" and OS.has_feature("web"): continue
 		var b := UiKit.button(it[2], it[3], it[4], it[1])
 		b.custom_minimum_size = Vector2(0, 48)
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
@@ -788,6 +789,7 @@ func _build_title_screen(root: Control) -> void:
 	var ctrl_btn := UiKit.button("Kontroller", "cream", func(): _from_title = true; _open_controls_modal(), "gamepad")
 	var intro_btn := UiKit.button("Jeneriği İzle", "cream", func(): if intro_player: _start_intro_playback(), "right")
 	var quit_btn := UiKit.button("Çıkış", "red", func(): get_tree().quit(), "exit")
+	if OS.has_feature("web"): quit_btn.visible = false
 	for b in [new_btn, set_btn, ctrl_btn, intro_btn, quit_btn]:
 		b.custom_minimum_size = Vector2(0, 46)
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
@@ -1790,6 +1792,21 @@ func _open_settings_modal() -> void:
 	_add_choice("Duvar kağıdı", "paint", [["sunset", "Gün batımı"], ["neon", "Neon gece"], ["forest", "Orman"], ["cyber", "Buz mavisi"], ["wood", "Ahşap"], ["dark", "Koyu"]], str(GameState.s.get("phoneWallpaper", "sunset")), func(id): GameState.s["phoneWallpaper"] = id; _open_settings_modal())
 	_add_section("Güncelleme", "globe")
 	var cur_v: String = UpdateChecker.current_version()
+	if OS.has_feature("web"):
+		_add_row_card(
+			Loc.f("KoçVadisi Web — v%s", [cur_v]),
+			"Tarayıcı sürümü sayfa yenilendiğinde otomatik olarak en güncel sürüme geçer. Kayıtlar tarayıcıda saklanır.",
+			"Kaydı İndir",
+			func():
+				GameState.save_game()
+				JavaScriptBridge.download_buffer(JSON.stringify(GameState.s).to_utf8_buffer(), "kocvalley_save.json", "application/json")
+				GameState.notify("Kayıt dosyası indirildi!", "good"),
+			false,
+			"Güncelleme Notları",
+			func(): UpdateChecker.open_release_notes(UpdateChecker.release_notes_url()),
+			UiKit.icon_tex("globe")
+		)
+		return
 	var u_sub: String = Loc.f("Mevcut sürüm: v%s • GitHub üzerinden yeni sürüm denetlenir.", [cur_v])
 	var u_btn: String = "Güncellemeleri Denetle"
 	var u_cb: Callable = _check_for_updates
@@ -1839,6 +1856,7 @@ func _open_settings_modal() -> void:
 	_add_row_card("Güncelleme Notları", "GitHub üzerindeki ilgili sürüm sayfasını ve değişiklik notlarını açar.", "Güncelleme Notları", func(): UpdateChecker.open_release_notes(notes_url), false, "", Callable(), UiKit.icon_tex("report"))
 
 func _auto_check_updates() -> void:
+	if OS.has_feature("web"): return
 	if _auto_update_checked or _update_checking or (_upd_req != null and is_instance_valid(_upd_req)): return
 	_auto_update_checked = true
 	_update_checking = true
