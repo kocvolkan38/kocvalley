@@ -117,6 +117,7 @@ func _ready() -> void:
 	GameState.time_changed.connect(func(_m): _refresh_hud())
 	GameState.notification_pushed.connect(_show_toast)
 	GameState.daily_report_ready.connect(_on_daily_report_ready)
+	GameState.day_changed.connect(_on_day_changed_autosave)
 	GameState.fainted.connect(_open_faint_report)
 	RetroAudio.track_changed.connect(func(t): _show_toast(Loc.f("♪ Şimdi çalıyor: %s", [t]), "info"))
 	SceneRouter.scene_loaded.connect(func(_s, _p): _refresh_hud())
@@ -129,6 +130,7 @@ func _ready() -> void:
 		world_stage.race_session.pit_called.connect(_on_pit_called)
 		world_stage.interact_action_triggered.connect(_on_interact_action)
 		world_stage.npc_talk_requested.connect(_open_npc_modal)
+		world_stage.apprentice_talk_requested.connect(_open_apprentice_talk_modal)
 
 	get_viewport().size_changed.connect(_fit_root)
 	_refresh_hud()
@@ -2251,6 +2253,63 @@ func _open_home_items_modal(source: String = "store", tab: String = "salon") -> 
 		var owned: bool = GameState.s["ownedHomeItems"].has(hid)
 		_add_row_card(Loc.f("%s — %d TL", [hi["name"], int(hi["price"])]), hi["description"], "Sahipsin" if owned else "Satın Al", func(): if Sim.buy_home_item(hid, source): _open_home_items_modal(source, tab), owned, "", Callable(), Catalog.get_sprite(str(hi["sprite"])))
 
+func _open_apprentice_talk_modal(app: Dictionary, reply_text: String = "") -> void:
+	var aid: String = str(app.get("id", ""))
+	var cur_app: Dictionary = app
+	for a in GameState.s.get("apprentices", []):
+		if str(a.get("id", "")) == aid:
+			cur_app = a; break
+	_open_modal(Loc.f("Çırak — %s", [str(cur_app.get("name", "Çırak"))]), "board", "worker")
+	var card := UiKit.panel("card", [12, 10])
+	modal_body.add_child(card)
+	var h := UiKit.row(14)
+	card.add_child(h)
+	h.add_child(UiKit.portrait(PersonArt.portrait(PersonArt.look_of(cur_app)), 1, false))
+	var v := UiKit.col(6)
+	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	h.add_child(v)
+	var tags := UiKit.flow(6)
+	v.add_child(tags)
+	tags.add_child(UiKit.tag(Loc.f("Sv.%d", [int(cur_app.get("level", 1))]), "gold"))
+	tags.add_child(UiKit.tag(Loc.f("Moral %%%d", [int(cur_app.get("morale", 90))]), "green"))
+	tags.add_child(UiKit.tag(Loc.f("Hız %d", [int(cur_app.get("speed", 5))]), "gray"))
+	var tea_ready: bool = bool(cur_app.get("teaReady", false))
+	var tea_left: int = Sim.apprentice_tea_left(cur_app)
+	var quote: String = reply_text
+	if quote == "":
+		if tea_ready: quote = "Usta, taze demlenmiş sıcak çayı getirdim! Soğumadan iç."
+		elif tea_left > 0: quote = Loc.f("Çay ocağındayım usta, %d dk içinde dönüyorum.", [tea_left])
+		else: quote = "Buyur usta, bir emrin var mı?"
+	v.add_child(UiKit.body(Loc.f("“%s”", [Loc.t(quote)]), UiKit.INK))
+
+	if tea_ready:
+		_add_row_card(
+			"Taze Çay Hazır!",
+			"Çırağının getirdiği tavşan kanı çayı iç: +22 Enerji, +12 Tokluk.",
+			"Çayı İç",
+			func():
+				Sim.collect_apprentice_tea(aid)
+				_close_modal()
+		, false, "", Callable(), UiKit.icon_tex("tea") if UiKit.icon_tex("tea") != null else UiKit.icon_tex("food"))
+	else:
+		_add_row_card(
+			"Git çay getir",
+			"Çırağı sanayi çay ocağına gönder. 15 dk sonra taze çayla döner (+22 Enerji, +12 Tokluk).",
+			Loc.f("Yolda (%d dk)", [tea_left]) if tea_left > 0 else "Çay Getir (15 dk)",
+			func():
+				if Sim.send_apprentice_for_tea(aid):
+					_close_modal()
+		, tea_left > 0, "", Callable(), UiKit.icon_tex("tea") if UiKit.icon_tex("tea") != null else UiKit.icon_tex("food"))
+
+	_add_row_card(
+		"Sohbet Et",
+		"Çırağınla dükkan işlerinden konuş, moralini yükselt.",
+		"Konuş",
+		func():
+			var line: String = Sim.chat_with_apprentice(aid)
+			_open_apprentice_talk_modal(cur_app, line)
+	, false, "", Callable(), UiKit.icon_tex("worker"))
+
 func _open_apprentice_modal() -> void:
 	_open_modal("Çırak Panosu", "board", "worker")
 	var hired: Array = GameState.s.get("apprentices", [])
@@ -2639,12 +2698,23 @@ func _begin_sleep_transition() -> void:
 	tw_in.tween_property(self, "_sleep_fade", 0.0, 0.95).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
 	await tw_in.finished
 	_sleeping = false
+	# Her yeni gün başlangıcında aydınlık sabah görüntüsüyle otomatik kayıt al
+	await get_tree().process_frame
+	GameState.pending_thumb_image = null
+	GameState.save_game("auto", true)
 	if not _sleep_pending_report.is_empty():
 		var rep := _sleep_pending_report.duplicate(true)
 		_sleep_pending_report.clear()
 		_open_daily_report(rep)
 	else:
 		_set_paused(false)
+
+func _on_day_changed_autosave(_d: int, _s: String, _y: int) -> void:
+	if _sleeping: return
+	await get_tree().process_frame
+	await get_tree().process_frame
+	GameState.pending_thumb_image = null
+	GameState.save_game("auto", true)
 
 func _on_daily_report_ready(rep: Dictionary) -> void:
 	if _sleeping:

@@ -561,7 +561,7 @@ func get_slot_info(kind: String) -> Dictionary:
 		"thumb": thumb_tex,
 	}
 
-func save_game(kind: String = "auto") -> void:
+func save_game(kind: String = "auto", capture_thumb: bool = true) -> void:
 	if s.is_empty(): return
 	var prev_uid: String = str(s.get("drivingVehicleUid", ""))
 	var restoring := (prev_uid == TEST_DRIVE_UID)
@@ -574,7 +574,8 @@ func save_game(kind: String = "auto") -> void:
 		if f:
 			f.store_string(payload)
 			f.close()
-	_write_thumb(_thumb_path(kind))
+	if capture_thumb:
+		_write_thumb(_thumb_path(kind))
 	if restoring: s["drivingVehicleUid"] = prev_uid
 
 func load_slot(kind: String) -> bool:

@@ -23,11 +23,11 @@ var base: Color
 # w: teker merkezleri   d: kapı çizgileri   hw: yarı en (üstten)   nose/tail: köşe yuvarlaklığı
 # l: far   tl: stop   fx: ayrıntılar   lv: [desen, renk, renk2]   rim: [jant, renk]
 const CARS := {
-	"dogan_mint": {"c": "#a8242c", "s": [[5, 19], [6, 17], [21, 16], [27, 8], [46, 8], [53, 16], [73, 18], [75, 19]], "g": [21, 27, 46, 53, 16, 8], "w": [18, 62], "d": [28, 40, 52], "hw": 14.5, "nose": 2, "tail": 2, "l": "square", "tl": "wide", "fx": ["tofas", "blackbump", "strip", "grille", "hoodribs", "antenna", "chromewin", "slx", "louver"], "rim": ["slx", "#d6dbe2"]},
-	"dogan_mid": {"c": "#a8242c", "s": [[5, 19], [6, 17], [21, 16], [27, 8], [46, 8], [53, 16], [73, 18], [75, 19]], "g": [21, 27, 46, 53, 16, 8], "w": [18, 62], "d": [28, 40, 52], "hw": 14.5, "nose": 2, "tail": 2, "l": "square", "tl": "wide", "fx": ["tofas", "blackbump", "strip", "grille", "hoodribs", "primer", "chromewin"], "rim": ["steel", "#8d95a2"]},
-	"dogan_scrap": {"c": "#8f4a3a", "s": [[5, 19], [6, 17], [21, 16], [27, 8], [46, 8], [53, 16], [73, 18], [75, 19]], "g": [21, 27, 46, 53, 16, 8], "w": [18, 62], "d": [28, 40, 52], "hw": 14.5, "nose": 2, "tail": 2, "l": "square", "tl": "wide", "fx": ["tofas", "blackbump", "grille", "rust", "nohood", "flat"], "rim": ["steel", "#6b5a4c"]},
-	"sahin": {"c": "#e9e6dc", "s": [[5, 19], [6, 17], [21, 16], [27, 8], [46, 8], [53, 16], [73, 18], [75, 19]], "g": [21, 27, 46, 53, 16, 8], "w": [18, 62], "d": [28, 40, 52], "hw": 14.5, "nose": 2, "tail": 2, "l": "round4", "tl": "wide", "fx": ["tofas", "chromebump", "grille", "hoodribs", "chromewin", "low"], "rim": ["cover", "#dfe3e8"]},
-	"kartal": {"c": "#2b5a8a", "s": [[4, 19], [5, 16], [8, 8], [46, 8], [53, 16], [73, 18], [75, 19]], "g": [5, 9, 46, 53, 16, 8], "w": [18, 62], "d": [27, 40, 52], "hw": 14.5, "nose": 2, "tail": 1, "l": "square", "tl": "tall", "fx": ["tofas", "blackbump", "strip", "grille", "hoodribs", "rack"], "rim": ["steel", "#aab2be"]},
+	"dogan_mint": {"c": "#a8242c", "s": [[4, 19], [5, 16], [20, 16], [25, 8], [47, 8], [53, 16], [73, 17], [75, 19]], "g": [20, 25, 47, 53, 16, 8], "w": [18, 62], "d": [27, 40, 52], "hw": 14.5, "nose": 1, "tail": 1, "l": "square", "tl": "tofas", "fx": ["tofas", "tofas_sedan", "blackbump", "strip", "grille", "hoodribs", "antenna", "chromewin", "slx"], "rim": ["slx", "#d6dbe2"]},
+	"dogan_mid": {"c": "#a8242c", "s": [[4, 19], [5, 16], [20, 16], [25, 8], [47, 8], [53, 16], [73, 17], [75, 19]], "g": [20, 25, 47, 53, 16, 8], "w": [18, 62], "d": [27, 40, 52], "hw": 14.5, "nose": 1, "tail": 1, "l": "square", "tl": "tofas", "fx": ["tofas", "tofas_sedan", "blackbump", "strip", "grille", "hoodribs", "primer", "chromewin"], "rim": ["steel", "#8d95a2"]},
+	"dogan_scrap": {"c": "#8f4a3a", "s": [[4, 19], [5, 16], [20, 16], [25, 8], [47, 8], [53, 16], [73, 17], [75, 19]], "g": [20, 25, 47, 53, 16, 8], "w": [18, 62], "d": [27, 40, 52], "hw": 14.5, "nose": 1, "tail": 1, "l": "square", "tl": "tofas", "fx": ["tofas", "tofas_sedan", "blackbump", "grille", "rust", "nohood", "flat"], "rim": ["steel", "#6b5a4c"]},
+	"sahin": {"c": "#e9e6dc", "s": [[4, 19], [5, 16], [20, 16], [25, 8], [47, 8], [53, 16], [73, 17], [75, 19]], "g": [20, 25, 47, 53, 16, 8], "w": [18, 62], "d": [27, 40, 52], "hw": 14.5, "nose": 1, "tail": 1, "l": "square", "tl": "tofas", "fx": ["tofas", "tofas_sedan", "blackbump", "strip", "grille", "hoodribs", "chromewin", "low"], "rim": ["cover", "#dfe3e8"]},
+	"kartal": {"c": "#2b5a8a", "s": [[4, 19], [5, 16], [8, 8], [47, 8], [53, 16], [73, 17], [75, 19]], "g": [6, 9, 47, 53, 16, 8], "w": [18, 62], "d": [27, 40, 52], "hw": 14.5, "nose": 1, "tail": 1, "l": "square", "tl": "kartal", "fx": ["tofas", "tofas_wagon", "blackbump", "strip", "grille", "hoodribs", "chromewin", "rack"], "rim": ["steel", "#aab2be"]},
 	"taxi": {"c": "#f2bd2a", "s": [[4, 20], [5, 18], [20, 17], [27, 9], [46, 8], [55, 17], [73, 19], [75, 22]], "g": [21, 27, 46, 55, 17, 8], "w": [18, 62], "d": [28, 41, 54], "hw": 15.0, "nose": 4, "tail": 3, "l": "square", "tl": "wide", "fx": ["taxi", "blackbump", "strip"], "rim": ["cover", "#c9ced8"]},
 	"sedan": {"c": "#9aa8b8", "s": [[4, 20], [6, 17], [19, 16], [28, 8], [45, 8], [55, 16], [72, 18], [75, 21]], "g": [20, 28, 45, 55, 16, 8], "w": [18, 62], "d": [28, 41, 54], "hw": 15.0, "nose": 5, "tail": 4, "l": "sweep", "tl": "wide", "fx": ["strip"], "rim": ["five", "#c9ced8"]},
 	"hatchback": {"c": "#6fa0c8", "s": [[9, 20], [10, 16], [16, 8], [43, 8], [53, 16], [68, 18], [71, 21]], "g": [11, 17, 43, 53, 16, 8], "w": [19, 59], "d": [30, 52], "hw": 14.0, "nose": 5, "tail": 3, "l": "round2", "tl": "tall", "fx": ["blackbump", "strip"], "rim": ["cover", "#dfe3e8"]},
@@ -233,6 +233,15 @@ func _lights_top(o: Dictionary, x0: int, x1: int, half: Callable, cy: float) -> 
 		var ry: int = int(round(cy + sd * (float(half.call(x0 + 2)) - 2.0))); var t := func(dy: int, h: int, w: int = 2) -> void: R(x0, ry + (dy if sd > 0 else -dy - h + 1), w, h, STOP)
 		match str(o["tl"]):
 			"wide": t.call(-4, 6)
+			"tofas":
+				# Tofaş Doğan/Şahin ikonik geniş yatay 3 bölmeli arka stop (dış sinyal, kırmızı stop, iç geri vites)
+				R(x0, ry + (1 if sd > 0 else -2), 2, 2, AMBER)
+				R(x0, ry + (-3 if sd > 0 else -1), 2, 4, STOP)
+				R(x0, ry + (-5 if sd > 0 else 3), 2, 2, Color("#f4f0e6"))
+			"kartal":
+				# Tofaş Kartal SLX dikey köşe stopları + arka silecek izi
+				R(x0, ry + (-1 if sd > 0 else -2), 2, 4, STOP)
+				R(x0, ry + (2 if sd > 0 else -3), 2, 1, AMBER)
 			"tall": t.call(-1, 3)
 			"round": t.call(-4, 2); t.call(-1, 2)
 			"quad": t.call(-6, 3); t.call(-2, 3)
@@ -242,6 +251,13 @@ func _parts_top(o: Dictionary, x0: int, x1: int, H: float, cy: float, rw: float)
 	if "blackbump" in fx: for y in range(48): _bump(x0, x1, y, BLACK)
 	if "chromebump" in fx: for y in range(48): _bump(x0, x1, y, Color("#d6dbe2"))
 	if "grille" in fx: R(x1 - 2, c - 6, 1, 14, INK); if "tofas" in fx: R(x1 - 3, c - 7, 1, 16, Color("#d6dbe2")); R(x1 - 3, c, 1, 2, STOP)
+	if "tofas_sedan" in fx:
+		# Doğan/Şahin arka bagaj kapağı üst köşe çizgisi ve orta plaka/SLX siyah paneli
+		R(x0 + 2, c - 6, 1, 14, Color("#26262f") if "slx" in fx else dn(base, 0.35))
+		if "slx" in fx: R(x0, c - 5, 2, 12, Color("#26262f")); R(x0 + 1, c - 3, 1, 8, Color("#e6e9ee"))
+	if "tofas_wagon" in fx:
+		# Kartal arka bagaj camı sileceği
+		R(x0 + 3, c - 1, 2, 5, INK)
 	if "kidney" in fx: R(x1 - 2, c - 3, 2, 3, INK); R(x1 - 2, c + 1, 2, 3, INK)
 	if "intercooler" in fx: R(x1 - 2, c - 6, 2, 13, Color("#7a828f")); for k in range(-6, 7, 2): P(x1 - 2, c + k, STEEL)
 	if "carbon" in fx: for x in range(int(g[3]) + 1, x1 - 5): for y in range(c - 10, c + 12): if mk.get_pixel(x, y).a > 0.5 or absf(y - cy) < H - 4.0: P(x, y, CARBON if (x / 2 + y / 2) % 2 == 0 else up(CARBON, 0.08))
@@ -377,6 +393,17 @@ func _lights_side(o: Dictionary, x0: int, x1: int, belt: int) -> void:
 		"hidden": R(x1 - 2, fy, 2, 4, INK)
 	var ry: int = belt + 2
 	match str(o["tl"]):
+		"tofas":
+			# Tofaş Doğan/Şahin yandan görünen köşeli yatay arka stop (üst sinyal, orta kırmızı, alt beyaz geri vites)
+			R(x0, ry, 4, 1, AMBER)
+			R(x0, ry + 1, 5, 2, STOP)
+			R(x0, ry + 3, 3, 1, Color("#f4f0e6"))
+			P(x0 + 5, ry + 1, INK); P(x0 + 5, ry + 2, INK)
+		"kartal":
+			# Tofaş Kartal SLX bagaj kapağı yanında dikey 3 renkli stop
+			R(x0, ry - 1, 2, 2, AMBER)
+			R(x0, ry + 1, 2, 3, STOP)
+			R(x0, ry + 4, 2, 1, Color("#f4f0e6"))
 		"wide", "round", "quad": R(x0, ry, 3, 4, STOP); P(x0 + 3, ry + 1, AMBER)
 		"tall": R(x0, ry - 1, 2, 7, STOP); R(x0, ry + 2, 2, 1, AMBER)
 
@@ -388,10 +415,31 @@ func _parts_side(o: Dictionary, x0: int, x1: int, belt: int, roof: int, sill: in
 			R(x0 - 2, by, 8, 4, q[1]); R(x0 - 2, by, 8, 1, up(q[1], 0.35)); R(x1 - 6, by, 8, 4, q[1]); R(x1 - 6, by, 8, 1, up(q[1], 0.35)); R(x0 - 2, by + 3, 8, 1, dn(q[1], 0.4)); R(x1 - 6, by + 3, 8, 1, dn(q[1], 0.4))
 	if "strip" in fx: for x in range(x0 + 6, x1 - 6): D(x, sill - 5, BLACK); D(x, sill - 4, dn(BLACK, 0.3))
 	if "tofas" in fx:
-		for y in range(roof + 2, belt): for x in range(int(g[0]) + 1, int(o["d"][0])): if not mk.get_pixel(x, y).a > 0.5: C(x, y, 0.06)
-		for k in range(3): R(int(g[1]) - 2, belt - 5 + k * 2, 3, 1, INK) # C direği ızgarası
-		R(x1 - 1, belt + 2, 1, 5, INK); R(x0 + 4, sill - 8, 4, 1, Color("#e6e9ee")) # burun ızgarası ve arka rozet
-		R(int(o["w"][1]) - 9, belt + 3, 2, 1, AMBER); R(x0 + 5, belt - 1, 0, 0, INK)
+		if "tofas_sedan" in fx:
+			# Doğan / Şahin: yalnızca siluetin içinde kalan eğimli C direği (artık dikdörtgen baca çıkmaz!)
+			for x in range(int(g[0]), int(o["d"][0])):
+				var top_s: int = int(round(line_y(s, x)))
+				for y in range(top_s + 1, belt):
+					C(x, y, 0.14 if y <= top_s + 2 else 0.04)
+			# Tofaş C direği üstündeki ikonik küçük plastik havalandırma ızgarası
+			for k in range(3): R(int(g[1]) - 1, belt - 5 + k * 2, 2, 1, INK)
+			# Arka çamurluk/bagaj düz Tofaş omuz çizgisi
+			for x in range(x0 + 2, int(o["d"][0])): C(x, belt + 1, 0.34)
+		elif "tofas_wagon" in fx:
+			# Kartal SLX: büyük bagaj yan camını AÇIK bırak, yalnızca ince D direği + küçük havalandırma çiz!
+			for x in range(int(g[0]), int(g[1]) + 2):
+				var top_s: int = int(round(line_y(s, x)))
+				for y in range(top_s + 1, belt):
+					C(x, y, 0.12 if y <= top_s + 2 else 0.04)
+			# Bagaj yan camına diyagonal cam parıltısı ve siyah fitil çerçevesi
+			for k in range(4):
+				var px: int = 16 - k; var py: int = roof + 3 + k
+				if im.get_pixel(px, py).is_equal_approx(GLASS) or im.get_pixel(px, py).is_equal_approx(up(GLASS, 0.10)):
+					P(px, py, SHINE); P(px + 1, py, SHINE)
+			# Arka D direği küçük Tofaş ızgarası
+			R(int(g[1]), belt - 4, 2, 1, INK); R(int(g[1]), belt - 2, 2, 1, INK)
+		R(x1 - 1, belt + 2, 1, 5, INK); R(x0 + 6, belt + 2, 4, 1, Color("#e6e9ee")) # burun ızgarası ve arka Tofaş rozeti
+		R(int(o["w"][1]) - 9, belt + 3, 2, 1, AMBER) # ön çamurluk sinyali
 		for x in range(int(o["w"][0]) + 8, int(o["w"][1]) - 7): C(x, belt + 4, -0.16)
 		if "slx" in fx: R(int(o["d"][0]) - 8, belt + 3, 5, 1, Color("#e6e9ee")); R(int(o["d"][0]) - 7, belt + 4, 3, 1, STOP)
 	if "panda" in fx: for x in range(x0, x1): for y in range(sill - 5, sill + 1): D(x, y, BLACK)

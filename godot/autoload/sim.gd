@@ -2,19 +2,42 @@ extends Node
 ## 1:1 Port of src/engine/simulation.ts — Economy, Milestones, Scenarios, Cargo Boxes,
 ## Car Selling & Offers, Used Parts, Apprentices, Gifting, Tuner, Businesses, Sleep & Daily Report.
 
-const CUSTOMER_NAMES := ["Mehmet Bey", "Zeynep Hanım", "Kadir Abi", "Selin", "Ömer Usta", "Turgut", "Derya", "Hakan", "Furkan", "İsmail Dayı"]
-const CUSTOMER_CARS := [
-	{"name": "Vadi Star", "color": "#4b86b4", "sprite": "v_hatchback"},
-	{"name": "Rüzgar 1.6", "color": "#8f2d2d", "sprite": "v_sedan"},
-	{"name": "Anadolu Pikap", "color": "#c48f35", "sprite": "v_pickup"},
-	{"name": "Doğan L", "color": "#d9d9d9", "sprite": "v_dogan_mint"},
-	{"name": "Toros 4x4", "color": "#355c3c", "sprite": "v_suv"},
-	{"name": "Şahin S", "color": "#2b4d8a", "sprite": "v_sahin"},
-	{"name": "Kartal SLX", "color": "#7a8a5a", "sprite": "v_kartal"},
-	{"name": "Golf GTI", "color": "#a82924", "sprite": "v_tuner_golf"},
-	{"name": "Şimşek GT", "color": "#d93636", "sprite": "v_sport"},
-	{"name": "Peugeot 206 GTI", "color": "#2c6eb5", "sprite": "v_peugeot_206"}
-]
+const CUSTOMER_NAMES := ["Mehmet Bey", "Zeynep Hanım", "Kadir Abi", "Selin", "Ömer Usta", "Turgut", "Derya", "Hakan", "Furkan", "İsmail Dayı", "Bülent", "Aylin", "Cemil", "Serkan", "Merve", "Recep Amca"]
+const CUSTOMER_COLORS := ["#d9342b", "#2466c4", "#e9e6dc", "#2a2d36", "#2f8a4c", "#f0be28", "#7a8a5a", "#9aa8b8", "#a8242c", "#e8641c", "#6b3ea8", "#48648c", "#c48f35", "#2aa8a8"]
+var _last_customer_model: String = ""
+
+## Müşteri kademesine göre Catalog.CAR_MODELS içinden geniş ve tekrarsız araç seçer.
+func _pick_customer_car(tier: String) -> Dictionary:
+	var pool: Array[Dictionary] = []
+	var vip_ids := ["simsek_gt", "tuner_skyline", "tuner_supra", "tuner_rx7", "tuner_evo", "tuner_wrx", "tuner_s2000", "tuner_s15", "tuner_charger", "tuner_e36", "yildiz_78"]
+	var budget_cats := ["classic", "economy", "sedan", "commercial"]
+	for m in Catalog.CAR_MODELS:
+		var mid: String = str(m.get("id", ""))
+		var cat: String = str(m.get("category", ""))
+		if cat == "scooter": continue
+		if tier == "vip" and not (mid in vip_ids): continue
+		if tier == "budget" and not (cat in budget_cats): continue
+		var spr: String = PixelArt.get_vehicle_sprite_name(cat, mid, 6 if mid == "dogan_slx" else -1)
+		var cols: Array = m.get("colors", [])
+		var col: String = str(cols[randi() % cols.size()]) if not cols.is_empty() else CUSTOMER_COLORS[randi() % CUSTOMER_COLORS.size()]
+		pool.append({"id": mid, "name": str(m.get("name", "Araç")), "color": col, "sprite": spr})
+	# Kasaba taksisi de ekonomik/standart müşteri olarak gelebilir
+	if tier != "vip":
+		pool.append({"id": "taxi", "name": "Vadi Taksi", "color": "#f2bd2a", "sprite": "v_taxi"})
+	if pool.is_empty():
+		return {"id": "sedan", "name": "Rüzgar 1.6 Sedan", "color": "#8f2d2d", "sprite": "v_sedan"}
+	# Kuyrukta zaten bekleyen veya bir önceki müşterinin getirdiği modeli mümkünse tekrarlama
+	var recent: Array[String] = [_last_customer_model]
+	for j in GameState.s.get("shopQueue", []):
+		recent.append(str(j.get("carSprite", "")))
+	var fresh: Array[Dictionary] = []
+	for item in pool:
+		if not recent.has(str(item["id"])) and not recent.has(str(item["sprite"])):
+			fresh.append(item)
+	var pick_from: Array[Dictionary] = fresh if not fresh.is_empty() else pool
+	var chosen: Dictionary = pick_from[randi() % pick_from.size()]
+	_last_customer_model = str(chosen["id"])
+	return chosen
 
 func get_job_car_sprite(job: Dictionary) -> String:
 	var explicit_spr: String = str(job.get("carSprite", ""))
@@ -215,18 +238,25 @@ func ensure_welcome_customer() -> void:
 	if not is_shop_hours(): return
 	var q: Array = GameState.s["shopQueue"]
 	if q.is_empty() and GameState.s["activeJob"] == null:
+		var car := _pick_customer_car("standard" if int(GameState.s.get("totalDays", 1)) > 1 else "budget")
+		var unlocked: Array = Workshop.open_jobs()
+		var sv_id: String = "oil_change"
+		var sv_min: int = 35
+		if int(GameState.s.get("totalDays", 1)) > 1 and not unlocked.is_empty():
+			var sv: Dictionary = unlocked[randi() % unlocked.size()]
+			sv_id = str(sv["id"]); sv_min = int(sv["baseMinutes"])
 		q.append({
 			"id": "job_welcome_%d" % randi(),
-			"customerName": "Mehmet Bey",
-			"carName": "Vadi Star",
-			"carColor": "#4b86b4",
-			"carSprite": "v_hatchback",
-			"serviceId": "oil_change",
-			"quotedPrice": int(GameState.s["servicePrices"].get("oil_change", 520)),
+			"customerName": "Mehmet Bey" if int(GameState.s.get("totalDays", 1)) == 1 else CUSTOMER_NAMES[randi() % CUSTOMER_NAMES.size()],
+			"carName": car["name"],
+			"carColor": car["color"],
+			"carSprite": car["sprite"],
+			"serviceId": sv_id,
+			"quotedPrice": int(GameState.s["servicePrices"].get(sv_id, 520)),
 			"patience": 100.0,
 			"maxPatience": 100.0,
 			"progress": 0.0,
-			"requiredMinutes": 35,
+			"requiredMinutes": sv_min,
 			"started": false
 		})
 
@@ -291,15 +321,7 @@ func maybe_spawn_customer() -> void:
 		GameState.s["dailyCustomerCooldown"] = randi_range(28, 52)
 		return
 
-	var car: Dictionary = CUSTOMER_CARS[randi() % CUSTOMER_CARS.size()]
-	if tier == "vip":
-		var vip_cars := [
-			{"name": "Skyline GT-R R34", "color": "#2b6ef0", "sprite": "v_tuner_skyline"},
-			{"name": "Supra MK4 2JZ", "color": "#f06c24", "sprite": "v_tuner_supra"},
-			{"name": "Mazda RX-7 FD3S", "color": "#d9342b", "sprite": "v_tuner_rx7"},
-			{"name": "Şimşek GT Coupe", "color": "#f0b829", "sprite": "v_sport"}
-		]
-		car = vip_cars[randi() % vip_cars.size()]
+	var car: Dictionary = _pick_customer_car(tier)
 
 	q.append({
 		"id": "job_%d_%d" % [now_m, randi() % 9999],
@@ -324,9 +346,88 @@ func maybe_spawn_customer() -> void:
 		GameState.notify(Loc.f("Dükkana yeni %s müşteri geldi (%s) — bekletme!", [tier_label, sv["name"]]), "info")
 	GameState.state_changed.emit()
 
+const APPRENTICE_LINES := [
+	"Usta, anahtar takımı pırıl pırıl. Sıradaki aracı alalım!",
+	"Bugün sanayide işler hareketli görünüyor, elimiz boş kalmaz.",
+	"Şu lokma takımını yeni dizdim, ne zaman lazım olursa hazır.",
+	"Bir çay söylersen ikimizin de keyfi yerine gelir usta!",
+	"Dükkanın adı kasabada yayılıyor, müşteriler hep bizi soruyor."
+]
+
+func apprentice_tea_left(app: Dictionary) -> int:
+	var until: float = float(app.get("teaUntil", 0.0))
+	var now_m: float = float(GameState.s.get("timeMinutes", 0.0))
+	return maxi(0, int(ceil(until - now_m)))
+
+func send_apprentice_for_tea(app_id: String) -> bool:
+	var now_m: float = float(GameState.s.get("timeMinutes", 0.0))
+	for a in GameState.s.get("apprentices", []):
+		if str(a.get("id", "")) != app_id: continue
+		if float(a.get("teaUntil", 0.0)) > now_m:
+			GameState.notify(Loc.f("%s zaten çay almaya gitti (%d dk kaldı).", [a["name"], apprentice_tea_left(a)]), "info")
+			return false
+		if bool(a.get("teaReady", false)):
+			return collect_apprentice_tea(app_id)
+		a["teaUntil"] = now_m + 15.0
+		a["teaReady"] = false
+		RetroAudio.door()
+		GameState.notify(Loc.f("%s: “Hemen iki tavşan kanı kapıp geliyorum usta!” (15 dk)", [a["name"]]), "info")
+		GameState.state_changed.emit()
+		return true
+	return false
+
+func collect_apprentice_tea(app_id: String) -> bool:
+	for a in GameState.s.get("apprentices", []):
+		if str(a.get("id", "")) != app_id: continue
+		a["teaUntil"] = 0.0
+		a["teaReady"] = false
+		a["morale"] = mini(100, int(a.get("morale", 90)) + 2)
+		var e_gain: float = 22.0
+		var h_gain: float = 12.0
+		GameState.s["energy"] = minf(float(GameState.s["maxEnergy"]), float(GameState.s["energy"]) + e_gain)
+		GameState.s["hunger"] = minf(100.0, float(GameState.s["hunger"]) + h_gain)
+		RetroAudio.eat()
+		Juice.spawn_popup(float(GameState.s["playerX"]), float(GameState.s["playerY"]) - 36.0, "+22 ENERJİ • +12 TOKLUK", Color("#ffd98a"), 1.1)
+		GameState.notify(Loc.f("%s taze demlenmiş çay getirdi! (+%d Enerji, +%d Tokluk)", [a["name"], int(e_gain), int(h_gain)]), "good")
+		GameState.state_changed.emit()
+		return true
+	return false
+
+func chat_with_apprentice(app_id: String) -> String:
+	for a in GameState.s.get("apprentices", []):
+		if str(a.get("id", "")) != app_id: continue
+		var day_n: int = int(GameState.s.get("totalDays", 1))
+		if int(a.get("chattedDay", -1)) != day_n:
+			a["chattedDay"] = day_n
+			a["morale"] = mini(100, int(a.get("morale", 90)) + 2)
+			GameState.state_changed.emit()
+		var idx: int = int(a.get("chatIdx", 0))
+		a["chatIdx"] = (idx + 1) % APPRENTICE_LINES.size()
+		return APPRENTICE_LINES[idx]
+	return APPRENTICE_LINES[0]
+
 func tick_apprentices() -> void:
 	var apps: Array = GameState.s.get("apprentices", [])
 	if apps.is_empty(): return
+	var now_m: float = float(GameState.s.get("timeMinutes", 0.0))
+	var in_shop: bool = str(GameState.s.get("currentScene", "")) == "repair_shop"
+	var working_apps: Array = []
+	for a in apps:
+		var until: float = float(a.get("teaUntil", 0.0))
+		if until > 0.0:
+			if now_m >= until:
+				a["teaUntil"] = 0.0
+				if in_shop:
+					collect_apprentice_tea(str(a["id"]))
+				else:
+					a["teaReady"] = true
+					RetroAudio.click()
+					GameState.notify(Loc.f("%s taze çayla döndü, dükkanda seni bekliyor!", [a["name"]]), "good")
+					GameState.state_changed.emit()
+			else:
+				continue # çay almaya gitti, o sırada tamir yapmaz
+		working_apps.append(a)
+	if working_apps.is_empty(): return
 	var q: Array = GameState.s["shopQueue"]
 	if q.is_empty(): return
 	var job: Dictionary = q[0]
@@ -340,7 +441,7 @@ func tick_apprentices() -> void:
 			GameState.s["parts"][pid] = int(GameState.s["parts"][pid]) - int(sv["parts"][pid])
 		job["started"] = true
 	var total_spd := 0.0
-	for a in apps:
+	for a in working_apps:
 		total_spd += float(a.get("speed", 5)) * 0.35
 	job["progress"] = float(job.get("progress", 0.0)) + total_spd
 	if float(job["progress"]) >= 100.0:
@@ -1107,10 +1208,13 @@ func sleep_and_advance_day(passed_out: bool = false, reason: String = "sleep") -
 	elif MotorLeague.is_open_day("rally"): GameState.notify("Bugün pistte rallikros var, 09:00 - 20:00 arası.", "info")
 	else: GameState.notify("Bugün pistin düzlüğünde drag var, 09:00 - 20:00 arası.", "info")
 
+	for a in s.get("apprentices", []):
+		a["teaUntil"] = 0.0
+		a["teaReady"] = false
 	if passed_out or reason == "dawn":
 		_wake_at_home()
 
-	GameState.save_game()
+	GameState.save_game("auto", false)
 	GameState.day_changed.emit(int(s["day"]), str(s["season"]), int(s["year"]))
 	GameState.daily_report_ready.emit(report)
 	GameState.state_changed.emit()

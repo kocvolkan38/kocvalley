@@ -25,6 +25,7 @@ signal race_finished(setup: Dictionary, result: Dictionary, reward: Dictionary)
 signal tow_fade_requested(mid_cb: Callable)
 signal interact_action_triggered(action: String, data: Dictionary)
 signal npc_talk_requested(npc: Dictionary)
+signal apprentice_talk_requested(app: Dictionary)
 
 var scene_def: Dictionary = {}
 var _portal_cooldown: float = 0.0
@@ -34,6 +35,7 @@ var _exhaust_timer: float = 0.0
 
 var current_interactable: Dictionary = {}
 var nearby_npc: Dictionary = {}
+var nearby_apprentice: Dictionary = {}
 var nearby_pet: Dictionary = {}
 var nearby_scrap: Dictionary = {}
 var nearby_cargo: Dictionary = {}
@@ -1094,7 +1096,7 @@ func _check_portals_and_proximity() -> void:
 	Catalog.festival = str(scene_def.get("id", "")) == DesertMile.SCENE and DesertMile.is_crowded()
 	var ppos: Vector2 = player.world_pos
 	var hint: Dictionary = {}
-	current_interactable = {}; nearby_npc = {}; nearby_pet = {}; nearby_scrap = {}; nearby_cargo = {}; nearby_race_start = false; nearby_vehicle_uid = ""
+	current_interactable = {}; nearby_npc = {}; nearby_apprentice = {}; nearby_pet = {}; nearby_scrap = {}; nearby_cargo = {}; nearby_race_start = false; nearby_vehicle_uid = ""
 	if race_session.is_running():
 		hints_changed.emit([])
 		return
@@ -1139,6 +1141,17 @@ func _check_portals_and_proximity() -> void:
 			var at := Vector2(float(sn["x"]) * T + 16.0, float(sn["y"]) * T + 16.0)
 			if not bool(sn.get("salvaged", false)) and ppos.distance_to(at) < 42.0:
 				nearby_scrap = sn; hint = _hint("salvage", "Parça sök", at - Vector2(0, 34)); break
+	if hint.is_empty() and str(scene_def.get("id", "")) == "repair_shop":
+		var aidx := 0
+		for app in GameState.s.get("apprentices", []):
+			var at: Vector2 = APPRENTICE_AT[aidx % APPRENTICE_AT.size()] * T
+			aidx += 1
+			if Sim.apprentice_tea_left(app) > 0: continue
+			if ppos.distance_to(at) < 58.0:
+				nearby_apprentice = app
+				var lbl: String = "Taze çayı al" if bool(app.get("teaReady", false)) else "Çırakla konuş"
+				hint = _hint("talk", lbl, at - Vector2(0, 86))
+				break
 	if hint.is_empty():
 		for item in _get_active_npcs_in_scene():
 			var nid: String = str(item["npc"]["id"])
@@ -1189,6 +1202,7 @@ func trigger_interact() -> void:
 	if race_session.is_running(): return
 	if nearby_race_start: race_offer_requested.emit(); return
 	if not nearby_cargo.is_empty(): Sim.open_cargo_box(str(nearby_cargo["id"])); return
+	if not nearby_apprentice.is_empty(): apprentice_talk_requested.emit(nearby_apprentice); return
 	if not nearby_npc.is_empty(): npc_talk_requested.emit(nearby_npc); return
 	if not nearby_pet.is_empty():
 		GameState.s["energy"] = minf(float(GameState.s["maxEnergy"]), float(GameState.s["energy"]) + 4.0)
@@ -1786,7 +1800,9 @@ func _collect_items() -> void:
 		var aidx := 0
 		for app in GameState.s.get("apprentices", []):
 			var at: Vector2 = APPRENTICE_AT[aidx % APPRENTICE_AT.size()] * T
-			draw_list.append({"y": at.y, "type": "apprentice", "x": at.x, "ay": at.y, "app": app}); aidx += 1
+			aidx += 1
+			if Sim.apprentice_tea_left(app) > 0: continue
+			draw_list.append({"y": at.y, "type": "apprentice", "x": at.x, "ay": at.y, "app": app})
 	for ped in pedestrians: draw_list.append({"y": float(ped["y"]), "type": "ped", "ped": ped})
 	for ped in pedestrians: if ped.has("dog"): draw_list.append({"y": float(ped["dog"]["y"]), "type": "leash", "ped": ped})
 	for pet in pets: draw_list.append({"y": float(pet["y"]), "type": "pet", "pet": pet})
@@ -1985,6 +2001,11 @@ func _draw_items(ci: CanvasItem, from: int, to: int) -> void:
 				var busy: bool = not GameState.s.get("shopQueue", []).is_empty()
 				PersonArt.draw(ci, PersonArt.look_of(ap), Vector2(ax, ay + 4), "s", int(_anim_clock * (4.0 if busy else 1.4)), busy)
 				UiKit.draw_text(ci, Vector2(ax - 90, ay - 56), Loc.t(ap["name"]), 16, Color("#a8eb8a"), HORIZONTAL_ALIGNMENT_CENTER, 180, Color("#23150e"))
+				if bool(ap.get("teaReady", false)):
+					var bob: float = roundf(sin(_anim_clock * 5.0) * 2.0)
+					ci.draw_rect(Rect2(ax - 20, ay - 84 + bob, 40, 18), Color("#23150e"))
+					ci.draw_rect(Rect2(ax - 18, ay - 82 + bob, 36, 14), Color("#f2b83a"))
+					UiKit.draw_text(ci, Vector2(ax - 20, ay - 70 + bob), Loc.t("ÇAY!"), 16, Color("#23150e"), HORIZONTAL_ALIGNMENT_CENTER, 40)
 			"fan":
 				var beat: float = sin(_anim_clock * (9.0 if race_session.is_running() else 4.5) + float(item["n"]) * 1.7)
 				var hop: float = roundf(maxf(0.0, beat) * (5.0 if race_session.is_running() else 2.0)) if int(item["n"]) % 3 != 0 else 0.0
