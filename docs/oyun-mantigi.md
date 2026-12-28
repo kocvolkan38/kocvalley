@@ -32,7 +32,7 @@ tamir ve ticaret  ->  para ve ustalık  ->  alet, araba, işletme
 - İş bir mini oyunla yapılır. Yalnızca 3 yıldızda bahşiş (+%25) kazanılır; 1 ve 2 yıldızda normal ücret ödenir.
 - Fiyatı oyuncu belirler. Usta Hasan ve Şimşek Servis'in fiyatları iki günde bir değişir.
 - Dükkanın hızı (`shop_momentum`, 5-100) müşteri sıklığını etkiler. İyi iş artırır, ilgisizlik ve kaçan müşteri düşürür.
-- Çıraklar iş yapar, gündelik alır, moralleri vardır.
+- Çıraklar mesai saatleri içinde (**09:00–18:00**) çalışır, gündelik alır ve moralleri vardır. Sabah 09:00'da dükkan kapısından yürüyerek içeri girerler, mesai boyunca dükkan içinde gezinip işlere yardım ederler, 18:00'de mesai bitince kapıdan yürüyerek çıkıp giderler. Çırakla konuşup sohbet edilebilir ya da 15 dakikalığına çay almaya gönderilebilir (+22 enerji, +12 tokluk).
 
 ## 4. İşletmeler
 

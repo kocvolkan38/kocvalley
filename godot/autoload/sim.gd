@@ -361,6 +361,9 @@ func apprentice_tea_left(app: Dictionary) -> int:
 
 func send_apprentice_for_tea(app_id: String) -> bool:
 	var now_m: float = float(GameState.s.get("timeMinutes", 0.0))
+	if not is_shop_hours(int(now_m)):
+		GameState.notify("Çırak mesai dışında, sabah 09:00'da dükkanda olur.", "info")
+		return false
 	for a in GameState.s.get("apprentices", []):
 		if str(a.get("id", "")) != app_id: continue
 		if float(a.get("teaUntil", 0.0)) > now_m:
@@ -370,7 +373,8 @@ func send_apprentice_for_tea(app_id: String) -> bool:
 			return collect_apprentice_tea(app_id)
 		a["teaUntil"] = now_m + 15.0
 		a["teaReady"] = false
-		RetroAudio.door()
+		a["teaLeaving"] = true
+		a["teaReturning"] = false
 		GameState.notify(Loc.f("%s: “Hemen iki tavşan kanı kapıp geliyorum usta!” (15 dk)", [a["name"]]), "info")
 		GameState.state_changed.emit()
 		return true
@@ -381,6 +385,8 @@ func collect_apprentice_tea(app_id: String) -> bool:
 		if str(a.get("id", "")) != app_id: continue
 		a["teaUntil"] = 0.0
 		a["teaReady"] = false
+		a["teaLeaving"] = false
+		a["teaReturning"] = false
 		a["morale"] = mini(100, int(a.get("morale", 90)) + 2)
 		var e_gain: float = 22.0
 		var h_gain: float = 12.0
@@ -411,22 +417,27 @@ func tick_apprentices() -> void:
 	if apps.is_empty(): return
 	var now_m: float = float(GameState.s.get("timeMinutes", 0.0))
 	var in_shop: bool = str(GameState.s.get("currentScene", "")) == "repair_shop"
+	var in_hours: bool = is_shop_hours(int(now_m))
 	var working_apps: Array = []
 	for a in apps:
 		var until: float = float(a.get("teaUntil", 0.0))
 		if until > 0.0:
 			if now_m >= until:
 				a["teaUntil"] = 0.0
+				a["teaLeaving"] = false
+				a["teaReady"] = true
 				if in_shop:
-					collect_apprentice_tea(str(a["id"]))
+					a["teaReturning"] = true
+					GameState.state_changed.emit()
 				else:
-					a["teaReady"] = true
+					a["teaReturning"] = false
 					RetroAudio.click()
 					GameState.notify(Loc.f("%s taze çayla döndü, dükkanda seni bekliyor!", [a["name"]]), "good")
 					GameState.state_changed.emit()
 			else:
 				continue # çay almaya gitti, o sırada tamir yapmaz
-		working_apps.append(a)
+		if in_hours:
+			working_apps.append(a)
 	if working_apps.is_empty(): return
 	var q: Array = GameState.s["shopQueue"]
 	if q.is_empty(): return
@@ -1211,6 +1222,8 @@ func sleep_and_advance_day(passed_out: bool = false, reason: String = "sleep") -
 	for a in s.get("apprentices", []):
 		a["teaUntil"] = 0.0
 		a["teaReady"] = false
+		a["teaLeaving"] = false
+		a["teaReturning"] = false
 	if passed_out or reason == "dawn":
 		_wake_at_home()
 

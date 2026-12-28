@@ -1,0 +1,335 @@
+<!DOCTYPE html>
+<html lang="tr">
+	<head>
+		<meta charset="utf-8">
+		<meta name="viewport" content="width=device-width, user-scalable=no, initial-scale=1.0">
+		<title>$GODOT_PROJECT_NAME</title>
+		<style>
+html, body, #canvas {
+	margin: 0;
+	padding: 0;
+	border: 0;
+	width: 100%;
+	height: 100%;
+}
+
+body {
+	color: #fff3d6;
+	background-color: #160f0b;
+	overflow: hidden;
+	touch-action: none;
+	font-family: ui-monospace, 'Courier New', monospace;
+}
+
+#canvas {
+	display: block;
+}
+
+#canvas:focus {
+	outline: none;
+}
+
+#status {
+	position: fixed;
+	inset: 0;
+	background-color: #160f0b;
+	display: flex;
+	flex-direction: column;
+	justify-content: center;
+	align-items: center;
+	visibility: hidden;
+	z-index: 10;
+	transition: opacity 0.28s ease-out;
+}
+
+#status.fade-out {
+	opacity: 0;
+	pointer-events: none;
+}
+
+#status-stage {
+	position: relative;
+	width: min(100vw, calc(100vh * 16 / 9));
+	height: min(100vh, calc(100vw * 9 / 16));
+	display: flex;
+	justify-content: center;
+	align-items: center;
+}
+
+#status-splash {
+	width: 100%;
+	height: 100%;
+	object-fit: contain;
+	image-rendering: pixelated;
+	image-rendering: crisp-edges;
+	user-select: none;
+	-webkit-user-drag: none;
+}
+
+#status-splash.show-image--false {
+	display: none;
+}
+
+/* KocValley wood-and-brass pixel loading bar docked cleanly over the bottom footer strip */
+#kv-loader {
+	position: absolute;
+	left: 50%;
+	bottom: 2.2%;
+	transform: translateX(-50%);
+	width: min(56%, 560px);
+	min-width: 260px;
+	background: #4a2b1a;
+	border: 3px solid #23150e;
+	box-shadow:
+		inset 0 2px 0 #a56a3c,
+		inset 0 -2px 0 #2f1b10,
+		0 4px 0 rgba(16, 10, 7, 0.72);
+	padding: 8px 14px 10px;
+	box-sizing: border-box;
+	display: none;
+}
+
+#kv-loader::before,
+#kv-loader::after {
+	content: "";
+	position: absolute;
+	top: 5px;
+	width: 5px;
+	height: 5px;
+	background: #f2b83a;
+	box-shadow: 0 0 0 1px #23150e;
+}
+
+#kv-loader::before { left: 6px; }
+#kv-loader::after { right: 6px; }
+
+#kv-loader-head {
+	display: flex;
+	justify-content: space-between;
+	align-items: center;
+	gap: 10px;
+	margin-bottom: 6px;
+	font-size: clamp(10px, 1.35vw, 13px);
+	font-weight: 700;
+	letter-spacing: 0.06em;
+	color: #fff3d6;
+	text-shadow: 1px 1px 0 #23150e, -1px 0 0 #23150e, 0 -1px 0 #23150e;
+	text-transform: uppercase;
+}
+
+#kv-pct {
+	color: #f2b83a;
+	white-space: nowrap;
+}
+
+#kv-bar-track {
+	width: 100%;
+	height: 14px;
+	background: #1d120c;
+	border: 2px solid #23150e;
+	box-shadow: inset 0 2px 0 #120b07;
+	position: relative;
+	overflow: hidden;
+	box-sizing: border-box;
+}
+
+#kv-bar-fill {
+	height: 100%;
+	width: 4%;
+	background: repeating-linear-gradient(
+		90deg,
+		#f2b83a 0px,
+		#f2b83a 10px,
+		#d89724 10px,
+		#d89724 13px
+	);
+	box-shadow: inset 0 2px 0 #fff0cf;
+	transition: width 0.14s steps(24, end);
+}
+
+#kv-bar-fill.indeterminate {
+	width: 34% !important;
+	position: absolute;
+	animation: kv-slide 1.1s steps(14, end) infinite;
+}
+
+@keyframes kv-slide {
+	0%   { left: -34%; }
+	100% { left: 100%; }
+}
+
+#status-notice {
+	display: none;
+	position: absolute;
+	bottom: 10%;
+	max-width: 82%;
+	background-color: #4a2b1a;
+	border: 3px solid #23150e;
+	box-shadow: inset 0 2px 0 #a56a3c, 0 4px 0 #160f0b;
+	color: #fff3d6;
+	font-family: 'Noto Sans', Arial, sans-serif;
+	font-size: 14px;
+	line-height: 1.4;
+	padding: 12px 18px;
+	text-align: center;
+	z-index: 20;
+}
+		</style>
+		$GODOT_HEAD_INCLUDE
+	</head>
+	<body>
+		<canvas id="canvas">
+			Tarayıcınız HTML5 canvas desteklemiyor.
+		</canvas>
+
+		<noscript>
+			KocValley oynamak için JavaScript etkin olmalıdır.
+		</noscript>
+
+		<div id="status">
+			<div id="status-stage">
+				<img id="status-splash" class="$GODOT_SPLASH_CLASSES" src="$GODOT_SPLASH" alt="KocValley">
+				<div id="kv-loader">
+					<div id="kv-loader-head">
+						<span id="kv-tip">MOTOR ISINIYOR...</span>
+						<span id="kv-pct">%0</span>
+					</div>
+					<div id="kv-bar-track">
+						<div id="kv-bar-fill"></div>
+					</div>
+				</div>
+			</div>
+			<div id="status-notice"></div>
+		</div>
+
+		<script src="$GODOT_URL"></script>
+		<script>
+const GODOT_CONFIG = $GODOT_CONFIG;
+const GODOT_THREADS_ENABLED = $GODOT_THREADS_ENABLED;
+const engine = new Engine(GODOT_CONFIG);
+
+(function () {
+	const statusOverlay = document.getElementById('status');
+	const kvLoader = document.getElementById('kv-loader');
+	const kvBarFill = document.getElementById('kv-bar-fill');
+	const kvPct = document.getElementById('kv-pct');
+	const kvTip = document.getElementById('kv-tip');
+	const statusNotice = document.getElementById('status-notice');
+
+	const TIPS = [
+		'MOTOR ISINIYOR...',
+		'ANAHTAR TAKIMI DİZİLİYOR...',
+		'ÇIRAK ÇAYI DEMLİYOR...',
+		'VADİ YOLU AÇILIYOR...',
+		'DOĞAN SLX MARŞA BASIYOR...',
+		'NEONLAR KONTROL EDİLİYOR...'
+	];
+	let tipIdx = 0;
+	const tipTimer = setInterval(() => {
+		tipIdx = (tipIdx + 1) % TIPS.length;
+		if (kvTip) kvTip.textContent = TIPS[tipIdx];
+	}, 2100);
+
+	let initializing = true;
+	let statusMode = '';
+
+	function setStatusMode(mode) {
+		if (statusMode === mode || !initializing) {
+			return;
+		}
+		if (mode === 'hidden') {
+			clearInterval(tipTimer);
+			kvBarFill.classList.remove('indeterminate');
+			kvBarFill.style.width = '100%';
+			kvPct.textContent = '%100';
+			statusOverlay.classList.add('fade-out');
+			initializing = false;
+			setTimeout(() => {
+				if (statusOverlay.parentNode) statusOverlay.remove();
+			}, 300);
+			return;
+		}
+		statusOverlay.style.visibility = 'visible';
+		kvLoader.style.display = mode === 'progress' ? 'block' : 'none';
+		statusNotice.style.display = mode === 'notice' ? 'block' : 'none';
+		statusMode = mode;
+	}
+
+	function setStatusNotice(text) {
+		while (statusNotice.lastChild) {
+			statusNotice.removeChild(statusNotice.lastChild);
+		}
+		const lines = text.split('\n');
+		lines.forEach((line) => {
+			statusNotice.appendChild(document.createTextNode(line));
+			statusNotice.appendChild(document.createElement('br'));
+		});
+	}
+
+	function displayFailureNotice(err) {
+		clearInterval(tipTimer);
+		console.error(err);
+		if (err instanceof Error) {
+			setStatusNotice(err.message);
+		} else if (typeof err === 'string') {
+			setStatusNotice(err);
+		} else {
+			setStatusNotice('Beklenmeyen bir hata oluştu.');
+		}
+		setStatusMode('notice');
+		initializing = false;
+	}
+
+	const missing = Engine.getMissingFeatures({
+		threads: GODOT_THREADS_ENABLED,
+	});
+
+	if (missing.length !== 0) {
+		if (GODOT_CONFIG['serviceWorker'] && GODOT_CONFIG['ensureCrossOriginIsolationHeaders'] && 'serviceWorker' in navigator) {
+			let serviceWorkerRegistrationPromise;
+			try {
+				serviceWorkerRegistrationPromise = navigator.serviceWorker.getRegistration();
+			} catch (err) {
+				serviceWorkerRegistrationPromise = Promise.reject(new Error('Service worker kaydı başarısız.'));
+			}
+			Promise.race([
+				serviceWorkerRegistrationPromise.then((registration) => {
+					if (registration != null) {
+						return Promise.reject(new Error('Service worker zaten yüklü.'));
+					}
+					return registration;
+				}).then(() => engine.installServiceWorker()),
+				new Promise((resolve) => {
+					setTimeout(() => resolve(), 2000);
+				}),
+			]).then(() => {
+				window.location.reload();
+			}).catch((err) => {
+				console.error('Service worker hatası:', err);
+			});
+		} else {
+			const missingMsg = 'Hata\nTarayıcınızda şu özellikler eksik:\n';
+			displayFailureNotice(missingMsg + missing.join('\n'));
+		}
+	} else {
+		setStatusMode('progress');
+		engine.startGame({
+			'onProgress': function (current, total) {
+				if (current > 0 && total > 0) {
+					const pct = Math.max(0, Math.min(100, Math.round((current / total) * 100)));
+					kvBarFill.classList.remove('indeterminate');
+					kvBarFill.style.width = pct + '%';
+					kvPct.textContent = '%' + pct;
+				} else {
+					kvBarFill.classList.add('indeterminate');
+					kvPct.textContent = '...';
+				}
+			},
+		}).then(() => {
+			setStatusMode('hidden');
+		}, displayFailureNotice);
+	}
+}());
+		</script>
+	</body>
+</html>

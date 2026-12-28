@@ -65,6 +65,7 @@ var _tow: Dictionary = {}              ## Aktif çekici kurtarma animasyonu duru
 var critters: Array[Dictionary] = []
 var skidmarks: Array[Dictionary] = []
 var npc_runtime: Dictionary = {}
+var apprentice_runtime: Dictionary = {}
 
 # Pre-baked GPU static ground batches (~6 draw calls total -> 100x faster!)
 var _baked_ground_batches: Array[Dictionary] = []
@@ -343,7 +344,7 @@ func _thin_crowd(sight: float) -> void:
 func _init_living_world() -> void:
 	pedestrians.clear(); pets.clear()
 	weather_particles.clear(); world_particles.clear(); critters.clear()
-	skidmarks.clear(); npc_runtime.clear()
+	skidmarks.clear(); npc_runtime.clear(); apprentice_runtime.clear()
 
 	var sid: String = str(scene_def.get("id", ""))
 	_race_visible = race_view.sync(race_session, sid)
@@ -367,6 +368,8 @@ func _init_living_world() -> void:
 		})
 		for q in PetArt.WALKERS.get(sid, []):
 			if int(q[0]) == ri: pedestrians[-1]["dog"] = {"kind": "dog", "name": "", "coat": q[1], "mark": q[2], "x": float(rt[0]["x"]) * T + 60.0, "y": float(rt[0]["y"]) * T + 22.0, "dir": "right", "phase": 0.0, "sit": 0.0}; pedestrians[-1]["rest"] = randf_range(5.0, 12.0)
+	if sid == "repair_shop":
+		_update_apprentices(0.0)
 
 	_ped_max = pedestrians.size()
 	_thin_crowd(0.0)
@@ -406,6 +409,7 @@ func _process(delta: float) -> void:
 	_sync_road_closure()
 	_update_living_world(delta)
 	_update_living_npcs(delta)
+	_update_apprentices(delta)
 	_step_tow(delta)
 	_move_arrange_cursor(delta)
 	_update_ambient_particles(delta)
@@ -1074,6 +1078,303 @@ func _update_living_npcs(delta: float) -> void:
 				rt["phase"] = float(rt["phase"]) + delta * 7.5; rt["moving"] = true
 				rt["dir"] = PixelArt.dir8_from_vec(diff)
 
+## Tamir dükkanı içinde çırakların canlı hareket ve mesai rutini:
+## - Mesai öncesi (09:00 öncesi) dükkanda olmazlar.
+## - Sabah 09:00 olunca kapıdan yürüyerek girip iş başına geçerler.
+## - Mesai içinde (09:00-18:00) sabit durmaz, dükkan içinde eşyaların ve tamir alanının etrafında gezinirler.
+## - Çay almaya gönderilince kapıdan yürüyerek çıkar, dönünce kapıdan çayla yürüyerek girip ikram ederler.
+## - Akşam 18:00'de mesai bitince kapıya yürüyüp çıkar ve kaybolurlar.
+func _room_cell_walkable(gx: int, gy: int, w_tiles: int, h_tiles: int) -> bool:
+	var cx: float = (float(gx) + 0.5) * 16.0
+	var cy: float = (float(gy) + 0.5) * 16.0
+	var in_door_strip: bool = cx >= 8.6 * T and cx <= 10.4 * T and cy >= (float(h_tiles) - 2.2) * T and cy <= (float(h_tiles) - 0.55) * T
+	if in_door_strip:
+		return true
+	if cx < 1.2 * T or cx > (float(w_tiles) - 1.2) * T or cy < 2.35 * T or cy > (float(h_tiles) - 1.15) * T:
+		return false
+	return not Catalog.is_point_solid(scene_def, cx, cy, 8.0)
+
+func _find_room_path(from_pos: Vector2, to_pos: Vector2) -> Array[Vector2]:
+	var out: Array[Vector2] = []
+	var w_tiles: int = int(scene_def.get("width", 24))
+	var h_tiles: int = int(scene_def.get("height", 13))
+	var gw: int = w_tiles * 2
+	var gh: int = h_tiles * 2
+	var s := Vector2i(clampi(int(from_pos.x / 16.0), 1, gw - 2), clampi(int(from_pos.y / 16.0), 1, gh - 2))
+	var g := Vector2i(clampi(int(to_pos.x / 16.0), 1, gw - 2), clampi(int(to_pos.y / 16.0), 1, gh - 2))
+	if not _room_cell_walkable(s.x, s.y, w_tiles, h_tiles):
+		s = _nearest_walkable_cell(s, w_tiles, h_tiles)
+	if not _room_cell_walkable(g.x, g.y, w_tiles, h_tiles):
+		g = _nearest_walkable_cell(g, w_tiles, h_tiles)
+	if s == g:
+		out.append(to_pos)
+		return out
+	var queue: Array[Vector2i] = [s]
+	var head: int = 0
+	var parent: Dictionary = {s: s}
+	var dirs: Array[Vector2i] = [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]
+	var found: bool = false
+	while head < queue.size():
+		var cur: Vector2i = queue[head]
+		head += 1
+		if cur == g:
+			found = true
+			break
+		for d in dirs:
+			var nx: int = cur.x + d.x
+			var ny: int = cur.y + d.y
+			if nx < 1 or nx >= gw - 1 or ny < 1 or ny >= gh - 1: continue
+			var nxt := Vector2i(nx, ny)
+			if parent.has(nxt): continue
+			if not _room_cell_walkable(nx, ny, w_tiles, h_tiles): continue
+			parent[nxt] = cur
+			queue.append(nxt)
+	if not found:
+		out.append(to_pos)
+		return out
+	var rev: Array[Vector2i] = []
+	var node: Vector2i = g
+	while node != s:
+		rev.append(node)
+		node = parent[node]
+	rev.reverse()
+	var prev_dir := Vector2i.ZERO
+	for i in range(rev.size()):
+		var pt_c: Vector2i = rev[i]
+		var next_dir: Vector2i = (rev[i + 1] - pt_c) if i + 1 < rev.size() else Vector2i(99, 99)
+		if i == rev.size() - 1 or next_dir != prev_dir:
+			out.append(Vector2((float(pt_c.x) + 0.5) * 16.0, (float(pt_c.y) + 0.5) * 16.0))
+			prev_dir = next_dir
+	if not out.is_empty():
+		out[out.size() - 1] = to_pos
+	return out
+
+func _nearest_walkable_cell(c: Vector2i, w_tiles: int, h_tiles: int) -> Vector2i:
+	var gw: int = w_tiles * 2
+	var gh: int = h_tiles * 2
+	for r in range(1, 8):
+		for dy in range(-r, r + 1):
+			for dx in range(-r, r + 1):
+				if absi(dx) != r and absi(dy) != r: continue
+				var nx: int = clampi(c.x + dx, 1, gw - 2)
+				var ny: int = clampi(c.y + dy, 1, gh - 2)
+				if _room_cell_walkable(nx, ny, w_tiles, h_tiles):
+					return Vector2i(nx, ny)
+	return c
+
+func _pick_shop_wander_target(home: Vector2, aidx: int) -> Vector2:
+	var busy: bool = not GameState.s.get("shopQueue", []).is_empty()
+	var bay_spots: Array[Vector2] = [
+		home,
+		Vector2(5.4, 5.6) * T,
+		Vector2(5.4, 7.4) * T,
+		Vector2(12.6, 5.6) * T,
+		Vector2(12.6, 7.2) * T,
+		Vector2(9.2, 8.4) * T,
+	]
+	var shop_spots: Array[Vector2] = [
+		Vector2(4.2, 4.0) * T,
+		Vector2(13.2, 6.8) * T,
+		Vector2(13.5, 3.6) * T,
+		Vector2(5.2, 9.0) * T,
+		Vector2(11.4, 9.4) * T,
+		Vector2(3.6, 7.4) * T,
+		Vector2(15.2, 7.6) * T,
+		Vector2(8.0, 9.6) * T,
+	]
+	var pool: Array[Vector2] = bay_spots if (busy and randf() < 0.58) else shop_spots
+	for _try in range(8):
+		var cand: Vector2 = pool[(randi() + aidx) % pool.size()] + Vector2(randf_range(-18.0, 18.0), randf_range(-14.0, 14.0))
+		cand.x = clampf(cand.x, 1.8 * T, 16.2 * T)
+		cand.y = clampf(cand.y, 2.8 * T, 10.2 * T)
+		if not Catalog.is_point_solid(scene_def, cand.x, cand.y, 10.0):
+			return cand
+	return home
+
+func _update_apprentices(delta: float) -> void:
+	if str(scene_def.get("id", "")) != "repair_shop" or GameState.s.is_empty(): return
+	var apps: Array = GameState.s.get("apprentices", [])
+	if apps.is_empty(): return
+	var now_m: float = float(GameState.s.get("timeMinutes", 540.0))
+	var in_hours: bool = Sim.is_shop_hours(int(now_m))
+	var door_in: Vector2 = room.door() if RoomView.is_room(scene_def) else Vector2(9.5 * T, 11.1 * T)
+	var door_out := Vector2(door_in.x, (float(scene_def.get("height", 13)) - 0.75) * T)
+	var aidx: int = 0
+	for app in apps:
+		var aid: String = str(app.get("id", "app_%d" % aidx))
+		var home_raw: Vector2 = APPRENTICE_AT[aidx % APPRENTICE_AT.size()] * T
+		var home: Vector2 = room.free_spot(home_raw) if RoomView.is_room(scene_def) else home_raw
+		var tea_left: int = Sim.apprentice_tea_left(app)
+		if not apprentice_runtime.has(aid):
+			var init_state: String = "off"
+			var init_vis: bool = false
+			var init_pos: Vector2 = door_out
+			var init_path: Array[Vector2] = []
+			if not in_hours:
+				init_state = "off"
+				init_vis = false
+			elif tea_left > 0:
+				if bool(app.get("teaLeaving", false)):
+					app["teaLeaving"] = false
+					init_state = "leaving_tea"
+					init_vis = true
+					init_pos = home
+					init_path = _find_room_path(home, door_out)
+				else:
+					init_state = "away_tea"
+					init_vis = false
+			elif bool(app.get("teaReturning", false)):
+				app["teaReturning"] = false
+				init_state = "returning_tea"
+				init_vis = true
+				init_pos = door_out
+				init_path = _find_room_path(door_in, player.world_pos)
+			elif now_m <= float(Sim.SHOP_OPEN_MIN) + 12.0:
+				init_state = "entering"
+				init_vis = true
+				init_pos = door_out
+				init_path = _find_room_path(door_in, home)
+			else:
+				init_state = "working"
+				init_vis = true
+				init_pos = home
+			apprentice_runtime[aid] = {
+				"state": init_state,
+				"visible": init_vis,
+				"x": init_pos.x,
+				"y": init_pos.y,
+				"dir": "n" if init_state in ["entering", "returning_tea"] else "s",
+				"phase": 0.0,
+				"moving": not init_path.is_empty(),
+				"pause": randf_range(1.6, 4.2),
+				"path": init_path,
+				"stuck": 0.0
+			}
+		var rt: Dictionary = apprentice_runtime[aid]
+		var st: String = str(rt["state"])
+		var cur := Vector2(float(rt["x"]), float(rt["y"]))
+
+		# 1. Sabah mesai başlangıcı (09:00): kapıdan yürüyerek girer
+		if st == "off" and in_hours and tea_left <= 0:
+			rt["visible"] = true
+			rt["x"] = door_out.x; rt["y"] = door_out.y
+			rt["dir"] = "n"
+			rt["state"] = "entering"
+			rt["path"] = _find_room_path(door_in, home)
+			rt["moving"] = true
+			RetroAudio.door()
+			GameState.notify(Loc.f("%s sabah mesaisine geldi!", [app["name"]]), "info")
+			st = "entering"
+			cur = door_out
+
+		# 2. Akşam mesai bitişi (18:00): kapıya doğru yürüyüp çıkar ve kaybolur
+		if not in_hours and st in ["entering", "working", "wandering", "returning_tea"]:
+			if st == "returning_tea" and bool(app.get("teaReady", false)):
+				Sim.collect_apprentice_tea(aid)
+			rt["state"] = "leaving_shift"
+			rt["path"] = _find_room_path(cur, door_out)
+			rt["moving"] = true
+			GameState.notify(Loc.f("%s: “Mesai bitti usta, iyi akşamlar!”", [app["name"]]), "info")
+			st = "leaving_shift"
+
+		# 3. Çay almaya çıkış
+		if bool(app.get("teaLeaving", false)) and st in ["entering", "working", "wandering"]:
+			app["teaLeaving"] = false
+			rt["state"] = "leaving_tea"
+			rt["path"] = _find_room_path(cur, door_out)
+			rt["moving"] = true
+			st = "leaving_tea"
+
+		# 4. Çay ile dönüş
+		if bool(app.get("teaReturning", false)) and st in ["away_tea", "leaving_tea", "off"]:
+			app["teaReturning"] = false
+			if in_hours:
+				rt["visible"] = true
+				rt["x"] = door_out.x; rt["y"] = door_out.y
+				rt["dir"] = "n"
+				rt["state"] = "returning_tea"
+				rt["path"] = _find_room_path(door_in, player.world_pos)
+				rt["moving"] = true
+				RetroAudio.door()
+				st = "returning_tea"
+				cur = door_out
+
+		if not bool(rt["visible"]):
+			aidx += 1
+			continue
+
+		if st in ["entering", "wandering", "leaving_shift", "leaving_tea", "returning_tea"]:
+			var path: Array = rt["path"]
+			if path.is_empty():
+				rt["moving"] = false
+				if st == "entering":
+					rt["state"] = "working"
+					rt["dir"] = "s"
+					rt["pause"] = randf_range(2.0, 5.0)
+				elif st == "wandering":
+					rt["state"] = "working"
+					rt["pause"] = randf_range(2.8, 6.8)
+					var bay_center := Vector2(9.3 * T, 5.9 * T)
+					if not GameState.s.get("shopQueue", []).is_empty() and cur.distance_to(bay_center) < 170.0:
+						rt["dir"] = PixelArt.dir8_from_vec(bay_center - cur)
+				elif st == "leaving_shift":
+					rt["visible"] = false
+					rt["state"] = "off"
+					RetroAudio.door()
+				elif st == "leaving_tea":
+					rt["visible"] = false
+					rt["state"] = "away_tea"
+					RetroAudio.door()
+				elif st == "returning_tea":
+					if bool(app.get("teaReady", false)):
+						Sim.collect_apprentice_tea(aid)
+					rt["state"] = "working"
+					rt["pause"] = randf_range(2.5, 5.0)
+			else:
+				var tgt: Vector2 = path[0]
+				var diff: Vector2 = tgt - cur
+				var dist: float = diff.length()
+				var spd: float = 68.0 if st in ["leaving_shift", "leaving_tea", "returning_tea", "entering"] else 46.0
+				if dist <= maxf(4.0, spd * delta):
+					cur = tgt
+					path.remove_at(0)
+					rt["x"] = cur.x; rt["y"] = cur.y
+					rt["path"] = path
+				else:
+					var dir_v: Vector2 = diff / dist
+					var nxt: Vector2 = cur + dir_v * spd * delta
+					var exiting_door: bool = st in ["leaving_shift", "leaving_tea"] and nxt.y > (float(scene_def.get("height", 13)) - 2.3) * T
+					if not exiting_door and Catalog.is_point_solid(scene_def, nxt.x, nxt.y, 7.0):
+						rt["stuck"] = float(rt.get("stuck", 0.0)) + delta
+						if float(rt["stuck"]) > 0.35:
+							rt["stuck"] = 0.0
+							if st == "wandering":
+								rt["path"] = []
+								rt["state"] = "working"
+								rt["pause"] = randf_range(1.5, 3.5)
+							else:
+								var goal: Vector2 = door_out if st in ["leaving_shift", "leaving_tea"] else (player.world_pos if st == "returning_tea" else home)
+								rt["path"] = _find_room_path(cur, goal)
+					else:
+						rt["stuck"] = 0.0
+						rt["x"] = nxt.x; rt["y"] = nxt.y
+					rt["dir"] = PixelArt.dir8_from_vec(diff)
+					rt["phase"] = float(rt["phase"]) + delta * (8.5 if spd > 55.0 else 6.8)
+					rt["moving"] = true
+		elif st == "working":
+			rt["moving"] = false
+			rt["pause"] = float(rt["pause"]) - delta
+			if float(rt["pause"]) <= 0.0:
+				var dest: Vector2 = _pick_shop_wander_target(home, aidx)
+				var wp: Array[Vector2] = _find_room_path(cur, dest)
+				if not wp.is_empty():
+					rt["path"] = wp
+					rt["state"] = "wandering"
+					rt["moving"] = true
+				else:
+					rt["pause"] = randf_range(2.5, 5.0)
+		aidx += 1
+
 func _get_active_npcs_in_scene() -> Array:
 	var sid: String = str(scene_def.get("id", ""))
 	var now_m: int = int(GameState.s["timeMinutes"])
@@ -1144,9 +1445,12 @@ func _check_portals_and_proximity() -> void:
 	if hint.is_empty() and str(scene_def.get("id", "")) == "repair_shop":
 		var aidx := 0
 		for app in GameState.s.get("apprentices", []):
-			var at: Vector2 = APPRENTICE_AT[aidx % APPRENTICE_AT.size()] * T
+			var aid: String = str(app.get("id", "app_%d" % aidx))
 			aidx += 1
-			if Sim.apprentice_tea_left(app) > 0: continue
+			var rt: Dictionary = apprentice_runtime.get(aid, {})
+			if rt.is_empty() or not bool(rt.get("visible", false)): continue
+			if str(rt.get("state", "")) in ["leaving_shift", "leaving_tea"]: continue
+			var at := Vector2(float(rt["x"]), float(rt["y"]))
 			if ppos.distance_to(at) < 58.0:
 				nearby_apprentice = app
 				var lbl: String = "Taze çayı al" if bool(app.get("teaReady", false)) else "Çırakla konuş"
@@ -1799,10 +2103,12 @@ func _collect_items() -> void:
 	if sid == "repair_shop":
 		var aidx := 0
 		for app in GameState.s.get("apprentices", []):
-			var at: Vector2 = APPRENTICE_AT[aidx % APPRENTICE_AT.size()] * T
+			var aid: String = str(app.get("id", "app_%d" % aidx))
 			aidx += 1
-			if Sim.apprentice_tea_left(app) > 0: continue
-			draw_list.append({"y": at.y, "type": "apprentice", "x": at.x, "ay": at.y, "app": app})
+			var rt: Dictionary = apprentice_runtime.get(aid, {})
+			if rt.is_empty() or not bool(rt.get("visible", false)): continue
+			var at := Vector2(float(rt["x"]), float(rt["y"]))
+			draw_list.append({"y": at.y, "type": "apprentice", "x": at.x, "ay": at.y, "app": app, "rt": rt})
 	for ped in pedestrians: draw_list.append({"y": float(ped["y"]), "type": "ped", "ped": ped})
 	for ped in pedestrians: if ped.has("dog"): draw_list.append({"y": float(ped["dog"]["y"]), "type": "leash", "ped": ped})
 	for pet in pets: draw_list.append({"y": float(pet["y"]), "type": "pet", "pet": pet})
@@ -1873,6 +2179,7 @@ func shapes_of(item: Dictionary) -> Array:
 			return [] if tex == null or _ground_art == null else [[tex, Rect2(item["x"] + 5, item["ly"] - 68, 48, 100), item["ly"] + 30.0]]
 		"player": return [] if str(GameState.s.get("drivingVehicleUid", "")) != "" else _person(PersonArt.player_look(), player.world_pos, str(GameState.s.get("playerDir", "s")), int(player.walk_anim) if player.is_moving else int(player.idle_anim), player.is_moving)
 		"npc": return _person(PersonArt.look_of(item["npc"]), Vector2(item["x"], item["ny"]), str(item["rt"]["dir"]), int(item["rt"]["phase"]), bool(item["rt"]["moving"]))
+		"apprentice": return _person(PersonArt.look_of(item["app"]), Vector2(item["x"], item["ay"]), str(item["rt"]["dir"]), int(item["rt"]["phase"]), bool(item["rt"]["moving"]))
 		"ped": return _person(item["ped"]["look"], Vector2(item["ped"]["x"], item["ped"]["y"]), str(item["ped"]["dir"]), int(item["ped"]["walkPhase"]), true)
 		"fan": return _person(PersonArt.passerby(item["n"]), item["at"], item["dir"], 0, false)
 		"pet", "leash":
@@ -1997,9 +2304,11 @@ func _draw_items(ci: CanvasItem, from: int, to: int) -> void:
 					ci.draw_circle(Vector2(nx, ny - 82), 9.0, Color("#f0be3c"))
 					UiKit.draw_text(ci, Vector2(nx - 4, ny - 76), "!", 16, Color("#2b1912"), HORIZONTAL_ALIGNMENT_CENTER, 8)
 			"apprentice":
-				var ap: Dictionary = item["app"]; var ax: float = item["x"]; var ay: float = item["ay"]
-				var busy: bool = not GameState.s.get("shopQueue", []).is_empty()
-				PersonArt.draw(ci, PersonArt.look_of(ap), Vector2(ax, ay + 4), "s", int(_anim_clock * (4.0 if busy else 1.4)), busy)
+				var ap: Dictionary = item["app"]; var ax: float = item["x"]; var ay: float = item["ay"]; var art: Dictionary = item["rt"]
+				var is_moving: bool = bool(art.get("moving", false))
+				var busy: bool = not GameState.s.get("shopQueue", []).is_empty() and str(art.get("state", "")) == "working"
+				var anim_f: int = int(art.get("phase", 0.0)) if is_moving else int(_anim_clock * (4.0 if busy else 1.4))
+				PersonArt.draw(ci, PersonArt.look_of(ap), Vector2(ax, ay + 4), str(art.get("dir", "s")), anim_f, is_moving or busy)
 				UiKit.draw_text(ci, Vector2(ax - 90, ay - 56), Loc.t(ap["name"]), 16, Color("#a8eb8a"), HORIZONTAL_ALIGNMENT_CENTER, 180, Color("#23150e"))
 				if bool(ap.get("teaReady", false)):
 					var bob: float = roundf(sin(_anim_clock * 5.0) * 2.0)
