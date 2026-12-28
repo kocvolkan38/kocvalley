@@ -190,6 +190,21 @@ func is_dirt_ground(pos: Vector2) -> bool:
 	if not bool(scene_def.get("isExterior", false)): return false
 	return tile_at(pos) in ["dirt", "sand"]
 
+func emit_water_splash(pos: Vector2, vel: Vector2) -> void:
+	if world_particles.size() > 260: return
+	var fwd: Vector2 = vel.normalized() if vel.length_squared() > 1.0 else Vector2.RIGHT
+	var side := Vector2(-fwd.y, fwd.x)
+	for sgn in [-1.0, 1.0]:
+		for _k in range(2):
+			var sp: Vector2 = side * sgn * randf_range(38.0, 76.0) - fwd * randf_range(12.0, 38.0)
+			world_particles.append({
+				"x": pos.x + side.x * sgn * 12.0, "y": pos.y + side.y * sgn * 12.0,
+				"vx": sp.x, "vy": sp.y - 14.0, "grav": 140.0,
+				"size": randf_range(3.5, 6.0),
+				"color": Color("#85d4f7") if randf() < 0.6 else Color("#d9f6ff"),
+				"life": 0.36, "maxLife": 0.36
+			})
+
 func _on_drift_smoke(pos: Vector2, _is_nos: bool) -> void:
 	if str(GameState.s.get("drivingVehicleUid", "")) == "":
 		if not is_dirt_ground(pos) or world_particles.size() > 260: return
@@ -532,8 +547,34 @@ func _update_living_world(delta: float) -> void:
 
 	var sroutes: Array = scene_def.get("sidewalkRoutes", [])
 	_thin_crowd(820.0)
+	var driving_now: bool = str(GameState.s.get("drivingVehicleUid", "")) != "" and player.velocity.length() > 38.0
+	var car_dir: Vector2 = player.velocity.normalized() if driving_now else Vector2.RIGHT
 	for ped in pedestrians:
 		if ped.has("dog") and _walk_dog(ped, delta): continue
+		var p_at := Vector2(float(ped["x"]), float(ped["y"]))
+		var panic_t: float = float(ped.get("panic", 0.0))
+		if driving_now:
+			var to_ped: Vector2 = p_at - player.world_pos
+			var dist: float = to_ped.length()
+			if dist < 128.0:
+				var ahead: float = to_ped.dot(car_dir)
+				var lat: float = to_ped.cross(car_dir)
+				if ahead > -12.0 and absf(lat) < 58.0:
+					panic_t = 1.25
+					ped["panic"] = panic_t
+					var side_n := Vector2(-car_dir.y, car_dir.x)
+					var esc_sign: float = 1.0 if lat >= 0.0 else -1.0
+					ped["dodge"] = (side_n * esc_sign + to_ped.normalized() * 0.35).normalized()
+		if panic_t > 0.0:
+			ped["panic"] = maxf(0.0, panic_t - delta)
+			var ddir: Vector2 = ped.get("dodge", Vector2.UP)
+			var step_p: Vector2 = ddir * 132.0 * delta
+			var nxt_p: Vector2 = p_at + step_p
+			if not Catalog.is_point_solid(scene_def, nxt_p.x, nxt_p.y, 9.0):
+				ped["x"] = nxt_p.x; ped["y"] = nxt_p.y
+			ped["walkPhase"] = float(ped["walkPhase"]) + delta * 15.0
+			ped["dir"] = PixelArt.dir8_from_vec(ddir)
+			continue
 		var rt: Array = sroutes[ped["routeIdx"]]
 		var wp: Dictionary = rt[ped["wpIdx"]]
 		var tx: float = float(wp["x"]) * T + T * 0.5; var ty: float = float(wp["y"]) * T + T * 0.5 + float(ped.get("side", 0.0))
@@ -658,8 +699,8 @@ func start_track_event(v: Dictionary) -> bool:
 	return _start_race(setup, v)
 
 func start_track_practice(v: Dictionary, route_id: String, reverse: bool) -> bool:
-	if TrackDay.now() < TrackDay.OPEN_MINUTE or TrackDay.now() >= TrackDay.DUSK_MINUTE:
-		GameState.notify("Antrenman 09:00 - 20:00 arası yapılır.", "warn")
+	if TrackDay.now() < TrackDay.OPEN_MINUTE or TrackDay.now() >= TrackDay.CLOSE_MINUTE:
+		GameState.notify("Antrenman 09:00 - 21:00 arası yapılır.", "warn")
 		return false
 	return _start_race(TrackDay.practice_setup(route_id, reverse), v)
 
@@ -1095,10 +1136,18 @@ func _update_living_npcs(delta: float) -> void:
 		var rt: Dictionary = npc_runtime[nid]
 		if float(rt["pause"]) > 0.0:
 			rt["pause"] = float(rt["pause"]) - delta; rt["moving"] = false
-			if float(rt["pause"]) <= 0.0: rt["tx"] = ax + randf_range(-44.0, 44.0); rt["ty"] = ay + randf_range(-32.0, 32.0)
+			if float(rt["pause"]) <= 0.0:
+				for _t in range(6):
+					var cand_x: float = ax + randf_range(-40.0, 40.0)
+					var cand_y: float = ay + randf_range(-24.0, 24.0)
+					if tile_at(Vector2(cand_x, cand_y)) in ["road", "road_h", "road_v"]: continue
+					if Catalog.is_point_solid(scene_def, cand_x, cand_y, 8.0): continue
+					rt["tx"] = cand_x; rt["ty"] = cand_y
+					break
 		else:
 			var diff := Vector2(float(rt["tx"]) - float(rt["x"]), float(rt["ty"]) - float(rt["y"]))
-			if diff.length() < 6.0 or Catalog.is_point_solid(scene_def, float(rt["x"]) + diff.normalized().x * 10.0, float(rt["y"]) + diff.normalized().y * 10.0, 8.0):
+			var probe := Vector2(float(rt["x"]) + diff.normalized().x * 10.0, float(rt["y"]) + diff.normalized().y * 10.0)
+			if diff.length() < 6.0 or Catalog.is_point_solid(scene_def, probe.x, probe.y, 8.0) or tile_at(probe) in ["road", "road_h", "road_v"]:
 				rt["pause"] = randf_range(2.2, 5.0); rt["moving"] = false
 			else:
 				var step := diff.normalized() * 34.0 * delta
@@ -1632,7 +1681,7 @@ func _check_portals_and_proximity() -> void:
 	if _portal_cooldown <= 0.0:
 		for pt in scene_def.get("portals", []):
 			var wr := Rect2(float(pt["x"]) * T, float(pt["y"]) * T, float(pt["w"]) * T, float(pt["h"]) * T)
-			if bool(pt.get("autoTrigger", false)) and wr.has_point(ppos):
+			if bool(pt.get("autoTrigger", false)) and wr.grow(10.0).has_point(ppos):
 				if pt["targetScene"] == "world_map": interact_action_triggered.emit("open_map", {}); _portal_cooldown = 0.8; return
 				if str(pt.get("gate", "")) == "desert" and not DesertMile.road_open():
 					GameState.notify(DesertMile.closed_text(), "info"); _portal_cooldown = 4.0; return
@@ -2485,6 +2534,7 @@ func _draw_items(ci: CanvasItem, from: int, to: int) -> void:
 				_draw_tow_truck(ci)
 			"race_car": race_view.draw_car(ci, item["car"], true)
 			"race_sign": race_view.draw_sign(ci, item["sign"])
+			"race_barrier": race_view.draw_barrier(ci, item["barrier"])
 			"race_flag": race_view.draw_flag(ci, item["pos"], _anim_clock)
 			"race_tree": race_view.draw_tree(ci, item["pos"])
 			"race_organizer": race_view.draw_organizer(ci, item["pos"], _anim_clock)
@@ -2567,6 +2617,11 @@ func _draw_items(ci: CanvasItem, from: int, to: int) -> void:
 			"ped":
 				var ped: Dictionary = item["ped"]
 				PersonArt.draw(ci, ped["look"], Vector2(float(ped["x"]), float(ped["y"]) + 4), str(ped["dir"]), int(ped["walkPhase"]), not ped.has("dog") or float(ped["dog"]["sit"]) <= 0.0)
+				if float(ped.get("panic", 0.0)) > 0.0:
+					var px_p: float = float(ped["x"]); var py_p: float = float(ped["y"]) - 52.0 - roundf(absf(sin(_anim_clock * 14.0)) * 4.0)
+					ci.draw_rect(Rect2(px_p - 9, py_p - 12, 18, 16), Color("#23150e"))
+					ci.draw_rect(Rect2(px_p - 7, py_p - 10, 14, 12), Color("#e0463a"))
+					UiKit.draw_text(ci, Vector2(px_p - 9, py_p), "!", 16, Color("#fff3d6"), HORIZONTAL_ALIGNMENT_CENTER, 18)
 			"leash":
 				var ped: Dictionary = item["ped"]; var dog: Dictionary = ped["dog"]; var side: float = 1.0 if str(dog["dir"]) == "right" else -1.0
 				PetArt.draw(ci, dog)
@@ -2582,10 +2637,21 @@ func _draw_top() -> void:
 	if is_ext:
 		var ppos := player.world_pos
 		for pt in scene_def.get("portals", []):
-			if bool(pt.get("autoTrigger", false)): continue
-			var dx: float = (float(pt["x"]) + float(pt["w"]) * 0.5) * T; var dy: float = float(pt["y"]) * T
-			if ppos.distance_to(Vector2(dx, dy)) < 145.0:
-				var tip := Vector2(dx, dy - 6.0 + sin(_anim_clock * 6.5) * 4.5)
+			var dx: float = (float(pt["x"]) + float(pt["w"]) * 0.5) * T; var dy: float = (float(pt["y"]) + float(pt["h"]) * 0.5) * T
+			if bool(pt.get("autoTrigger", false)):
+				if not race_session.is_running() and ppos.distance_to(Vector2(dx, dy)) < 460.0:
+					var lbl_p: String = Loc.t(str(pt.get("label", "")))
+					var tw_p: float = PixelFont.width(lbl_p) * 2.0 + 22.0
+					var sx_p: float = clampf(dx - tw_p * 0.5, 16.0, float(scene_def.get("width", 40)) * T - tw_p - 16.0)
+					var sy_p: float = clampf(dy - 54.0, 14.0, float(scene_def.get("height", 30)) * T - 36.0)
+					ci.draw_rect(Rect2(sx_p, sy_p, tw_p, 24.0), Color("#23150e"))
+					ci.draw_rect(Rect2(sx_p + 2.0, sy_p + 2.0, tw_p - 4.0, 20.0), Color("#4a2b1a"))
+					ci.draw_rect(Rect2(sx_p + 2.0, sy_p + 2.0, tw_p - 4.0, 2.0), Color("#f2b83a"))
+					UiKit.draw_text(ci, Vector2(sx_p, sy_p + 18.0), lbl_p, 16, Color("#fff3d6"), HORIZONTAL_ALIGNMENT_CENTER, tw_p, Color("#23150e"))
+				continue
+			var d_y: float = float(pt["y"]) * T
+			if ppos.distance_to(Vector2(dx, d_y)) < 145.0:
+				var tip := Vector2(dx, d_y - 6.0 + sin(_anim_clock * 6.5) * 4.5)
 				ci.draw_colored_polygon(PackedVector2Array([tip + Vector2(0, 10), tip + Vector2(-10, -2), tip + Vector2(-4, -2), tip + Vector2(-4, -12), tip + Vector2(4, -12), tip + Vector2(4, -2), tip + Vector2(10, -2)]), Color("#2b1912"))
 				ci.draw_colored_polygon(PackedVector2Array([tip + Vector2(0, 7), tip + Vector2(-7, -3), tip + Vector2(-2, -3), tip + Vector2(-2, -10), tip + Vector2(2, -10), tip + Vector2(2, -3), tip + Vector2(7, -3)]), Color("#ffe066"))
 

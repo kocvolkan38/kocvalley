@@ -436,10 +436,25 @@ func _track_player(delta: float) -> void:
 	me.lateral = (me.pos - path.point_at(ab)).dot(path.normal_at(ab))
 	me.slip = player.slip
 	me.nitro_on = player.nos_active
-	player.surface_mult = (0.70 if (absf(me.lateral) > path.half + SHOULDER or off_route) and not apron else 1.0) * me.top
+	var track_off: bool = (absf(me.lateral) > path.half + (6.0 if is_track else SHOULDER) or off_route) and not apron
+	var on_rally_dirt: bool = dirt_y < INF and is_dirt(me.pos)
+	if is_track and track_off and not on_rally_dirt:
+		# Pist dışına (çim/çakıl kaçış alanına) çıkınca belirgin yavaşlama ve hafif toz
+		player.surface_mult = 0.46 * me.top
+		player.grip_mult = 0.72
+		if me.vel.length() > 140.0:
+			me.vel *= exp(-1.9 * delta)
+			player.velocity = me.vel
+		if me.vel.length() > 65.0 and Engine.get_physics_frames() % 5 == 0:
+			player.drift_smoke_emitted.emit(me.pos - Vector2.RIGHT.rotated(me.ang) * 20.0, false)
+	else:
+		player.surface_mult = (0.70 if track_off else 1.0) * me.top
+		if dirt_y >= INF:
+			player.grip_mult = 1.0
 	if dirt_y < INF:
-		player.loose = 1.0 if is_dirt(me.pos) else 0.0
-		player.grip_mult = 0.80 if is_dirt(me.pos) else 1.0
+		player.loose = 1.0 if on_rally_dirt else 0.0
+		if not (is_track and track_off and not on_rally_dirt):
+			player.grip_mult = 0.80 if on_rally_dirt else 1.0
 		if player.loose > 0.0 and me.vel.length() > 120.0 and Engine.get_physics_frames() % 4 == 0: player.drift_smoke_emitted.emit(me.pos - Vector2.RIGHT.rotated(me.ang) * 20.0, false)
 	_wrong_time = _wrong_time + delta if me.vel.dot(path.tangent_at(ab)) < -40.0 else 0.0
 	wrong_way = _wrong_time > 0.7

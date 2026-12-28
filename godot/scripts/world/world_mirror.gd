@@ -102,6 +102,14 @@ func wet_at(p: Vector2) -> bool:
 	for q in _seen: if q["rect"].grow(-6.0).has_point(p) and _alpha(q) > 0.5: return true
 	return false
 
+## Büyük su birikintisi mi? (RWD/FWD hafif kayma & hız düşüşü, AWD rahat geçer)
+func big_puddle_at(p: Vector2) -> bool:
+	for q in _seen:
+		var r: Rect2 = q["rect"]
+		if r.size.x >= 76.0 and r.grow(-6.0).has_point(p) and _alpha(q) > 0.45:
+			return true
+	return false
+
 func _draw_pools() -> void:
 	var hr: float = float(GameState.s.get("timeMinutes", 720.0)) / 60.0
 	var sky := Color(1.0, 1.0, 1.0) if hr < 17.0 else Color(1.0, 1.0, 1.0).lerp(Color(0.98, 0.76, 0.66), clampf((hr - 17.0) / 2.0, 0.0, 1.0))

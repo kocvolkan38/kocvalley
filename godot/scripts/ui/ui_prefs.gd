@@ -9,6 +9,7 @@ static var scale: float = 1.0
 static var dynamic: bool = true
 static var force_touch: bool = false
 static var steer_sens: float = 0.65    ## 0.30 (Düşük) .. 1.00 (eski Yüksek) .. 1.15 (Çok yüksek)
+static var damage_affects_condition: bool = true  ## Çarpma hasarı araç kondisyonunu düşürsün mü?
 static var touch: Dictionary = {}      ## düğme kimliği -> [dx, dy, boyut]; köşeden uzaklık
 
 static func setup() -> void:
@@ -20,6 +21,7 @@ static func setup() -> void:
 	dynamic = bool(cfg.get_value("ui", "dynamic", true))
 	force_touch = bool(cfg.get_value("ui", "force_touch", false))
 	steer_sens = clampf(float(cfg.get_value("drive", "steer_sens", 0.65)), 0.30, 1.15)
+	damage_affects_condition = bool(cfg.get_value("drive", "damage_affects_condition", true))
 	touch = cfg.get_value("ui", "touch", {})
 
 static func save() -> void:
@@ -29,6 +31,7 @@ static func save() -> void:
 	cfg.set_value("ui", "dynamic", dynamic)
 	cfg.set_value("ui", "force_touch", force_touch)
 	cfg.set_value("drive", "steer_sens", steer_sens)
+	cfg.set_value("drive", "damage_affects_condition", damage_affects_condition)
 	cfg.set_value("ui", "touch", touch)
 	Binds.store(cfg)
 	cfg.save(FILE)

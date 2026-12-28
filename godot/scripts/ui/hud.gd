@@ -1001,7 +1001,12 @@ func _open_inventory_modal() -> void:
 		var cnt: int = int(GameState.s["pantry"][fid])
 		if cnt > 0 and Catalog.FOOD_MAP.has(fid):
 			n += 1
-			_add_row_card(Catalog.FOOD_MAP[fid]["name"], Loc.f("Adet: %d", [cnt]), "", Callable())
+			var f: Dictionary = Catalog.FOOD_MAP[fid]
+			var edible: bool = Sim.can_eat_directly(fid)
+			var sub_txt: String = Loc.f("Adet: %d | +%d Enerji, +%d Tokluk", [cnt, int(f.get("energy", 0)), int(f.get("hunger", 0))]) if edible else Loc.f("Adet: %d | Evde mutfakta yemek yapımında kullanılır.", [cnt])
+			var act_lbl: String = ("İç" if f.has("drink") else "Ye") if edible else ""
+			var fid_c: String = str(fid)
+			_add_row_card(f["name"], sub_txt, act_lbl, func(): if Sim.eat_from_pantry(fid_c): _open_inventory_modal())
 	if n == 0: _add_note("Kiler boş. Bereket Market’ten alışveriş yap.")
 
 func _refresh_hud() -> void:
@@ -1240,6 +1245,7 @@ func _on_interact_action(action: String, data: Dictionary) -> void:
 		"tea_house": _open_food_shop("teahouse", "Çay Ocağı — Tavşan kanı")
 		"cook", "fridge": _open_kitchen_modal()
 		"heritage_car", "home_workbench": _open_heritage_modal()
+		"home_garage_park": _open_garage_park_modal()
 		"shop_workbay": _open_workbay_modal()
 		"shop_desk": _open_pricing_modal()
 		"trophy_shelf": _open_trophy_modal()
@@ -1251,7 +1257,7 @@ func _on_interact_action(action: String, data: Dictionary) -> void:
 		"gas_shop": _open_food_shop("market", "Vadi Petrol Marketi")
 		"restaurant_menu": _open_food_shop("restaurant", "Ayşe’nin Tenceresi — Menü")
 		"parts_store": _open_parts_modal("instant", "Tarık Yedek Parça — Anında Teslim")
-		"fuel_pump": Sim.refuel_active_vehicle()
+		"fuel_pump": _open_fuel_pump_modal()
 		"rival_prices_hasan": _open_rival_prices("hasan", "Hasan Usta — Fiyat Listesi")
 		"rival_prices_simsek": _open_rival_prices("simsek", "Şimşek Servis — Fiyat Listesi")
 		"barber_shop": _open_look_modal("barber")
@@ -1297,16 +1303,23 @@ func _restore_dogan(st: int, title: String) -> void:
 		if Sim.restore_heritage_next_stage() and q >= 1.2: Sim.grant_xp(15)
 		_open_heritage_modal())
 
-func _open_world_map() -> void:
-	_open_modal("KoçVadisi — Gitmek istediğin bölgeyi seç", "board", "map")
-	var view := WorldMapView.new().setup()
-	view.travel.connect(func(node: Dictionary):
-		_from_title = false
-		_close_modal()
-		SceneRouter.go_to(str(node["scene"]), Vector2(float(node.get("spawnX", 14)), float(node.get("spawnY", 14))) * 32.0, str(GameState.s.get("drivingVehicleUid", "")) != "")
-		GameState.notify(Loc.f("%s bölgesine gidildi.", [Loc.t(node["name"])]), "info"))
-	view.race_info.connect(_go.bind(_open_world_map, _open_race_info_modal))
-	modal_body.add_child(view)
+func _open_world_map(tab: String = "local") -> void:
+	var title: String = "Mahalle Haritası — " + Loc.t(Catalog.get_district_name(WorldMapView._district())) if tab == "local" else "Şehir Haritası — Gitmek istediğin bölgeyi seç"
+	_open_modal(title, "board", "pin" if tab == "local" else "map")
+	_add_tabs([["local", "Mahalle Haritası", "pin"], ["global", "Şehir Haritası", "map"]], tab, _open_world_map)
+	if tab == "local":
+		var lv := LocalMapView.new().setup()
+		lv.race_info.connect(_go.bind(_open_world_map.bind("local"), _open_race_info_modal))
+		modal_body.add_child(lv)
+	else:
+		var view := WorldMapView.new().setup()
+		view.travel.connect(func(node: Dictionary):
+			_from_title = false
+			_close_modal()
+			SceneRouter.go_to(str(node["scene"]), Vector2(float(node.get("spawnX", 14)), float(node.get("spawnY", 14))) * 32.0, str(GameState.s.get("drivingVehicleUid", "")) != "")
+			GameState.notify(Loc.f("%s bölgesine gidildi.", [Loc.t(node["name"])]), "info"))
+		view.race_info.connect(_go.bind(_open_world_map.bind("global"), _open_race_info_modal))
+		modal_body.add_child(view)
 
 ## Pencereden pencereye geçiş: Geri düğmesi `back` ile önceki yere döner.
 func _go(back: Callable, open: Callable) -> void:
@@ -1547,7 +1560,7 @@ func _fill_practice() -> void:
 		var a: float = TrackDay.best_time(id, false)
 		var b: float = TrackDay.best_time(id, true)
 		_add_row_card(str(Underground.get_route(id)["routeName"]), Loc.f("En iyi tur: %s | Ters yönde: %s", [RaceHud.fmt(a if a > 0.0 else -1.0), RaceHud.fmt(b if b > 0.0 else -1.0)]),
-			Loc.f("3 tur (%d TL)", [Economy.cost(TrackDay.PRACTICE_FEE)]), _start_practice.bind(id, false), shut or v.is_empty(), "Ters yönde", _start_practice.bind(id, true) if not shut and not v.is_empty() else func(): GameState.notify("Antrenman 09:00 - 20:00 arası yapılır." if shut else "Piste çıkacak bir araban yok.", "warn"), UiKit.icon_tex("clock"))
+			Loc.f("3 tur (%d TL)", [Economy.cost(TrackDay.PRACTICE_FEE)]), _start_practice.bind(id, false), shut or v.is_empty(), "Ters yönde", _start_practice.bind(id, true) if not shut and not v.is_empty() else func(): GameState.notify("Antrenman 09:00 - 22:00 arası yapılır." if shut else "Piste çıkacak bir araban yok.", "warn"), UiKit.icon_tex("clock"))
 	if TrackDay.day().is_empty() and not v.is_empty(): _add_track_picker(v)
 	if int(TrackDay.state().get("drift", 0)) > 0: _add_note(Loc.f("Drift rekorun: %d puan", [int(TrackDay.state()["drift"])]))
 
@@ -1911,6 +1924,8 @@ func _open_settings_modal() -> void:
 	_add_section("Oynanış", "gamepad")
 	_add_row_card("Kontroller", "Klavye tuşlarını ve gamepad düğmelerini gör, değiştir.", "Aç", _go.bind(_open_settings_modal, _open_controls_modal), false, "", Callable(), UiKit.icon_tex("gamepad"))
 	_add_steer_slider()
+	_add_toggle("Çarpma hasarı kondisyonu etkilesin", "Açıkken çarpışmalar aracın kondisyonunu düşürür ve düşük kondisyon hız/ivmeyi etkiler.", "wrench", UiPrefs.damage_affects_condition, func():
+		UiPrefs.damage_affects_condition = not UiPrefs.damage_affects_condition; UiPrefs.save(); _open_settings_modal())
 	_add_choice("Ekonomi", "coin", Economy.LEVELS.map(func(l): return [l["id"], l["name"]]), str(Economy.level()["id"]), func(id):
 		Economy.set_level(id); _open_settings_modal())
 	_add_note(str(Economy.level()["desc"]))
@@ -2110,9 +2125,13 @@ func _add_setting(key: String, title: String, desc: String, icon_name: String) -
 		GameState.state_changed.emit()
 		_open_settings_modal())
 
-func _open_workbay_modal() -> void:
+func _open_workbay_modal(tab: String = "customers", my_uid: String = "") -> void:
 	var mom: int = int(Sim.get_shop_momentum())
 	_open_modal(Loc.f("Koç Oto Tamir — Müşteri akışı %%%d", [mom]), "board", "wrench")
+	_add_tabs([["customers", "Müşteri İşleri", "wrench"], ["my_car", "Aracım", "car"]], tab, func(t: String): _open_workbay_modal(t, my_uid))
+	if tab == "my_car":
+		_fill_workbay_my_car(my_uid)
+		return
 	var q: Array = GameState.s["shopQueue"]
 	if q.is_empty():
 		var hours_msg: String = "Dükkan mesai saatlerinde (09:00–18:00) açıkken ününe ve fiyatlarına göre Ekonomik / Standart / VIP müşteriler gelir." if Sim.is_shop_hours() else "Mesai saatleri dışındasın (09:00–18:00). Yeni müşteri gelmez, ancak içeride bekleyenler sabırları dolana kadar kalır."
@@ -2148,6 +2167,153 @@ func _open_workbay_modal() -> void:
 			not can_do, "", Callable(), c_tex
 		)
 	WorkshopBoard.hint_card(modal_body, _open_shop_furniture_modal)
+
+func _fill_workbay_my_car(selected_uid: String = "") -> void:
+	var vehicles: Array = GameState.s.get("vehicles", []).filter(func(x: Dictionary) -> bool: return GameState.is_vehicle_drivable(x))
+	if vehicles.is_empty():
+		_add_row_card("Sürülebilir aracın yok", "Kendi aracına bakım/tamir yapabilmek için önce sürülebilir bir araca sahip olmalısın.", "", Callable())
+		return
+	var v: Dictionary = {}
+	if selected_uid != "":
+		v = GameState.get_vehicle(selected_uid)
+	if v.is_empty() or not GameState.is_vehicle_drivable(v):
+		v = GameState.get_active_vehicle()
+	if v.is_empty() or not GameState.is_vehicle_drivable(v):
+		v = vehicles[0]
+	var uid: String = str(v["uid"])
+	_add_vehicle_picker(vehicles, uid, func(pick_uid: String): _open_workbay_modal("my_car", pick_uid))
+
+	var cond: int = int(v.get("condition", 100))
+	var drive_t: String = Catalog.drivetrain_of(v)
+	var dyno: Dictionary = Underground.calc_dyno(v)
+	var odo: int = int(round(GameState.ensure_vehicle_odometer(v)))
+	_add_row_card(
+		Loc.f("%s — Aktif Aracın", [v["name"]]),
+		Loc.f("Kondisyon: %%%d | Yakıt: %d/%d L | Çekiş: %s | Güç: %d HP | Kilometre: %d km", [cond, int(v.get("fuel", 0)), int(v.get("maxFuel", 50)), drive_t, int(dyno.get("hp", 90)), odo]),
+		"", Callable(), false, "", Callable(), PixelArt.vehicle_tex(v, true)
+	)
+
+	_add_section("Tamir & Periyodik Bakım", "wrench")
+	var need_rep: bool = cond < 99
+	_add_row_card(
+		"Kendi Aracını Tamir Et",
+		"Kendi dükkanında el emeğinle hasarı ve aşınmayı onarır. (10 Enerji, 30 dk)",
+		"Tamir Et!" if need_rep else "Kondisyon Tam ✓",
+		func():
+			if float(GameState.s["energy"]) < 10.0:
+				GameState.notify("Yeterli enerjin yok!", "warn"); return
+			_close_modal()
+			_play(MiniGames.pick("brake_job"), Loc.f("%s Tamiri", [v["name"]]), func(qual):
+				Sim.service_own_vehicle(uid, "repair", qual)
+				_open_workbay_modal("my_car", uid)),
+		not need_rep, "", Callable(), UiKit.icon_tex("wrench")
+	)
+	var oil_have: int = int(GameState.s.get("parts", {}).get("motor_oil", 0))
+	_add_row_card(
+		Loc.f("Periyodik Yağ & Filtre Bakımı (Stok: %d)", [oil_have]),
+		"1× Motor Yağı (4L) kullanır, motoru tazeler ve kondisyonu yükseltir. (8 Enerji, 25 dk)",
+		"Bakım Yap" if oil_have > 0 else "Yağ Yok",
+		func():
+			if float(GameState.s["energy"]) < 8.0:
+				GameState.notify("Yeterli enerjin yok!", "warn"); return
+			_close_modal()
+			_play(MiniGames.pick("oil_change"), Loc.f("%s Bakımı", [v["name"]]), func(qual):
+				Sim.service_own_vehicle(uid, "maintenance", qual)
+				_open_workbay_modal("my_car", uid)),
+		oil_have <= 0, "", Callable(), UiKit.icon_tex("fuel")
+	)
+
+	_add_section("Stoktan Kendi Parçanı Tak", "box")
+	var part_bonuses := {
+		"brake_pad": "Yol tutuş +0.25",
+		"tire_set": "Yol tutuş +0.35",
+		"suspension_kit": "Yol tutuş +0.45",
+		"clutch_kit": "İvme +22",
+		"timing_kit": "Son hız +12, İvme +14",
+		"engine_parts": "Son hız +20, İvme +28",
+		"gearbox_parts": "Son hız +18, İvme +20",
+		"tuning_kit": "Son hız +24, İvme +32, Tutuş +0.30",
+		"body_kit_parts": "Kondisyon %100, Tutuş +0.15"
+	}
+	var installed: Array = v.get("mods", [])
+	var shown := 0
+	for pid in part_bonuses.keys():
+		var have: int = int(GameState.s.get("parts", {}).get(pid, 0))
+		var is_on: bool = installed.has(pid)
+		if have <= 0 and not is_on: continue
+		shown += 1
+		var pinfo: Dictionary = Catalog.PART_MAP.get(pid, {"name": pid})
+		var pid_c: String = str(pid)
+		_add_row_card(
+			Loc.f("%s — Stok: %d", [pinfo["name"], have]),
+			Loc.f("Etki: %s • 20 dk sürer.", [part_bonuses[pid]]),
+			"Takılı ✓" if is_on else "Araca Tak",
+			func():
+				if Sim.install_shop_part_on_own_car(uid, pid_c):
+					_open_workbay_modal("my_car", uid),
+			is_on or have <= 0, "", Callable(), UiKit.icon_tex("box")
+		)
+	if shown == 0:
+		_add_note("Stokta takabileceğin yedek parça yok. Tarık Yedek Parça'dan veya telefondan parça alıp kendi aracına takabilirsin.")
+
+func _open_garage_park_modal() -> void:
+	_open_modal("Ev Garajı — Araç Parkı", "board", "home")
+	var vehicles: Array = GameState.s.get("vehicles", [])
+	var parked_in_garage: Array = []
+	var can_park: Array = []
+	for v in vehicles:
+		if str(v.get("uid", "")) == "veh_dogan_heritage" and int(v.get("heritageStage", 0)) < 5:
+			continue
+		if not GameState.is_vehicle_drivable(v): continue
+		if str(v.get("parkedScene", "")) == "home_garage":
+			parked_in_garage.append(v)
+		else:
+			can_park.append(v)
+
+	if not parked_in_garage.is_empty():
+		_add_section("Garajdaki Aracın", "car")
+		for gv in parked_in_garage:
+			var guid: String = str(gv["uid"])
+			_add_row_card(
+				Loc.f("%s [GARAJDA]", [gv["name"]]),
+				Loc.f("Kondisyon: %%%d | Yakıt: %d/%d L • Garajda güvende duruyor.", [int(gv.get("condition", 100)), int(gv.get("fuel", 0)), int(gv.get("maxFuel", 50))]),
+				"Bahçeye Çıkar",
+				func():
+					if Sim.unpark_vehicle_from_garage(guid):
+						_open_garage_park_modal(),
+				false, "", Callable(), PixelArt.vehicle_tex(gv, true)
+			)
+	else:
+		_add_note("Şu an garajda parklı sürülebilir bir aracın yok. Aşağıdan bir aracını garaja koyabilirsin.")
+
+	if not can_park.is_empty():
+		_add_section("Garaja Koyabileceğin Araçlar", "home")
+		var active_uid: String = str(GameState.s.get("drivingVehicleUid", ""))
+		for cv in can_park:
+			var cuid: String = str(cv["uid"])
+			var where_lbl: String = "Şu an sürüyorsun" if cuid == active_uid else Catalog.get_district_name(str(cv.get("parkedScene", "home_yard")))
+			_add_row_card(
+				str(cv["name"]),
+				Loc.f("Konum: %s | Kondisyon: %%%d | Yakıt: %d/%d L", [where_lbl, int(cv.get("condition", 100)), int(cv.get("fuel", 0)), int(cv.get("maxFuel", 50))]),
+				"Garaja Koy",
+				func():
+					if Sim.park_vehicle_in_garage(cuid):
+						_open_garage_park_modal(),
+				false, "", Callable(), PixelArt.vehicle_tex(cv, true)
+			)
+
+func _open_fuel_pump_modal() -> void:
+	var v: Dictionary = GameState.get_active_vehicle()
+	if v.is_empty():
+		GameState.notify("Yakıt doldurmak için aracın içinde olmalısın!", "warn")
+		return
+	if float(v.get("fuel", 0.0)) >= float(v.get("maxFuel", 50.0)) - 0.1:
+		GameState.notify("Depo zaten dolu!", "info")
+		return
+	_open_modal("Vadi Petrol — Yakıt Pompası", "board", "fuel")
+	var w := FuelPumpWidget.new().setup(v)
+	w.closed.connect(_close_modal)
+	modal_body.add_child(w)
 
 func _open_pricing_modal() -> void:
 	_open_modal("Fiyat Tahtası — Dükkan yönetimi", "board", "report")
@@ -2197,6 +2363,7 @@ func _open_heritage_modal() -> void:
 	var dogan: Dictionary = GameState.get_vehicle("veh_dogan_heritage")
 	var st: int = int(dogan.get("heritageStage", 0))
 	_open_modal(Loc.f("Dede Mirası — Aşama %d/6", [st]), "board", "car")
+	_add_row_card("Ev Garajı Araç Parkı", "Aktif aracını ev garajına koyabilir veya garajdaki aracını bahçeye çıkarabilirsin.", "Garaj Parkı", _go.bind(_open_heritage_modal, _open_garage_park_modal), false, "", Callable(), UiKit.icon_tex("home"))
 	var dtex: Texture2D = _veh_thumb_tex("classic", "dogan_slx", st)
 	_add_row_card("1994 Tofaş Doğan SLX — Güncel Durum", Loc.f("Restorasyon Aşaması: %d/6 | Kondisyon: %%%d | %s", [st, int(dogan.get("condition", 12)), "Sürülebilir!" if st >= 5 else "Aşama 5 tamamlanınca yola çıkar!"]), "", Callable(), false, "", Callable(), dtex)
 	for hs in Catalog.HERITAGE_STAGES:
@@ -2220,10 +2387,14 @@ func _open_kitchen_modal() -> void:
 
 func _open_food_shop(src: String, title: String) -> void:
 	_open_modal(title, "board", "food")
+	if src == "market":
+		_add_note("Marketten aldığın ürünler çantana (Kiler) eklenir. Doğrudan yenebilenleri Çanta'dan yiyebilir, malzemeleri evde pişirebilirsin.")
 	for f in Catalog.FOODS:
 		if f["source"] != src: continue
 		var fid: String = f["id"]
-		_add_row_card(Loc.f("%s — %d TL", [f["name"], int(f["price"])]), Loc.f("%s (+%d Enerji, +%d Tokluk)", [f["description"], int(f["energy"]), int(f["hunger"])]), "Satın Al", func(): Sim.buy_food(fid))
+		var have_txt: String = Loc.f(" | Çantanda: %d", [int(GameState.s.get("pantry", {}).get(fid, 0))]) if src == "market" else ""
+		var stat_txt: String = Loc.f(" (+%d Enerji, +%d Tokluk)", [int(f["energy"]), int(f["hunger"])]) if (int(f["energy"]) > 0 or int(f["hunger"]) > 0) else " (Evde pişirilir)"
+		_add_row_card(Loc.f("%s — %d TL", [f["name"], int(f["price"])]), Loc.f("%s%s%s", [f["description"], stat_txt, have_txt]), "Satın Al", func(): if Sim.buy_food(fid) and src == "market": _open_food_shop(src, title))
 
 ## tab: "tools" alet ve makineler, "jobs" iş listesi, "comfort" mobilya
 func _open_shop_furniture_modal(tab: String = "tools") -> void:

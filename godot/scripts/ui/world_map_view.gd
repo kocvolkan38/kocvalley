@@ -132,7 +132,9 @@ func _paint() -> void:
 		for k in range(4):
 			var a: float = fposmod(_t * 0.35 + k * 0.25 + q[0] * 0.1, 1.0)
 			var s: float = 4.0 + roundf(a * 4.0) * 2.0; _pic.draw_rect(Rect2((Vector2(q[0] * 2.0 + 4.0 + a * 22.0, q[1] * 2.0 - 6.0 - a * 34.0) / 2.0).round() * 2.0, Vector2(s, s)), Color(0.92, 0.92, 0.94, 0.55 * (1.0 - a)) * tint)
-	if _pins.has(_district()): # oyuncunun çerçeveli portresi
-		var p: Pin = _pins[_district()]; var at := p.position + Vector2(p.size.x * 0.5 + 40.0, 2.0)
-		if at.x + 80.0 > px.x: at.x = p.position.x + p.size.x * 0.5 - 118.0
-		UiKit.draw_portrait(_pic, PersonArt.portrait(PersonArt.from_appearance(GameState.s["appearance"])), Rect2(at.round(), Vector2(64, 58)))
+	if _pins.has(_district()): # oyuncunun portreli kompakt konum işareti
+		var p: Pin = _pins[_district()]
+		var tip := p.position + Vector2(p.size.x * 0.5 + 34.0, 42.0)
+		if tip.x + 22.0 > px.x: tip.x = p.position.x + p.size.x * 0.5 - 34.0
+		tip.y = clampf(tip.y, 44.0, px.y - 10.0)
+		LocalMapView.draw_player_pin(_pic, tip, PersonArt.portrait(PersonArt.from_appearance(GameState.s["appearance"])), _t)

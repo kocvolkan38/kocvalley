@@ -207,3 +207,13 @@ func xp_for_next_level(lvl: int) -> int:
 func get_district_name(scene_id: String) -> String:
 	var sc: Dictionary = SCENES.get(scene_id, {})
 	return str(sc.get("name", scene_id))
+
+func drivetrain_of(v: Dictionary) -> String:
+	if v.is_empty(): return "RWD"
+	var m: Dictionary = CAR_MODEL_MAP.get(str(v.get("modelId", "")), {})
+	var dt: String = str(m.get("drivetrain", ""))
+	if dt in ["AWD", "FWD", "RWD"]: return dt
+	var cat: String = str(v.get("category", "sedan"))
+	if cat == "suv": return "AWD"
+	if cat in ["economy", "sedan"]: return "FWD"
+	return "RWD"

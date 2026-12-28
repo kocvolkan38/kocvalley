@@ -67,6 +67,8 @@ var _high_rpm_hold: float = 0.0
 var _low_fuel_warned_uid: String = ""
 var _empty_fuel_warned_uid: String = ""
 var _empty_gas_cd: float = 0.0
+var _puddle_yaw_side: float = 1.0
+var _puddle_splash_cd: float = 0.0
 
 const ROOM_ZOOM := 1.62
 @onready var camera: Camera2D = $Camera2D
@@ -125,7 +127,9 @@ func take_impact(strength: float) -> void:
 		RetroAudio.crash()
 		Juice.feedback("small")
 		return
-	if not v.has("guest"): v["condition"] = maxf(10.0, float(v.get("condition", 80.0)) - clampf(strength * 0.012, 0.5, 3.5))
+	if not v.has("guest") and UiPrefs.damage_affects_condition:
+		v["condition"] = maxf(10.0, float(v.get("condition", 80.0)) - clampf(strength * 0.016, 0.8, 4.5))
+		GameState.state_changed.emit()
 	RetroAudio.crash()
 	Juice.feedback("medium" if strength > 130.0 else "small")
 	if strength > 130.0:
@@ -311,7 +315,13 @@ func _update_driving(delta: float, scene: Dictionary, v: Dictionary) -> Vector2:
 	var stats: Dictionary = Underground.drive_stats(v)
 	var max_spd: float = float(stats["maxSpeed"])
 	var accel: float = float(stats["accel"])
-	if float(v.get("condition", 100.0)) < 40.0: max_spd *= 0.72
+	var cond: float = float(v.get("condition", 100.0))
+	if UiPrefs.damage_affects_condition and cond < 60.0:
+		var c_fac: float = lerpf(0.70, 1.0, clampf((cond - 10.0) / 50.0, 0.0, 1.0))
+		max_spd *= c_fac
+		accel *= lerpf(0.76, 1.0, clampf((cond - 10.0) / 50.0, 0.0, 1.0))
+	elif cond < 40.0:
+		max_spd *= 0.72
 	if _wheelspin > 0.0:
 		accel *= 0.35
 		_emit_tire_smoke(delta, ang)
@@ -353,8 +363,41 @@ func _update_driving(delta: float, scene: Dictionary, v: Dictionary) -> Vector2:
 
 	max_spd = minf(max_spd * surface_mult, speed_cap)
 
+	# Büyük su birikintisi fiziği: AWD rahat geçer, RWD hafif arkadan kayar (spin atmaz), FWD hafif önden kayar (spin atmaz)
+	_puddle_splash_cd = maxf(0.0, _puddle_splash_cd - delta)
+	var stage_p := get_parent()
+	var in_big_puddle: bool = stage_p != null and stage_p.get("mirror") != null and stage_p.mirror.big_puddle_at(world_pos)
+	var puddle_steer: float = eff_steer
+	var puddle_grip: float = grip_mult
+	var puddle_loose: float = loose
+	if in_big_puddle and velocity.length() > 75.0:
+		var dt_type: String = Catalog.drivetrain_of(v)
+		if _puddle_splash_cd <= 0.0:
+			_puddle_splash_cd = 0.09
+			if stage_p.has_method("emit_water_splash"):
+				stage_p.call("emit_water_splash", world_pos, velocity)
+		if dt_type == "AWD":
+			# 4 çeker: neredeyse hiç kaymadan, çok hafif su direnciyle rahat geçer
+			velocity *= exp(-0.45 * delta)
+		elif dt_type == "RWD":
+			# Arka itiş: hafif hız düşüşü + kontrollü küçük arka kayma (asla spin atmaz!)
+			velocity *= exp(-1.55 * delta)
+			puddle_grip *= 0.86
+			if absf(steer) > 0.08: _puddle_yaw_side = signf(steer)
+			var tail_kick: float = _puddle_yaw_side * clampf(velocity.length() / 320.0, 0.25, 0.85) * 0.42 * delta
+			ang += tail_kick
+			var side_n := Vector2(-sin(ang), cos(ang))
+			var cur_lat: float = velocity.dot(side_n)
+			if absf(cur_lat) < 52.0:
+				velocity += side_n * (-_puddle_yaw_side) * 48.0 * delta
+		else:
+			# Önden çekiş (FWD): hafif hız düşüşü + hafif önden kayma (understeer — direksiyon tepkisi azalır, spin atmaz!)
+			velocity *= exp(-1.55 * delta)
+			puddle_steer *= 0.56
+			puddle_grip *= 0.90
+
 	var pull: float = gearbox.tick(velocity.dot(Vector2.RIGHT.rotated(ang)), float(stats["maxSpeed"]), throttle, is_drifting, delta)
-	var r := CarPhysics.step(velocity, ang, throttle, eff_steer, handbrake, max_spd, accel, float(stats["handling"]) * grip_mult, delta, loose, pull)
+	var r := CarPhysics.step(velocity, ang, throttle, puddle_steer, handbrake, max_spd, accel, float(stats["handling"]) * puddle_grip, delta, puddle_loose, pull)
 	velocity = r["vel"]
 	ang = r["ang"]
 	var fwd_spd: float = r["fwd"]

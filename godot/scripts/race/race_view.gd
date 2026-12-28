@@ -48,7 +48,10 @@ var _key: String = ""
 var _path: RacePath = null
 var _start_s: float = 0.0
 var _arrows: Array[Dictionary] = []   ## {pos, ang}
-var _signs: Array[Dictionary] = []    ## {pos, turn}
+var _signs: Array[Dictionary] = []    ## {pos, turn, ang, red_white}
+var _barriers: Array[Dictionary] = [] ## {pos, ang, len}: pist layout dallarını kapatan kırmızı-beyaz bariyerler
+var _route_id: String = ""
+var _scene_id: String = ""
 var _meetup: Array[RaceCar] = []
 var _track := false                    ## Pist: çizgi, bordür ve levhalar zeminde hazır
 var _slots: int = 4
@@ -84,6 +87,7 @@ func sync(session: RaceSession, scene_id: String) -> bool:
 				_track = false
 				_arrows.clear()
 				_signs.clear()
+				_barriers.clear()
 				_meetup = RaceSession.make_rivals(nr)
 				_setup_transit_convoy(tkey)
 			return true
@@ -98,11 +102,13 @@ func sync(session: RaceSession, scene_id: String) -> bool:
 	var key: String = "%s|%s|%s|%s|%s|%s" % [race["scene"], race["routeId"], race.get("reverse", false), race["startS"], GameState.s["totalDays"], "run" if session.is_running() else "meet"]
 	if key != _key:
 		_key = key
+		_route_id = str(race["routeId"])
+		_scene_id = str(race["scene"])
 		_start_s = float(race["startS"])
-		_path = session.path if session.is_running() else RacePath.of_route(Underground.get_route(str(race["routeId"])), bool(race.get("reverse", false)))
+		_path = session.path if session.is_running() else RacePath.of_route(Underground.get_route(_route_id), bool(race.get("reverse", false)))
 		_track = str(race.get("kind", "")) in ["track", "practice", "motor"]
 		_slots = (race["rivals"].size() + 1 if str(race["mode"]) == "race" else 0) if _track else 4
-		_painted = _track and str(race["routeId"]) != "pist_dogu"
+		_painted = _track and _route_id != "pist_dogu"
 		_build_marks()
 		_meetup = RaceSession.make_rivals(race)
 		_convoy.clear()
@@ -370,21 +376,68 @@ func meetup_cars() -> Array[RaceCar]:
 func _build_marks() -> void:
 	_arrows.clear()
 	_signs.clear()
-	if _track or _path == null: return
+	_barriers.clear()
+	if _path == null: return
+	if _ses != null and _ses.drag != null: return
 	var s: float = 0.0
 	var in_turn := false
+	var turn_thresh: float = 0.0028 if _track else 0.003
+	var sign_off: float = (_path.half + 24.0) if _track else 84.0
 	while s < _path.length:
 		var k: float = _path.curve_at(s)
-		var turning: bool = absf(k) > 0.003
+		var turning: bool = absf(k) > turn_thresh
 		if turning and not in_turn:
-			for back in [150.0, 215.0]:
-				_arrows.append({"pos": _path.point_at(s - back), "ang": _path.tangent_at(s - back).angle(), "turn": signf(k)})
-			# Levhalar virajın dış kenarına dizilir.
-			for f in [0.2, 0.5, 0.8]:
+			if not _track:
+				for back in [150.0, 215.0]:
+					_arrows.append({"pos": _path.point_at(s - back), "ang": _path.tangent_at(s - back).angle(), "turn": signf(k)})
+			# Levhalar virajın dış kenarına dizilir (pistte kırmızı-beyaz yönlendirme tabelası!).
+			for f in [0.18, 0.5, 0.82]:
 				var sp: float = s + f * PI * 0.5 * RacePath.CORNER_RADIUS
-				_signs.append({"pos": _path.point_at(sp) - _path.normal_at(sp) * signf(k) * 84.0, "turn": signf(k), "ang": _path.tangent_at(sp).angle()})
+				_signs.append({"pos": _path.point_at(sp) - _path.normal_at(sp) * signf(k) * sign_off, "turn": signf(k), "ang": _path.tangent_at(sp).angle(), "red_white": _track})
 		in_turn = turning
 		s += 8.0
+	if _track:
+		_build_track_barriers()
+
+## Aktif pist layout'unun kullanmadığı yan bağlantıları gerçek pistlerdeki gibi kırmızı-beyaz bariyerlerle kapatır.
+func _build_track_barriers() -> void:
+	var fam: String = _route_id.split("_")[0]
+	for r in Catalog.RACE_ROUTES:
+		if str(r.get("scene", "")) != _scene_id: continue
+		var rid: String = str(r.get("id", ""))
+		if rid == _route_id or rid.split("_")[0] != fam: continue
+		var other := RacePath.of_route(r)
+		var n: int = other.pts.size()
+		if n < 8: continue
+		for i in range(0, n, 2):
+			var p_cur: Vector2 = other.pts[i]
+			var p_prev: Vector2 = other.pts[posmod(i - 4, n)]
+			var d_cur: float = _min_dist_to_active(p_cur)
+			var d_prev: float = _min_dist_to_active(p_prev)
+			# Bir ucu aktif pistin içinde, diğer ucu kullanılmayan yan kola çıkıyorsa o kavşak ağzına bariyer koy!
+			var crossing_out: bool = d_prev < _path.half * 0.72 and d_cur >= _path.half + 26.0 and d_cur <= _path.half + 125.0
+			var crossing_in: bool = d_cur < _path.half * 0.72 and d_prev >= _path.half + 26.0 and d_prev <= _path.half + 125.0
+			if not (crossing_out or crossing_in): continue
+			var bpos: Vector2 = p_prev.lerp(p_cur, 0.52)
+			# Aktif pistin içine taşmasın, tam kenar ağzında dursun
+			if _min_dist_to_active(bpos) < _path.half + 8.0:
+				bpos = p_cur if crossing_out else p_prev
+			var too_close := false
+			for ex in _barriers:
+				if (ex["pos"] as Vector2).distance_to(bpos) < 120.0:
+					too_close = true; break
+			if too_close: continue
+			var branch_dir: Vector2 = (p_cur - p_prev).normalized()
+			var perp_ang: float = Vector2(-branch_dir.y, branch_dir.x).angle()
+			_barriers.append({"pos": bpos, "ang": perp_ang, "len": minf(152.0, _path.half * 1.9)})
+
+func _min_dist_to_active(pt: Vector2) -> float:
+	var best: float = INF
+	var pts: Array[Vector2] = _path.pts
+	for i in range(0, pts.size(), 3):
+		var d: float = pt.distance_squared_to(pts[i])
+		if d < best: best = d
+	return sqrt(best)
 
 func draw_ground(ci: CanvasItem) -> void:
 	if _transit_only or _path == null: return
@@ -477,6 +530,8 @@ func add_signs(draw_list: Array) -> void:
 			var q: Vector2 = start_pos() + Vector2(42.0 + _ses.drag.dist, s * (_path.half - 2.0))
 			draw_list.append({"y": q.y + 6.0, "type": "race_flag", "pos": q})
 		return
+	for br in _barriers:
+		draw_list.append({"y": float(br["pos"].y) + 8.0, "type": "race_barrier", "barrier": br})
 	for sg in _signs:
 		draw_list.append({"y": float(sg["pos"].y) + 6.0, "type": "race_sign", "sign": sg})
 	for d in [-1.0, 1.0]:
@@ -507,10 +562,21 @@ func draw_organizer(ci: CanvasItem, pos: Vector2, clock: float) -> void:
 				ci.draw_rect(Rect2(fx + 1.0 + cx * 4.0, fy + cy * 4.0, 4.0, 4.0), Color("#f4f0e6") if (cx + cy) % 2 == 0 else Color("#17181d"))
 	UiKit.draw_text(ci, pos + Vector2(-90.0, -52.0), Loc.t("Yarış Organizatörü"), 16, Color("#ffd98a"), HORIZONTAL_ALIGNMENT_CENTER, 180, Color("#17181d"))
 
-## Dönülecek yönü gösteren sarı-siyah ok levhası. Okun yönü ekrandaki gidişe göre seçilir.
+## Dönülecek yönü gösteren levha: sokakta sarı-siyah, pistte kırmızı-beyaz yönlendirme tabelası.
 func draw_sign(ci: CanvasItem, sg: Dictionary) -> void:
 	var p: Vector2 = sg["pos"]
+	var rw: bool = bool(sg.get("red_white", false))
 	ci.draw_rect(Rect2(p.x - 2.0, p.y - 10.0, 4.0, 16.0), Color("#4a4e58"))
+	if rw:
+		ci.draw_rect(Rect2(p.x - 18.0, p.y - 34.0, 36.0, 24.0), Color("#23150e"))
+		ci.draw_rect(Rect2(p.x - 16.0, p.y - 32.0, 32.0, 20.0), Color("#c43c30"))
+		var c := p + Vector2(0.0, -22.0)
+		var dir := Vector2.RIGHT.rotated(snappedf(float(sg["ang"]) + float(sg["turn"]) * PI * 0.25, PI * 0.25))
+		var up := Vector2(-dir.y, dir.x)
+		for off in [-7.0, 0.0, 7.0]:
+			var o: Vector2 = c + dir * off
+			ci.draw_polyline(PackedVector2Array([o - dir * 3.0 + up * 6.5, o + dir * 3.5, o - dir * 3.0 - up * 6.5]), Color("#efe8d8"), 3.0)
+		return
 	ci.draw_rect(Rect2(p.x - 14.0, p.y - 32.0, 28.0, 22.0), Color("#17181d"))
 	ci.draw_rect(Rect2(p.x - 12.0, p.y - 30.0, 24.0, 18.0), Color("#f2c22e"))
 	var c := p + Vector2(0.0, -21.0)
@@ -519,6 +585,26 @@ func draw_sign(ci: CanvasItem, sg: Dictionary) -> void:
 	for off in [-5.0, 2.0]:
 		var o: Vector2 = c + dir * off
 		ci.draw_polyline(PackedVector2Array([o - dir * 2.0 + up * 6.0, o + dir * 4.0, o - dir * 2.0 - up * 6.0]), Color("#17181d"), 3.0)
+
+## Kullanılmayan pist kolunu kapatan kırmızı-beyaz çizgili yarış bariyerleri.
+func draw_barrier(ci: CanvasItem, br: Dictionary) -> void:
+	var pos: Vector2 = br["pos"]
+	var ang: float = float(br["ang"])
+	var blen: float = float(br.get("len", 136.0))
+	var segs: int = maxi(4, int(round(blen / 22.0)))
+	var seg_w: float = blen / float(segs)
+	ci.draw_set_transform(pos, ang, Vector2.ONE)
+	# Yere düşen gölge
+	ci.draw_rect(Rect2(-blen * 0.5, -2.0, blen, 12.0), Color(0.08, 0.05, 0.04, 0.34))
+	# Kırmızı-beyaz modüler pist bariyer blokları
+	for i in range(segs):
+		var x0: float = -blen * 0.5 + float(i) * seg_w
+		var col: Color = Color("#c43c30") if i % 2 == 0 else Color("#efe8d8")
+		ci.draw_rect(Rect2(x0, -10.0, seg_w, 16.0), Color("#23150e"))
+		ci.draw_rect(Rect2(x0 + 1.5, -8.5, seg_w - 3.0, 13.0), col)
+		ci.draw_rect(Rect2(x0 + 1.5, -8.5, seg_w - 3.0, 3.0), col.lightened(0.18))
+		ci.draw_rect(Rect2(x0 + 1.5, 1.5, seg_w - 3.0, 3.0), col.darkened(0.22))
+	ci.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 func draw_flag(ci: CanvasItem, p: Vector2, clock: float) -> void:
 	var ftex: Texture2D = FxArt.frame("prop_race_flag", int(clock * 6.5))

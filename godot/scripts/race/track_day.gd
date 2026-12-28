@@ -10,8 +10,8 @@ const ME := StreetLeague.ME
 const MY_NUMBER: int = 38
 const EVERY: int = 3                    ## Üç günde bir pist günü
 const OPEN_MINUTE: int = 9 * 60
-const CLOSE_MINUTE: int = 16 * 60       ## Son kayıt
-const DUSK_MINUTE: int = 20 * 60        ## Program bundan sonra yürümez
+const CLOSE_MINUTE: int = 21 * 60       ## Son kayıt 21:00
+const DUSK_MINUTE: int = 22 * 60        ## Program 22:00'ye kadar sürer
 const PRACTICE_FEE: int = 150
 const POINTS: Array[int] = [10, 7, 5, 3, 2, 1]
 const FINAL_MULT: int = 2
@@ -147,7 +147,7 @@ static func register_problem(tier: int) -> String:
 	if not is_race_day(): return "Bugün pist günü değil."
 	if not day().is_empty(): return "Bugünkü kaydını kullandın."
 	if now() < OPEN_MINUTE: return "Kayıt 09:00'da açılır."
-	if now() >= CLOSE_MINUTE: return "Kayıt 16:00'da kapandı."
+	if now() >= CLOSE_MINUTE: return "Kayıt 21:00'de kapandı."
 	if not is_open_tier(tier): return Loc.f("Önce şunu kazan: %s", [CUPS[tier - 1]["name"]])
 	if int(GameState.s["money"]) < Economy.cost(CUPS[tier]["entry"]): return Loc.f("Giriş için %d TL gerekli!", [Economy.cost(CUPS[tier]["entry"])])
 	return ""

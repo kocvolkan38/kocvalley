@@ -81,6 +81,27 @@ func refresh() -> void:
 		it["pos"] = at
 		it["block"] = block_rect(it, at)
 		items.append(it)
+	# Ev garajına park edilen oyuncu aracını canlı göster
+	if sid == "home_garage":
+		var has_heritage := false
+		for ex in items:
+			if ex.has("car"): has_heritage = true; break
+		for v in GameState.s.get("vehicles", []):
+			if str(v.get("parkedScene", "")) != "home_garage": continue
+			if str(v.get("uid", "")) == "veh_dogan_heritage" and has_heritage: continue
+			var spr_g: String = PixelArt.side_of(PixelArt.get_vehicle_sprite_name(str(v.get("category", "sedan")), str(v.get("modelId", "")), int(v.get("heritageStage", -1))))
+			var git := {
+				"car": true, "sprite": spr_g, "paint": PixelArt.vehicle_hex(v), "veh": v,
+				"name": Loc.t(str(v.get("name", ""))), "base": CAR, "size": CAR,
+				"rot": 0, "flip": false, "view": "", "tint": Color.WHITE,
+				"x": 4.5, "y": 6.6 if has_heritage else 4.3
+			}
+			var ug = v.get("tunerMods", {}).get("underglow", null)
+			if ug != null and str(ug) != "": git["neon"] = str(ug)
+			git["pos"] = Vector2(float(git["x"]), float(git["y"])) * T
+			git["block"] = block_rect(git, git["pos"])
+			items.append(git)
+			break
 	_make_room()
 	_follow_hosts()
 	_sync_zones()
@@ -97,6 +118,7 @@ func _load_car(it: Dictionary) -> bool:
 			var d: Dictionary = GameState.get_vehicle("veh_dogan_heritage")
 			if d.is_empty(): return false
 			var st := int(d.get("heritageStage", 0))
+			if st >= 5 and str(d.get("parkedScene", "")) != "home_garage": return false
 			it["sprite"] = PixelArt.side_of(PixelArt.get_vehicle_sprite_name("classic", "dogan_slx", st)); it["paint"] = PixelArt.vehicle_hex(d); it["veh"] = d
 			var glow = d.get("tunerMods", {}).get("underglow", null)
 			if glow != null and str(glow) != "": it["neon"] = str(glow)

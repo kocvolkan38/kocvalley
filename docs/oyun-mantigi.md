@@ -95,7 +95,11 @@ Bütün para `Economy.earn`, `Economy.cost` ve `Economy.resale` işlevlerinden g
 - Stok motorlu araçlarda egzoz patlaması ve alev çıkmaz. Motor/egzoz modifiye edildikçe (`Underground.exhaust_mod_level`) yüksek devirli vites geçişlerinde ve yüksek devirde gaz bırakıldığında (overrun) olasılıksal egzoz patlaması ve ayrı bir olasılıkla egzoz alevi oluşur.
 - `H` tuşu korna çalar; ses araç türüne göre değişir (scooter, klasik çift ton, spor/tuner, kamyonet/SUV havalı korna, sedan, kart).
 - Araç satış noktalarında (OtoNet, İkinci El Oto Pazarı, telefon OtoNet) 2 dakikalık hasarsız ve ücretsiz test sürüşü yapılabilir; test sürüşündeki hasar veya yakıt tüketimi oyuncuyu etkilemez.
-- Dış bölgeler arası yol geçişleri karşılıklı kenarlardan bağlanır (soldan çıkınca yeni bölgenin sağından, alttan çıkınca üstünden girilir).
+- Dış bölgeler arası yol geçişleri karşılıklı kenarlardan bağlanır (soldan çıkınca yeni bölgenin sağından, alttan çıkınca üstünden girilir). Vadi Otoyolu doğudan KoçVadisi Pisti'ne, batıdan Eski Havaalanı (Drag Pisti) yoluna sürerek bağlanır.
+- **Çekiş tipi ve su birikintisi fiziği:** Her aracın çekiş düzeni (`AWD`, `RWD`, `FWD`) tanımlıdır. Büyük su birikintilerinden geçerken 4 çeker (`AWD`) araçlar rahatça geçer; arkadan itiş (`RWD`) araçlarda kontrollü hafif arka kayma ve hafif hız düşüşü, önden çekiş (`FWD`) araçlarda hafif önden kayma (understeer) ve hafif hız düşüşü yaşanır (spin atmaz).
+- **Kondisyon hasarı ayarı:** Çarpışmalarda aracın kondisyonunun düşmesi ve düşük kondisyonun hız/ivmeyi etkilemesi Ayarlar → Oynanış altından kapatılıp açılabilir.
+- **Basılı tutmalı yakıt dolumu:** Vadi Petrol yakıt pompasında düğmeye veya `E`/`Boşluk` tuşuna basılı tutularak yakıt doldurulur; erken bırakıldığında yalnızca o ana kadar dolan litre kadar ücret ödenir.
+- **Yaya tepkisi ve kaldırım güvenliği:** Araçla üzerine sürülen yayalar panikleyip (`!`) kenara kaçar; kasabalılar ve Turbo Kaan yol ortasında değil kaldırım ve mekan önlerinde dolaşır.
 
 **Hız göstergesi.** Araba ekranda 80 pikseldir ve gerçekte yaklaşık 4,3 metredir. Gösterge bu orana göre yazar, böylece sayı görüntüyle uyuşur.
 
@@ -113,7 +117,7 @@ Drag şeritleri ekranda kısaltılmış uzun yollar olduğu için çarpanları b
 
 **Sokak ligi** (21:00'den sonra). Üç lig: Mahalle, Sanayi, Gece. Her ligde yedi sabit rakip ve bir lig ağası vardır. Sezonlar 5, 6 ve 7 yarıştır. Puanlar 10, 6, 3, 1. İlk üçe giren lig ağasıyla finale çıkar, onu yenen bir üst lige geçer. Akşam yarış saatinde rakipler sokakta kendi aralarında canlı yarışır; oyuncu start kenarındaki Yarış Organizatörü ile konuşup katıldığında sahne yeniden açılarak tüm araçlar başlangıç çizgisinde start bekler.
 
-**Pist günü** (üç günde bir, kayıt 09:00-16:00). Üç kupa vardır: Halk Günü, Kulüp Kupası ve Vadi Pro Serisi. Bir günde tur yarışı, drift gösterisi ve grid yarışı koşulur. Uzun yarışlarda pit durağı vardır: lastik, yakıt, hasar ve yağmur.
+**Pist günü** (üç günde bir, kayıt 09:00-21:00). Üç kupa vardır: Halk Günü, Kulüp Kupası ve Vadi Pro Serisi. Bir günde tur yarışı, drift gösterisi ve grid yarışı koşulur. Pist yarışlarında pistin dışına (çim/kaçış alanı) çıkan araç belirgin biçimde yavaşlar; aktif pist düzeni kırmızı-beyaz viraj yön tabelaları ve kullanılmayan kolları kapatan kırmızı-beyaz pist bariyerleriyle işaretlenir. Uzun yarışlarda pit durağı vardır: lastik, yakıt, hasar ve yağmur.
 
 **Pistteki dört lig.** Her birinde C, B ve A klası bulunur.
 
@@ -138,7 +142,10 @@ Drag şeritleri ekranda kısaltılmış uzun yollar olduğu için çarpanları b
 
 ## 9. Ev ve kıyafet
 
-- Ev iki bölümdür: salon ve yatak odası. Yatak odasında yatak, gardırop ve boy aynası vardır.
+- Ev iki bölümdür: salon ve yatak odası. Yatak odasında yatak, gardırop ve boy aynası vardır. Ev bahçesinden veya garajdan aktif araç **Ev Garajı** içine park edilebilir veya tekrar bahçeye çıkarılabilir.
+- Marketten alınan yiyecek ve içecekler doğrudan tüketilmez, çantadaki Kiler bölümüne eklenir; doğrudan yenebilenler Çanta'dan yenebilir, pişirme malzemeleri evde mutfakta kullanılır.
+- Tamir dükkanındaki tamir alanı penceresinde **Aracım** sekmesi bulunur; oyuncu kendi aktif aracını tamir edebilir, yağ bakımını yapabilir ve stoktaki parçalarını doğrudan kendi aracına takabilir.
+- Harita penceresinde **Mahalle Haritası** (bulunulan bölgedeki işletmeler, dükkanlar, etkinlikler, görevler ve yol çıkışları) ile **Şehir Haritası** sekmeleri bulunur.
 - 27 ev eşyası satılır (salon, yatak odası, mutfak, eğlence, duvar). Bir kısmı en yüksek enerjiyi artırır; kitaplık ve maket vitrini tecrübe kazandırır.
 - Ev, garaj ve dükkanda eşyalar taşınır ve dört yöne döndürülür. Eşya kapıyı ya da yolu kapatacaksa konmaz. Duvardaki eşya duvarda kalır, dönmez.
 - Satın alınan kıyafet gardıropta bölmesine göre durur ve bedava değiştirilir. Seda Moda günlük, Taban Kundura ayakkabı, pistteki **Pole Yarış Giyim** yalnızca yarış kıyafeti satar.
