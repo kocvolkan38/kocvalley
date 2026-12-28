@@ -2528,12 +2528,12 @@ func _begin_tow_fade(mid_cb: Callable) -> void:
 	if _sleeping or _race_fading: return
 	_race_fading = true
 	var tw_out := create_tween()
-	tw_out.tween_property(self, "_sleep_fade", 1.0, 0.75).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	tw_out.tween_property(self, "_sleep_fade", 1.0, 0.45).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	await tw_out.finished
 	mid_cb.call()
-	await get_tree().create_timer(0.30).timeout
+	await get_tree().create_timer(0.20).timeout
 	var tw_in := create_tween()
-	tw_in.tween_property(self, "_sleep_fade", 0.0, 0.75).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	tw_in.tween_property(self, "_sleep_fade", 0.0, 0.45).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
 	await tw_in.finished
 	_race_fading = false
 	_set_paused(false)

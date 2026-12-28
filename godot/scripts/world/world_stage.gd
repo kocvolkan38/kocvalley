@@ -760,6 +760,42 @@ func trigger_dyno_animation() -> void:
 func is_tow_active() -> bool:
 	return not _tow.is_empty()
 
+## Çekici için bulunduğun yere en yakın gerçek yol şeridini oluşturur.
+func _build_tow_route(car_pos: Vector2) -> Dictionary:
+	var lane := traffic.find_nearest_lane(car_pos)
+	if not lane.is_empty():
+		return lane
+	# Trafik şeridi tanımlı olmayan bölgelerde (hurdalık, pist, çöl vb.) en yakın "road" karosunu bul
+	var tiles: Array = scene_def.get("tiles", [])
+	var h: int = tiles.size()
+	var w: int = tiles[0].size() if h > 0 else 0
+	var best_tile := Vector2i(-1, -1)
+	var best_d2 := INF
+	for ty in range(h):
+		var row: Array = tiles[ty]
+		for tx in range(w):
+			if str(row[tx]) != "road": continue
+			var p := Vector2((float(tx) + 0.5) * T, (float(ty) + 0.5) * T)
+			var d2: float = car_pos.distance_squared_to(p)
+			if d2 < best_d2:
+				best_d2 = d2; best_tile = Vector2i(tx, ty)
+	var center := car_pos
+	var dir := Vector2.RIGHT
+	if best_tile.x >= 0:
+		center = Vector2((float(best_tile.x) + 0.5) * T, (float(best_tile.y) + 0.5) * T)
+		var h_span := 0
+		for dx in [-3, -2, -1, 1, 2, 3]:
+			var nx: int = best_tile.x + int(dx)
+			if nx >= 0 and nx < w and str(tiles[best_tile.y][nx]) == "road": h_span += 1
+		var v_span := 0
+		for dy in [-3, -2, -1, 1, 2, 3]:
+			var ny: int = best_tile.y + int(dy)
+			if ny >= 0 and ny < h and str(tiles[ny][best_tile.x]) == "road": v_span += 1
+		dir = Vector2.DOWN if v_span > h_span else Vector2.RIGHT
+	var pts: Array[Vector2] = [center - dir * 500.0, center, center + dir * 500.0]
+	var cum: Array[float] = [0.0, 500.0, 1000.0]
+	return {"pts": pts, "cum": cum, "s": 500.0, "dist": car_pos.distance_to(center)}
+
 ## Telefon uygulamasından çekici çağrıldığında tüm yükleme ve götürme sekansını başlatır.
 func start_tow_rescue(veh_uid: String) -> bool:
 	if not _tow.is_empty() or race_session.is_running() or not bool(scene_def.get("isExterior", false)):
@@ -780,11 +816,13 @@ func start_tow_rescue(veh_uid: String) -> bool:
 				car_pos = pc["pos"]
 				car_ang = 0.0
 				break
-	# Çekicinin yol yönü (sağa veya sola düz hizalı gelir, yoldan devam edip çıkar)
-	var dir := Vector2.LEFT if cos(car_ang) < -0.25 else Vector2.RIGHT
-	var truck_ang := 0.0 if dir.x >= 0.0 else PI
-	var stop_pos := car_pos + dir * 102.0
-	var start_pos := car_pos - dir * 420.0
+
+	var route := _build_tow_route(car_pos)
+	var stop_s: float = float(route["s"])
+	var start_s: float = stop_s - 290.0
+	var exit_s: float = stop_s + 370.0
+	var start_samp := Traffic.sample_lane(route["pts"], route["cum"], start_s)
+	var stop_samp := Traffic.sample_lane(route["pts"], route["cum"], stop_s)
 
 	_tow = {
 		"phase": "approach",
@@ -793,17 +831,24 @@ func start_tow_rescue(veh_uid: String) -> bool:
 		"veh": v,
 		"fee": fee,
 		"driving_it": driving_it,
-		"dir": dir,
-		"truck_ang": truck_ang,
-		"truck_pos": start_pos,
-		"stop_pos": stop_pos,
+		"pts": route["pts"],
+		"cum": route["cum"],
+		"s": start_s,
+		"stop_s": stop_s,
+		"exit_s": exit_s,
+		"truck_pos": start_samp["pos"],
+		"truck_ang": float(start_samp["ang"]),
+		"truck_dir": start_samp["dir"],
+		"stop_pos": stop_samp["pos"],
+		"stop_ang": float(stop_samp["ang"]),
+		"stop_dir": stop_samp["dir"],
 		"car_start": car_pos,
 		"car_ang_start": car_ang,
 		"car_pos": car_pos,
 		"car_ang": car_ang,
 		"car_scale": 1.0,
 		"loaded": false,
-		"speed": 215.0,
+		"speed": 340.0,
 		"fade_sent": false,
 	}
 	if player:
@@ -812,7 +857,7 @@ func start_tow_rescue(veh_uid: String) -> bool:
 		player.current_speed_kmh = 0
 	GameState.time_paused = true
 	RetroAudio.engine_start()
-	GameState.notify("Çekici yola çıktı, lütfen bekle...", "info")
+	GameState.notify("Çekici yola çıktı!", "info")
 	return true
 
 func _step_tow(delta: float) -> void:
@@ -821,29 +866,42 @@ func _step_tow(delta: float) -> void:
 		player.input_blocked = true
 		player.velocity = Vector2.ZERO
 	_tow["t"] = float(_tow["t"]) + delta
-	var dir: Vector2 = _tow["dir"]
-	var tp: Vector2 = _tow["truck_pos"]
-	var sp: Vector2 = _tow["stop_pos"]
+	var pts: Array = _tow["pts"]
+	var cum: Array = _tow["cum"]
 	match str(_tow["phase"]):
 		"approach":
-			var rem: float = tp.distance_to(sp)
-			var spd: float = clampf(rem * 2.4, 48.0, 235.0)
+			var s_now: float = float(_tow["s"])
+			var stop_s: float = float(_tow["stop_s"])
+			var rem: float = stop_s - s_now
+			var spd: float = clampf(rem * 3.8, 95.0, 360.0)
 			if rem <= spd * delta + 2.0:
-				_tow["truck_pos"] = sp
+				s_now = stop_s
+				_tow["s"] = s_now
+				var samp := Traffic.sample_lane(pts, cum, s_now)
+				_tow["truck_pos"] = samp["pos"]
+				_tow["truck_ang"] = float(samp["ang"])
+				_tow["truck_dir"] = samp["dir"]
 				_tow["phase"] = "pause_load"
 				_tow["t"] = 0.0
 			else:
-				_tow["truck_pos"] = tp + dir * spd * delta
+				s_now += spd * delta
+				_tow["s"] = s_now
+				var samp := Traffic.sample_lane(pts, cum, s_now)
+				_tow["truck_pos"] = samp["pos"]
+				_tow["truck_ang"] = float(samp["ang"])
+				_tow["truck_dir"] = samp["dir"]
 		"pause_load":
-			if float(_tow["t"]) >= 0.40:
+			if float(_tow["t"]) >= 0.22:
 				_tow["phase"] = "load"
 				_tow["t"] = 0.0
 				_tow["loaded"] = true
 				RetroAudio.tow_winch()
 		"load":
-			var u: float = clampf(float(_tow["t"]) / 1.25, 0.0, 1.0)
+			var u: float = clampf(float(_tow["t"]) / 0.85, 0.0, 1.0)
 			var e: float = u * u * (3.0 - 2.0 * u)
-			var deck_pos: Vector2 = sp - dir * 22.0
+			var tp: Vector2 = _tow["truck_pos"]
+			var td: Vector2 = _tow["truck_dir"]
+			var deck_pos: Vector2 = tp - td * 22.0
 			_tow["car_pos"] = Vector2(_tow["car_start"]).lerp(deck_pos, e)
 			_tow["car_ang"] = lerp_angle(float(_tow["car_ang_start"]), float(_tow["truck_ang"]), e)
 			_tow["car_scale"] = lerpf(1.0, 0.94, e)
@@ -852,19 +910,23 @@ func _step_tow(delta: float) -> void:
 				_tow["t"] = 0.0
 				RetroAudio.wrench()
 		"pause_go":
-			if float(_tow["t"]) >= 0.35:
+			if float(_tow["t"]) >= 0.20:
 				_tow["phase"] = "depart"
 				_tow["t"] = 0.0
-				_tow["speed"] = 25.0
+				_tow["speed"] = 70.0
 				RetroAudio.engine_start()
 		"depart":
-			var spd: float = minf(290.0, float(_tow["speed"]) + 210.0 * delta)
+			var spd: float = minf(380.0, float(_tow["speed"]) + 340.0 * delta)
 			_tow["speed"] = spd
-			tp = tp + dir * spd * delta
-			_tow["truck_pos"] = tp
-			_tow["car_pos"] = tp - dir * 22.0
-			_tow["car_ang"] = float(_tow["truck_ang"])
-			if tp.distance_to(sp) > 540.0 and not bool(_tow["fade_sent"]):
+			var s_now: float = float(_tow["s"]) + spd * delta
+			_tow["s"] = s_now
+			var samp := Traffic.sample_lane(pts, cum, s_now)
+			_tow["truck_pos"] = samp["pos"]
+			_tow["truck_ang"] = float(samp["ang"])
+			_tow["truck_dir"] = samp["dir"]
+			_tow["car_pos"] = Vector2(samp["pos"]) - Vector2(samp["dir"]) * 22.0
+			_tow["car_ang"] = float(samp["ang"])
+			if s_now >= float(_tow["exit_s"]) and not bool(_tow["fade_sent"]):
 				_tow["fade_sent"] = true
 				_tow["phase"] = "fade"
 				tow_fade_requested.emit(_finish_tow_drop)
@@ -880,12 +942,26 @@ func _finish_tow_drop() -> void:
 	if fee > 0:
 		GameState.s["money"] = maxi(0, int(GameState.s["money"]) - fee)
 		GameState.record_stat("expenseTow", fee)
+	var added_l: float = 0.0
+	var fuel_cost: int = 0
 	if not v.is_empty():
 		v["parkedScene"] = "valley_highway"
+		# Benzinlikte hemen hareket edebilmek (ve yanlışlıkla araçtan inse bile kalmamak) için az miktar acil yakıt ekle
+		var cur_f: float = float(v.get("fuel", 0.0))
+		var target_emergency: float = minf(3.0, float(v.get("maxFuel", 30.0)))
+		if cur_f < target_emergency:
+			added_l = target_emergency - cur_f
+			var raw_cost: int = maxi(15, int(round(added_l * float(GameState.s.get("fuelPricePerLiter", 44)) * 0.35)))
+			fuel_cost = mini(int(GameState.s["money"]), raw_cost)
+			if fuel_cost > 0:
+				GameState.s["money"] = int(GameState.s["money"]) - fuel_cost
+				GameState.record_stat("expenseFoodFuel", fuel_cost)
+			v["fuel"] = target_emergency
 		GameState.s["drivingVehicleUid"] = uid
 		GameState.s["vehicleAngle"] = 0.0
 		GameState.s["vehicleSpeed"] = 0.0
-	var drop := Vector2(33.0, 6.4) * T
+	# Pompanın katı alanının dışında, yolun açık kenarında (1056, 256) ve pompa etkileşim menzilinde bırak
+	var drop := Vector2(33.0, 8.0) * T
 	GameState.s["currentScene"] = "valley_highway"
 	GameState.s["playerX"] = drop.x
 	GameState.s["playerY"] = drop.y
@@ -895,7 +971,10 @@ func _finish_tow_drop() -> void:
 		player.current_speed_kmh = 0
 	GameState.save_game()
 	RetroAudio.cash()
-	GameState.notify(Loc.f("Çekici aracını Vadi Petrol'e getirdi! (-%d TL)", [fee]), "good")
+	if added_l > 0.1:
+		GameState.notify(Loc.f("Çekici aracını Vadi Petrol'e getirdi (-%d TL) ve %d L acil yakıt eklendi (-%d TL). Kalanını pompadan doldur!", [fee, int(ceil(added_l)), fuel_cost]), "good")
+	else:
+		GameState.notify(Loc.f("Çekici aracını Vadi Petrol'e getirdi! (-%d TL)", [fee]), "good")
 	GameState.state_changed.emit()
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -1049,7 +1128,8 @@ func _check_portals_and_proximity() -> void:
 		var near := INF   # üst üste binen yerlerde oyuncuya en yakın olan seçilir
 		for iz in scene_def.get("interactables", []):
 			var ir := Rect2(float(iz["x"]) * T, float(iz["y"]) * T, float(iz["w"]) * T, float(iz["h"]) * T)
-			if not ir.grow(16.0).has_point(ppos): continue
+			var grow_px: float = 42.0 if str(iz.get("action", "")) == "fuel_pump" else 16.0
+			if not ir.grow(grow_px).has_point(ppos): continue
 			var far: float = ppos.distance_to(ppos.clamp(ir.position, ir.end)) + ppos.distance_to(ir.get_center()) * 0.01
 			if far >= near: continue
 			near = far; current_interactable = iz

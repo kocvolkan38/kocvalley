@@ -55,6 +55,48 @@ func setup(def: Dictionary) -> void:
 		_lanes.append(_round(raw))
 	_max = _lanes.size() * int(PER_LANE.get(str(def.get("id", "")), 0))
 
+## Verilen konuma en yakın gerçek trafik şeridini ve o şerit üstündeki mesafeyi döndürür (çekici vb. için).
+func find_nearest_lane(pos: Vector2) -> Dictionary:
+	var best := {}
+	var best_d2 := INF
+	for pts in _lanes:
+		if pts.size() < 2: continue
+		var cum: Array[float] = [0.0]
+		for i in range(pts.size() - 1):
+			cum.append(cum[i] + pts[i].distance_to(pts[i + 1]))
+		for i in range(pts.size() - 1):
+			var a: Vector2 = pts[i]
+			var b: Vector2 = pts[i + 1]
+			var ab: Vector2 = b - a
+			var l2: float = ab.length_squared()
+			if l2 < 0.001: continue
+			var t: float = clampf((pos - a).dot(ab) / l2, 0.0, 1.0)
+			var proj: Vector2 = a + ab * t
+			var d2: float = pos.distance_squared_to(proj)
+			if d2 < best_d2:
+				best_d2 = d2
+				best = {"pts": pts, "cum": cum, "s": cum[i] + ab.length() * t, "dist": sqrt(d2)}
+	return best
+
+static func sample_lane(pts: Array, cum: Array, s: float) -> Dictionary:
+	if pts.size() < 2:
+		return {"pos": Vector2.ZERO, "ang": 0.0, "dir": Vector2.RIGHT}
+	var total: float = float(cum[cum.size() - 1])
+	if s <= 0.0:
+		var d0: Vector2 = (pts[1] - pts[0]).normalized()
+		return {"pos": pts[0] + d0 * s, "ang": d0.angle(), "dir": d0}
+	if s >= total:
+		var dn: Vector2 = (pts[pts.size() - 1] - pts[pts.size() - 2]).normalized()
+		return {"pos": pts[pts.size() - 1] + dn * (s - total), "ang": dn.angle(), "dir": dn}
+	for i in range(cum.size() - 1):
+		if s <= float(cum[i + 1]) + 0.001:
+			var seg: float = maxf(0.001, float(cum[i + 1]) - float(cum[i]))
+			var u: float = clampf((s - float(cum[i])) / seg, 0.0, 1.0)
+			var d: Vector2 = (pts[i + 1] - pts[i]).normalized()
+			return {"pos": pts[i].lerp(pts[i + 1], u), "ang": d.angle(), "dir": d}
+	var dl: Vector2 = (pts[pts.size() - 1] - pts[pts.size() - 2]).normalized()
+	return {"pos": pts[pts.size() - 1], "ang": dl.angle(), "dir": dl}
+
 ## Keskin köşeleri yay yapar.
 func _round(raw: Array[Vector2]) -> Array[Vector2]:
 	var out: Array[Vector2] = [raw[0]]
