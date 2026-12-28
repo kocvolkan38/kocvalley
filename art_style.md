@@ -6,7 +6,7 @@ Bu dosya oyunun görsel kurallarıdır. Projede çalışan herkes (insan ya da y
 - **Tür:** üstten hafif eğik bakışlı, sıcak renkli piksel sanatı. Stardew Valley sıcaklığı ile 90'lar ve 2000'lerin modifiye kültürü bir arada.
 - **Gündüz** huzurlu kasaba: krem, ahşap, çim yeşili, kiremit. **Gece** sokak yarışı: koyu lacivert, asfalt, neon. **Pist günü** şenlik: damalı, kırmızı-beyaz bordür, flama, tribün.
 - Her şey elle yapılmış, biraz kullanılmış ve sevimli görünür. Parlak plastik, düz vektör, degrade, bulanıklık ve gerçekçi doku kullanılmaz.
-- Bütün görseller kodla çizilir. Dışarıdan resim, yazı tipi ya da marka logosu eklenmez. Araba ve dükkan adları uydurmadır.
+- Oyun içi bütün dünya ve arayüz görselleri kodla çizilir; yalnızca ana menü/uygulama amblemi (`logo_kocvalley.png` / `icon_512.png`) bu rehberin piksel sanatı ve `#23150e` dış çizgi kurallarına uygun olarak Nano Banana ile üretilir. Gerçek marka logosu eklenmez; araba ve dükkan adları uydurmadır.
 
 ## 2. Piksel ızgarası
 | Kural | Değer |
@@ -156,3 +156,4 @@ Aynı görselde farklı piksel boyu karışmaz. Döndürme yalnızca araçlarda 
 - **2026-12-27:** Ana menüye 16×16 piksel sanat `github` simgesi ve açılışta otomatik güncelleme denetimiyle beliren "Güncelle" düğmesi eklendi.
 - **2026-12-27:** Gündüz-akşam-gece geçişleri `Daylight` ile 24 saatlik kesintisiz eğriye alındı; güneşin gün boyu doğudan batıya hareketine göre yönlü bina/ağaç/araç gölgeleri ve akşam lambalarının yumuşak yanması eklendi. Gece sokak yarışçıları komşu sahnelerden sürerek gelip yol kenarına tek sıra park eder; organizatörle yarışa girerken yumuşak kararma-açılma geçişiyle start çizgisine dizilirler.
 - **2026-12-28:** Ev, garaj ve tamir dükkanındaki duvar saatleri (`i_w_clock`) oyun saatini 15 dakikalık çeyrek aralıklarla gösteren canlı akrep-yelkovanla çizilir hale getirildi.
+- **2026-12-28:** Ana menü ve uygulama logosu (`logo_kocvalley.png`, `icon_512.png`) Nano Banana ile pirinç çerçeveli, 90'lar tuner sedan ve anahtar temalı piksel sanat amblemine yükseltildi.
