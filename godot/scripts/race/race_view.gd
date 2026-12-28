@@ -492,13 +492,19 @@ func draw_organizer(ci: CanvasItem, pos: Vector2, clock: float) -> void:
 	ci.draw_circle(pos + Vector2(0, 4), 10.0, Color(0.08, 0.05, 0.04, 0.34))
 	var tex: Texture2D = PersonArt.tex(organizer_look(), "s", int(clock * 2.0), false)
 	if tex: ci.draw_texture_rect(tex, Rect2((pos + Vector2(0, 4) - PersonArt.FOOT).round(), PersonArt.DRAW), false)
-	# Elinde sallanan küçük damalı start bayrağı
-	var wave: float = sin(clock * 5.0) * 2.0
-	var fx: float = pos.x + 11.0; var fy: float = pos.y - 26.0 + wave
-	ci.draw_line(Vector2(fx, pos.y - 8.0), Vector2(fx, fy), Color("#d9d5c8"), 2.0)
-	for cx in range(3):
-		for cy in range(2):
-			ci.draw_rect(Rect2(fx + 1.0 + cx * 4.0, fy + cy * 4.0, 4.0, 4.0), Color("#f4f0e6") if (cx + cy) % 2 == 0 else Color("#17181d"))
+	# Elinde sallanan piksel sanat damalı start bayrağı
+	var hflag: Texture2D = FxArt.frame("prop_hand_flag", int(clock * 6.0))
+	if hflag:
+		var hsz := hflag.get_size() * 2.0
+		var bob: float = roundf(sin(clock * 5.0) * 1.5)
+		ci.draw_texture_rect(hflag, Rect2((pos + Vector2(8.0, -34.0 + bob)).round(), hsz), false)
+	else:
+		var wave: float = sin(clock * 5.0) * 2.0
+		var fx: float = pos.x + 11.0; var fy: float = pos.y - 26.0 + wave
+		ci.draw_line(Vector2(fx, pos.y - 8.0), Vector2(fx, fy), Color("#d9d5c8"), 2.0)
+		for cx in range(3):
+			for cy in range(2):
+				ci.draw_rect(Rect2(fx + 1.0 + cx * 4.0, fy + cy * 4.0, 4.0, 4.0), Color("#f4f0e6") if (cx + cy) % 2 == 0 else Color("#17181d"))
 	UiKit.draw_text(ci, pos + Vector2(-90.0, -52.0), Loc.t("Yarış Organizatörü"), 16, Color("#ffd98a"), HORIZONTAL_ALIGNMENT_CENTER, 180, Color("#17181d"))
 
 ## Dönülecek yönü gösteren sarı-siyah ok levhası. Okun yönü ekrandaki gidişe göre seçilir.
@@ -515,6 +521,11 @@ func draw_sign(ci: CanvasItem, sg: Dictionary) -> void:
 		ci.draw_polyline(PackedVector2Array([o - dir * 2.0 + up * 6.0, o + dir * 4.0, o - dir * 2.0 - up * 6.0]), Color("#17181d"), 3.0)
 
 func draw_flag(ci: CanvasItem, p: Vector2, clock: float) -> void:
+	var ftex: Texture2D = FxArt.frame("prop_race_flag", int(clock * 6.5))
+	if ftex:
+		var fsz := ftex.get_size() * 2.0
+		ci.draw_texture_rect(ftex, Rect2((p + Vector2(-8.0, 4.0 - fsz.y)).round(), fsz), false)
+		return
 	ci.draw_rect(Rect2(p.x - 6.0, p.y - 2.0, 12.0, 7.0), Color("#2a2d36"))
 	ci.draw_rect(Rect2(p.x - 1.5, p.y - 62.0, 3.0, 62.0), Color("#c9ced8"))
 	for cx in range(5):
@@ -534,7 +545,7 @@ func draw_car(ci: CanvasItem, c: RaceCar, label: bool) -> void:
 	if tex == null: return
 	ci.draw_set_transform(c.pos, c.ang, Vector2.ONE)
 	if c.nitro_on:
-		ci.draw_colored_polygon(PackedVector2Array([Vector2(-30, -5), Vector2(-54 - randf() * 14.0, 0), Vector2(-30, 5)]), Color("#36f5ff"))
+		FxArt.draw_exhaust_fx(ci, Vector2(-c.size.x * 0.42, 0.0), true, -1.0, Time.get_ticks_msec() * 0.001)
 	if c.chute: draw_chute(ci, c.size.x)
 	ci.draw_texture_rect(tex, Rect2(-c.size * 0.5, c.size), false)
 	if c.braking and c.size.x == CAR_W and c.hook == 0.55:

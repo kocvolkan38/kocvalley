@@ -1,0 +1,150 @@
+{
+  "schema": "codeart2d.pixelspec.v1",
+  "name": "prop_shop_diag",
+  "canvas": [
+    18,
+    14
+  ],
+  "anchor_px": [
+    9,
+    13
+  ],
+  "palette": {
+    "k": "#23150e",
+    "a": "#48464d",
+    "z": "#26262f",
+    "v": "#58c46a",
+    "j": "#9af0ad",
+    "b": "#36e0ee",
+    "y": "#f5d138",
+    "o": "#ff9a3c",
+    "r": "#e0463a"
+  },
+  "poses": {
+    "f0": [
+      "..................",
+      ".aaaaaaaaaaaaaaaa.",
+      ".avzbzzzzzzzzzoza.",
+      ".azzzzzzzzzzzzzza.",
+      ".azzzzzzzzjzzzzza.",
+      ".azzzzjzzjzzzzzza.",
+      ".azzzvzvzzzvzzzza.",
+      ".azzvzzzvzzzzbbza.",
+      ".azvzzzzzzzzzbbza.",
+      ".avzzzzzzzzzzbbza.",
+      ".abzzzzzzzzzzbbza.",
+      ".azzzzzzzzzzzzzza.",
+      ".aaaaaaaaaaaaaaaa.",
+      ".................."
+    ],
+    "f1": [
+      "..................",
+      ".aaaaaaaaaaaaaaaa.",
+      ".ajzbzzzzzzzzzoza.",
+      ".azzzzzzzzzzzzzza.",
+      ".azzzzzzjzzzzzzza.",
+      ".azzjzzjzzzzzyyza.",
+      ".azvzvzzzvzzzyyza.",
+      ".avzzbvzzzzzzbbza.",
+      ".azzzzzzzzzvzbbza.",
+      ".azzzzzzzzvzzbbza.",
+      ".azzzzzzzzzzzbbza.",
+      ".azzzzzzzzzzzzzza.",
+      ".aaaaaaaaaaaaaaaa.",
+      ".................."
+    ],
+    "f2": [
+      "..................",
+      ".aaaaaaaaaaaaaaaa.",
+      ".avzbzzzzzzzzzyza.",
+      ".azzzzzzzzzzzzzza.",
+      ".azzzzjzzzzzzrrza.",
+      ".ajzzjzzzzzzzyyza.",
+      ".azvzzzvzzzvzyyza.",
+      ".azzvzzzzzvzzbbza.",
+      ".azzzzzzzvzzzbbza.",
+      ".azzzzzzvzzzzbbza.",
+      ".azzzzzzbzzzzbbza.",
+      ".azzzzzzzzzzzzzza.",
+      ".aaaaaaaaaaaaaaaa.",
+      ".................."
+    ],
+    "f3": [
+      "..................",
+      ".aaaaaaaaaaaaaaaa.",
+      ".ajzbzzzzzzzzzyza.",
+      ".azzzzzzzzzzzzzza.",
+      ".azzjzzzzzzzzzzza.",
+      ".azjzzzzzzjzzzzza.",
+      ".azzzvzzzvzvzyyza.",
+      ".avzzzzzvzzbzbbza.",
+      ".azzzzzvzzzzzbbza.",
+      ".azzzzvzzzzzzbbza.",
+      ".azzzzzzzzzzzbbza.",
+      ".azzzzzzzzzzzzzza.",
+      ".aaaaaaaaaaaaaaaa.",
+      ".................."
+    ]
+  },
+  "layers": [
+    {
+      "name": "main",
+      "z": 0,
+      "origin": [
+        0,
+        0
+      ],
+      "rows": "f0"
+    }
+  ],
+  "frames": [
+    {
+      "name": "prop_shop_diag_0",
+      "layers": {
+        "main": {
+          "rows": "f0"
+        }
+      }
+    },
+    {
+      "name": "prop_shop_diag_1",
+      "layers": {
+        "main": {
+          "rows": "f1"
+        }
+      }
+    },
+    {
+      "name": "prop_shop_diag_2",
+      "layers": {
+        "main": {
+          "rows": "f2"
+        }
+      }
+    },
+    {
+      "name": "prop_shop_diag_3",
+      "layers": {
+        "main": {
+          "rows": "f3"
+        }
+      }
+    }
+  ],
+  "clips": {
+    "play": {
+      "frames": [
+        "prop_shop_diag_0",
+        "prop_shop_diag_1",
+        "prop_shop_diag_2",
+        "prop_shop_diag_3"
+      ],
+      "duration_ms": 190,
+      "loop": true
+    }
+  },
+  "outline": {
+    "mode": "solid",
+    "color": "k"
+  }
+}

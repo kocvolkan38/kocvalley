@@ -1,0 +1,190 @@
+{
+  "schema": "generate2dsprite.palette.v1",
+  "name": "KocValley Master",
+  "colors": [
+    {
+      "hex": "#23150e",
+      "reserved": true
+    },
+    {
+      "hex": "#1d1420",
+      "reserved": true
+    },
+    {
+      "hex": "#fff0cf",
+      "reserved": true
+    },
+    {
+      "hex": "#2f1c10",
+      "reserved": true
+    },
+    {
+      "hex": "#6b4727",
+      "reserved": true
+    },
+    {
+      "hex": "#fff3d6",
+      "reserved": true
+    },
+    {
+      "hex": "#f3e2bd",
+      "reserved": true
+    },
+    {
+      "hex": "#d9bf8d",
+      "reserved": true
+    },
+    {
+      "hex": "#4a2b1a",
+      "reserved": true
+    },
+    {
+      "hex": "#7a4a2b",
+      "reserved": true
+    },
+    {
+      "hex": "#a56a3c",
+      "reserved": true
+    },
+    {
+      "hex": "#8d95a1",
+      "reserved": true
+    },
+    {
+      "hex": "#f2b83a",
+      "reserved": true
+    },
+    {
+      "hex": "#1f6f34",
+      "reserved": true
+    },
+    {
+      "hex": "#b3301f",
+      "reserved": true
+    },
+    {
+      "hex": "#48464d",
+      "reserved": true
+    },
+    {
+      "hex": "#aca290",
+      "reserved": true
+    },
+    {
+      "hex": "#94795a",
+      "reserved": true
+    },
+    {
+      "hex": "#dcb26c",
+      "reserved": true
+    },
+    {
+      "hex": "#26262f",
+      "reserved": true
+    },
+    {
+      "hex": "#3a3a46",
+      "reserved": true
+    },
+    {
+      "hex": "#36e0ee",
+      "reserved": true
+    },
+    {
+      "hex": "#ef4fb0",
+      "reserved": true
+    },
+    {
+      "hex": "#7df9ff",
+      "reserved": true
+    },
+    {
+      "hex": "#ffd98a",
+      "reserved": true
+    },
+    {
+      "hex": "#c43c30",
+      "reserved": true
+    },
+    {
+      "hex": "#efe8d8",
+      "reserved": true
+    },
+    {
+      "hex": "#17181d",
+      "reserved": true
+    },
+    {
+      "hex": "#f4f0e6",
+      "reserved": true
+    },
+    {
+      "hex": "#f5d138",
+      "reserved": true
+    },
+    {
+      "hex": "#c9743a",
+      "reserved": true
+    },
+    {
+      "hex": "#2f7bbd",
+      "reserved": true
+    },
+    {
+      "hex": "#e0463a",
+      "reserved": true
+    },
+    {
+      "hex": "#8a5ac2",
+      "reserved": true
+    },
+    {
+      "hex": "#58c46a",
+      "reserved": true
+    },
+    {
+      "hex": "#9af0ad",
+      "reserved": true
+    },
+    {
+      "hex": "#ff9a3c",
+      "reserved": true
+    },
+    {
+      "hex": "#110e0d"
+    },
+    {
+      "hex": "#110d23"
+    },
+    {
+      "hex": "#6f2326"
+    },
+    {
+      "hex": "#8c2129"
+    },
+    {
+      "hex": "#4c617e"
+    },
+    {
+      "hex": "#a55138"
+    },
+    {
+      "hex": "#d7332b"
+    },
+    {
+      "hex": "#bc6250"
+    },
+    {
+      "hex": "#ff38e0"
+    },
+    {
+      "hex": "#c19768"
+    },
+    {
+      "hex": "#c2d2de"
+    }
+  ],
+  "transparent_index": 255,
+  "locked": false,
+  "source": "palette_tool build: OKLab k-means++ of 6 image(s), 48 colours, seed 0"
+}

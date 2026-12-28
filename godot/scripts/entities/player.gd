@@ -44,7 +44,8 @@ var hit_count: int = 0             ## Hasar yazan çarpmalar
 
 var gearbox := Gearbox.new()
 var _gear_uid: String = ""
-var _flame: float = 0.0             ## Vites geçişinde egzozdan çıkan kısa alev
+var _flame: float = 0.0             ## Vites geçişinde ve turbo blow-off'ta egzozdan çıkan alev
+var _flame_max: float = 0.22
 var _drift_rest: float = 0.0
 var _was_nos: bool = false
 
@@ -390,9 +391,11 @@ func _feel_drive(ang: float, throttle: float, delta: float) -> void:
 		if nos_active: target_boost = minf(1.0, target_boost + 0.25)
 		_turbo_boost = move_toward(_turbo_boost, target_boost, delta * (2.6 if target_boost > _turbo_boost else 3.4))
 		RetroAudio.turbo(_turbo_boost, maxf(0.0, throttle))
-		# Yüksek devirde/basınçta gazı bırakınca blow-off / turbo flutter sesi
+		# Yüksek devirde/basınçta gazı bırakınca blow-off / turbo flutter sesi + egzoz patlaması
 		if _prev_throttle > 0.35 and throttle <= 0.12 and _turbo_boost >= 0.38 and _bov_cd <= 0.0:
 			RetroAudio.turbo_bov(_turbo_boost, false)
+			_flame_max = 0.24
+			_flame = _flame_max
 			_turbo_boost *= 0.22
 			_bov_cd = 0.36
 	else:
@@ -420,7 +423,8 @@ func _feel_drive(ang: float, throttle: float, delta: float) -> void:
 func feel_shift(fwd: Vector2, power: float, gear_no: int = 1) -> void:
 	RetroAudio.gear(true, gear_no)
 	Juice.kick(fwd * -4.5 * power)
-	_flame = 0.10
+	_flame_max = 0.22
+	_flame = _flame_max
 
 func _feel_nitro(ang: float) -> void:
 	if nos_active:
@@ -448,12 +452,8 @@ func draw_at_world(ci: CanvasItem) -> void:
 		var ang: float = float(GameState.s.get("vehicleAngle", 0.0))
 		var tmods: Dictionary = v.get("tunerMods", {})
 		ci.draw_set_transform(ppos, ang, Vector2.ONE)
-		if nos_active:
-			ci.draw_colored_polygon(PackedVector2Array([Vector2(-30, -5), Vector2(-56 - randf() * 16.0, 0), Vector2(-30, 5)]), Color("#36f5ff"))
-			ci.draw_colored_polygon(PackedVector2Array([Vector2(-30, -2), Vector2(-42, 0), Vector2(-30, 2)]), Color("#ffffff"))
-		elif _flame > 0.0 and str(v.get("category", "")) != "scooter":
-			ci.draw_colored_polygon(PackedVector2Array([Vector2(-36, 4), Vector2(-50, 8), Vector2(-36, 12)]), Color("#ff9a3c"))
-			ci.draw_colored_polygon(PackedVector2Array([Vector2(-36, 6), Vector2(-43, 8), Vector2(-36, 10)]), Color("#fff0b0"))
+		var bf_u: float = (1.0 - _flame / maxf(0.01, _flame_max)) if (_flame > 0.0 and str(v.get("category", "")) != "scooter") else -1.0
+		FxArt.draw_exhaust_fx(ci, Vector2(-34.0, 0.0), nos_active, bf_u, Time.get_ticks_msec() * 0.001)
 		var tex: Texture2D = PixelArt.vehicle_tex(v)
 		var w: float = 80.0
 		var h: float = 48.0

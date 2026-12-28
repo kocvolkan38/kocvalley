@@ -1,0 +1,167 @@
+{
+  "status": "pass",
+  "method": "forge_palette.build_palette (weighted k-means++ in OKLab over unique colours, reserved colours fixed, coverage skipping) then forge_palette.fit_report of every input: OKLab dE of each pixel with alpha >= the threshold to its nearest palette colour",
+  "notProven": [
+    "Visual quality of the palette: look at swatches.png and an applied frame.",
+    "Colours of pixels below the alpha threshold were not sampled or measured.",
+    "No --max-delta-e gate was set."
+  ],
+  "checks": [
+    {
+      "id": "palette_colors",
+      "status": "pass",
+      "value": 48,
+      "threshold": 48
+    },
+    {
+      "id": "inputs_without_samples",
+      "status": "pass",
+      "value": 0,
+      "threshold": 0,
+      "files": []
+    },
+    {
+      "id": "max_delta_e",
+      "status": "skipped",
+      "value": 0.127835,
+      "threshold": null
+    }
+  ],
+  "inputs": [
+    {
+      "path": "../../../../../../../../private/tmp/kv_pal_refs/b_garage.png",
+      "sha256": "1a6d13dd482da28cd3b6f49d139ff2d4d994e17c1c459fd7c438f55228a20fdc",
+      "bytes": 7197
+    },
+    {
+      "path": "../../../../../../../../private/tmp/kv_pal_refs/b_gas_station.png",
+      "sha256": "d578e6c242160cdbae9302acc1b40f1e13d8d4d6501fc64fe59831315b81cad1",
+      "bytes": 8318
+    },
+    {
+      "path": "../../../../../../../../private/tmp/kv_pal_refs/b_home.png",
+      "sha256": "7b6aa9a20b2efa8d0afd8954949a0a39c2745482bd807c9844f8c1c997748717",
+      "bytes": 9387
+    },
+    {
+      "path": "../../../../../../../../private/tmp/kv_pal_refs/b_shop_player.png",
+      "sha256": "1ee3521c2f312ec42448ed788d52484f32d9f4e4d69a7fbe2d485b847256068a",
+      "bytes": 6896
+    },
+    {
+      "path": "../../../../../../../../private/tmp/kv_pal_refs/b_tuner_neon.png",
+      "sha256": "3e764c409472fefb1f419c05a55da2845b70525b023ef6d28463441f5785596c",
+      "bytes": 7226
+    },
+    {
+      "path": "../../../../../../../../private/tmp/kv_pal_refs/v_dogan_mid.png",
+      "sha256": "9b69cf1d6ae339c4155ff07a625b7e0847e16ca49baf3b667524d764b1b49c3a",
+      "bytes": 1158
+    }
+  ],
+  "outputs": [
+    {
+      "path": "palette.json",
+      "sha256": "b7dcafaf1ed0ce98a77591c8c802e2e40245eca4dc9b6e83701d7f5c383923d1",
+      "bytes": 2842
+    },
+    {
+      "path": "palette.gpl",
+      "sha256": "571715b1a8d3afd60bf3140c84d681a36d28a198716a20d232507483d8e41025",
+      "bytes": 1010
+    },
+    {
+      "path": "palette.hex",
+      "sha256": "4df638180226f9828aad712a44f001e53525256aa5bdea599373cb5016d6ebe2",
+      "bytes": 336
+    },
+    {
+      "path": "swatches.png",
+      "sha256": "32772ff5739a471dc3a6842a1868b66ce7e654adf5bc95a99cd682d0d1b1b4f8",
+      "bytes": 692
+    }
+  ],
+  "tool": {
+    "name": "palette_tool",
+    "version": "1.1.3"
+  },
+  "palette": {
+    "colors": 48,
+    "reserved": 37,
+    "transparent_index": 255,
+    "seed": 0
+  },
+  "fit": {
+    "../../../../../../../../private/tmp/kv_pal_refs/b_garage.png": {
+      "measured_px": 63912,
+      "alpha_threshold": 128,
+      "off_palette_px": 56204,
+      "partial_alpha_px": 2512,
+      "colors": 738,
+      "palette_colors_used": 27,
+      "mean_delta_e": 0.026397,
+      "p95_delta_e": 0.052379,
+      "max_delta_e": 0.078553
+    },
+    "../../../../../../../../private/tmp/kv_pal_refs/b_gas_station.png": {
+      "measured_px": 65568,
+      "alpha_threshold": 128,
+      "off_palette_px": 59156,
+      "partial_alpha_px": 2736,
+      "colors": 211,
+      "palette_colors_used": 23,
+      "mean_delta_e": 0.020764,
+      "p95_delta_e": 0.049883,
+      "max_delta_e": 0.071485
+    },
+    "../../../../../../../../private/tmp/kv_pal_refs/b_home.png": {
+      "measured_px": 66508,
+      "alpha_threshold": 128,
+      "off_palette_px": 58376,
+      "partial_alpha_px": 2584,
+      "colors": 960,
+      "palette_colors_used": 26,
+      "mean_delta_e": 0.025581,
+      "p95_delta_e": 0.052379,
+      "max_delta_e": 0.127835
+    },
+    "../../../../../../../../private/tmp/kv_pal_refs/b_shop_player.png": {
+      "measured_px": 67480,
+      "alpha_threshold": 128,
+      "off_palette_px": 58636,
+      "partial_alpha_px": 2504,
+      "colors": 280,
+      "palette_colors_used": 33,
+      "mean_delta_e": 0.031486,
+      "p95_delta_e": 0.06514,
+      "max_delta_e": 0.127835
+    },
+    "../../../../../../../../private/tmp/kv_pal_refs/b_tuner_neon.png": {
+      "measured_px": 64032,
+      "alpha_threshold": 128,
+      "off_palette_px": 53704,
+      "partial_alpha_px": 2496,
+      "colors": 177,
+      "palette_colors_used": 17,
+      "mean_delta_e": 0.025971,
+      "p95_delta_e": 0.056218,
+      "max_delta_e": 0.076702
+    },
+    "../../../../../../../../private/tmp/kv_pal_refs/v_dogan_mid.png": {
+      "measured_px": 2306,
+      "alpha_threshold": 128,
+      "off_palette_px": 2070,
+      "partial_alpha_px": 114,
+      "colors": 34,
+      "palette_colors_used": 18,
+      "mean_delta_e": 0.022108,
+      "p95_delta_e": 0.052603,
+      "max_delta_e": 0.060489
+    }
+  },
+  "totals": {
+    "max_delta_e": 0.127835,
+    "worst_p95_delta_e": 0.06514,
+    "off_palette_px": 288146
+  }
+}

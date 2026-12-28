@@ -379,6 +379,10 @@ func draw_entity(ci: CanvasItem, it: Dictionary, clock: float, dyno: float) -> v
 	var at: Vector2 = it["pos"]
 	if it.has("car") and dyno > 0.0 and sid == "tuner_engine_interior": at += Vector2(roundf(sin(clock * 45.0)) * 2.0, 0)
 	draw_item(ci, it, at)
+	if str(it.get("sprite", "")) == "i_dynopc" and int(it.get("rot", 0)) == 0:
+		var dtex: Texture2D = FxArt.frame("prop_shop_diag", int(clock * (12.0 if dyno > 0.0 else 4.0)))
+		if dtex:
+			ci.draw_texture_rect(dtex, Rect2((at + Vector2(12.0, 6.0)).round(), dtex.get_size() * 2.0), false)
 	if str(it.get("id", "")) == "s_trophies" and it["rot"] == 0: Trophies.draw(ci, at, 2.0)
 	if it.has("name"):
 		var w: float = PixelFont.width(str(it["name"])) * 2.0 + 20.0; var r := Rect2(at.x + 80.0 - w * 0.5, at.y - 14.0, w, 22.0)

@@ -1,0 +1,154 @@
+{
+  "schema": "codeart2d.pixelspec.v1",
+  "name": "prop_hand_flag",
+  "canvas": [
+    14,
+    16
+  ],
+  "anchor_px": [
+    2,
+    15
+  ],
+  "palette": {
+    "k": "#23150e",
+    "q": "#c2d2de",
+    "i": "#7a4a2b",
+    "c": "#f4f0e6",
+    "d": "#17181d"
+  },
+  "poses": {
+    "f0": [
+      "..............",
+      "..............",
+      "..q...........",
+      "..qccdd.......",
+      "..qccddccdd...",
+      "..qddccccdd...",
+      "..qddccddcc...",
+      "..qccddddcc...",
+      "..qccddccdd...",
+      "..q....ccdd...",
+      "..i...........",
+      "..i...........",
+      "..i...........",
+      "..i...........",
+      "..i...........",
+      ".............."
+    ],
+    "f1": [
+      "..............",
+      "..............",
+      "..q......dd...",
+      "..qcc..ccdd...",
+      "..qccddcccc...",
+      "..qddddddcc...",
+      "..qddccdddd...",
+      "..qccccccdd...",
+      "..qccddcc.....",
+      "..q..dd.......",
+      "..i...........",
+      "..i...........",
+      "..i...........",
+      "..i...........",
+      "..i...........",
+      ".............."
+    ],
+    "f2": [
+      "..............",
+      "..............",
+      "..q....ccdd...",
+      "..qccddccdd...",
+      "..qccddddcc...",
+      "..qddccddcc...",
+      "..qddccccdd...",
+      "..qccddccdd...",
+      "..qccdd.......",
+      "..q...........",
+      "..i...........",
+      "..i...........",
+      "..i...........",
+      "..i...........",
+      "..i...........",
+      ".............."
+    ],
+    "f3": [
+      "..............",
+      "..............",
+      "..q..dd.......",
+      "..qccddcc.....",
+      "..qccccccdd...",
+      "..qddccdddd...",
+      "..qddddddcc...",
+      "..qccddcccc...",
+      "..qcc..ccdd...",
+      "..q......dd...",
+      "..i...........",
+      "..i...........",
+      "..i...........",
+      "..i...........",
+      "..i...........",
+      ".............."
+    ]
+  },
+  "layers": [
+    {
+      "name": "main",
+      "z": 0,
+      "origin": [
+        0,
+        0
+      ],
+      "rows": "f0"
+    }
+  ],
+  "frames": [
+    {
+      "name": "prop_hand_flag_0",
+      "layers": {
+        "main": {
+          "rows": "f0"
+        }
+      }
+    },
+    {
+      "name": "prop_hand_flag_1",
+      "layers": {
+        "main": {
+          "rows": "f1"
+        }
+      }
+    },
+    {
+      "name": "prop_hand_flag_2",
+      "layers": {
+        "main": {
+          "rows": "f2"
+        }
+      }
+    },
+    {
+      "name": "prop_hand_flag_3",
+      "layers": {
+        "main": {
+          "rows": "f3"
+        }
+      }
+    }
+  ],
+  "clips": {
+    "play": {
+      "frames": [
+        "prop_hand_flag_0",
+        "prop_hand_flag_1",
+        "prop_hand_flag_2",
+        "prop_hand_flag_3"
+      ],
+      "duration_ms": 120,
+      "loop": true
+    }
+  },
+  "outline": {
+    "mode": "solid",
+    "color": "k"
+  }
+}

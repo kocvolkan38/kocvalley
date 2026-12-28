@@ -27,6 +27,7 @@ var key_mode: bool = false    ## son girdi klavyeden geldi: odak çerçevesi gö
 var free_cursor: bool = false
 var axis := Vector2.ZERO
 var _bits: Array = []
+var _fx: Array = []           ## [pos, fx_id, life, max_life]
 
 # --- Oyunların doldurduğu işlevler ---------------------------------------------
 func rule() -> String: return ""
@@ -57,6 +58,9 @@ func update(dt: float) -> void:
 	for b in _bits:
 		b[0] += b[1] * dt; b[1].y += b[4] * dt; b[3] -= dt
 	_bits = _bits.filter(func(b): return b[3] > 0.0)
+	for f in _fx:
+		f[2] -= dt
+	_fx = _fx.filter(func(f): return f[2] > 0.0)
 
 func render(canvas: CanvasItem) -> void:
 	ci = canvas
@@ -64,6 +68,12 @@ func render(canvas: CanvasItem) -> void:
 	ci.draw_set_transform(o, 0.0, Vector2(2, 2))
 	paint()
 	for b in _bits: rect(b[0].x, b[0].y, b[5], b[5], b[2])
+	for f in _fx:
+		var prog: float = 1.0 - clampf(float(f[2]) / float(f[3]), 0.0, 1.0)
+		var ftex: Texture2D = FxArt.frame_at(str(f[1]), prog)
+		if ftex:
+			var sz := ftex.get_size()
+			ci.draw_texture(ftex, (Vector2(f[0]) - sz * 0.5).round())
 	if key_mode and not done:
 		if free_cursor: ring_at(cursor, 7)
 		elif not spots().is_empty(): ring_at(spots()[clampi(focus, 0, spots().size() - 1)], 12)
@@ -133,7 +143,8 @@ func vbar(x: float, y: float, h: float, v: float, g0: float, g1: float, c: Color
 	for g in [g0, g1]: rect(x - 3, y + h * (1.0 - g), 16, 1, GREEN_L)
 func bits(p: Vector2, c: Color, n: int = 8, sp: float = 70.0, grav: float = 160.0, size: float = 2.0) -> void:
 	for i in range(n): var a := randf() * TAU; _bits.append([p, Vector2(cos(a), sin(a) - 0.4) * randf_range(0.3, 1.0) * sp, c.lightened(randf() * 0.4), randf_range(0.25, 0.6), grav, size])
-func good(p: Vector2) -> void: RetroAudio.wrench(); bits(p, GOLD, 9); shake = 1.2
+func spark_fx(p: Vector2) -> void: _fx.append([p, "fx_spark", 0.28, 0.28])
+func good(p: Vector2) -> void: RetroAudio.wrench(); bits(p, GOLD, 9); spark_fx(p); shake = 1.2
 func bad(p: Vector2) -> void: RetroAudio.crash(); bits(p, RED, 7); shake = 2.6
 func near(p: Vector2, list: Array, r: float) -> int:
 	var b := -1; var bd := r

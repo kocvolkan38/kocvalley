@@ -122,9 +122,9 @@ Aynı görselde farklı piksel boyu karışmaz. Döndürme yalnızca araçlarda 
 
 ## 9. Hareket ve efekt
 - Hareket az kareli ve keskindir. Arayüz geçişi 0,15-0,25 saniye.
-- Lastik dumanı krem beyazı yuvarlaklar; pistte daha kalın. Kıvılcım altın, nitro camgöbeği.
+- **Animasyonlu piksel VFX (`scripts/world/fx_art.gd`):** nitro alevi (`fx_nitro`), vites/turbo egzoz patlaması (`fx_backfire`), lastik dumanı (`fx_smoke`), toprak/çöl tozu (`fx_dust`), atölye kaynak/cıvata kıvılcımı (`fx_spark`) ve yarış birinciliği konfetisi (`fx_confetti`) 1× sanat pikselinde kare kare çizilir ve oyunda 2× `nearest` ölçekle oynatılır.
 - Uzun dragda hararet çubuğu camgöbeğinden kırmızıya döner; motor kaynarsa kırmızı yazı çıkar.
-- Toprakta duman yerine kahverengi toz kalkar. Yağmur eğik, ikişer piksellik açık mavi çizgilerdir ve ekranı hafif lacivertler; her damla düştüğü yerde iki karelik sıçrama bırakır, suda ve birikintide halka açar.
+- Yağmur eğik, ikişer piksellik açık mavi çizgilerdir ve ekranı hafif lacivertler; her damla düştüğü yerde iki karelik sıçrama bırakır, suda ve birikintide halka açar.
 - **Yansıma** ayna gibi durmaz. Suya düşen görüntü satır satır tam piksel kayar, akıntıyla kopar, kıyıdan uzaklaştıkça silinir (`assets/shaders/ripple.gdshader`). Kişi, bina, ağaç, lamba, eşya ve araç yansır. Gece lamba, tabela ve far ışığı suda titreyen dikey iz bırakır.
 - **Arkası görünme:** oyuncu bina, ağaç ya da büyük eşyanın arkasında kalınca yalnızca çevresi yuvarlak açılır. Kenarı yumuşak geçer ama piksel ızgarasına oturur (`see_through.gdshader`). Yumuşak geçişe yalnızca burada ve ışıkta izin vardır.
 - Işık halkası yalnızca lamba, far, neon ve ekranda. Ekran sarsıntısı kısa olur ve ayardan azaltılabilir.
@@ -137,9 +137,10 @@ Aynı görselde farklı piksel boyu karışmaz. Döndürme yalnızca araçlarda 
 - Her metin `Loc.t()` ya da `Loc.f()` ile yazılır. Ayrıntı: `godot/locale/README.md`.
 
 ## 11. Yeni görsel eklerken
-1. `godot/tools/pixel_kit.gd` üzerine kurulu bir araç yaz ya da var olanı genişlet (`generate_*_props.gd`, `generate_*_ground.gd`, `generate_room_props.gd`, `generate_shop_signs.gd`, `generate_ui_kit.gd`).
-2. Çalıştır: `godot --headless --path godot -s tools/<araç>.gd`. PNG dosyası elle düzeltilmez, araç düzeltilir.
-3. Oyunda gerçek ölçüde ekran görüntüsü al: gündüz, gece ve bir uzun dilde.
+1. Mevcut dünya parçaları için `godot/tools/pixel_kit.gd` üzerine kurulu bir araç yaz ya da var olanı genişlet (`generate_*_props.gd`, `generate_*_ground.gd`, `generate_room_props.gd`, `generate_shop_signs.gd`, `generate_ui_kit.gd`).
+2. Animasyonlu VFX, özel sahne dekoru veya dış kaynaklı piksel sanat varlıkları için `agent-sprite-forge` tabanlı `tools/sprite_forge/kocvalley_forge.py` boru hattını kullan: her çıktı `tools/sprite_forge/palette_locked/palette.json` (48 renkli OKLab KocValley palet kilidi) üzerinden geçirilir ve `pixel_qa.py --strict` (0 yarı saydam piksel, 0 palet dışı piksel) denetiminden geçer.
+3. Çalıştır: `godot --headless --path godot -s tools/<araç>.gd` veya `.venv/bin/python tools/sprite_forge/build_assets.py`. PNG dosyası elle düzeltilmez, kaynak betik/spec düzeltilir.
+4. Oyunda gerçek ölçüde ekran görüntüsü al: gündüz, gece ve bir uzun dilde.
 
 **Kontrol listesi:** dış çizgi `#23150e` mi · ışık sol üstten mi · piksel boyu tek mi · yanındaki eşyayla aynı doygunlukta mı · yazı resme basılmamış mı · dokunmatikte seçilebiliyor mu · 1280×720'de taşma var mı.
 
@@ -157,3 +158,4 @@ Aynı görselde farklı piksel boyu karışmaz. Döndürme yalnızca araçlarda 
 - **2026-12-27:** Gündüz-akşam-gece geçişleri `Daylight` ile 24 saatlik kesintisiz eğriye alındı; güneşin gün boyu doğudan batıya hareketine göre yönlü bina/ağaç/araç gölgeleri ve akşam lambalarının yumuşak yanması eklendi. Gece sokak yarışçıları komşu sahnelerden sürerek gelip yol kenarına tek sıra park eder; organizatörle yarışa girerken yumuşak kararma-açılma geçişiyle start çizgisine dizilirler.
 - **2026-12-28:** Ev, garaj ve tamir dükkanındaki duvar saatleri (`i_w_clock`) oyun saatini 15 dakikalık çeyrek aralıklarla gösteren canlı akrep-yelkovanla çizilir hale getirildi.
 - **2026-12-28:** Ana menü ve uygulama logosu (`logo_kocvalley.png`, `icon_512.png`) Nano Banana ile pirinç çerçeveli, 90'lar tuner sedan ve anahtar temalı piksel sanat amblemine yükseltildi.
+- **2026-12-28:** `agent-sprite-forge` proje içi `.agents/skills` altında kuruldu; 48 renkli kilitli OKLab KocValley paleti oluşturuldu; 6 animasyonlu piksel VFX (`fx_nitro`, `fx_backfire`, `fx_smoke`, `fx_dust`, `fx_spark`, `fx_confetti`) ve 4 animasyonlu özel dekor (`prop_race_flag`, `prop_hand_flag`, `prop_fest_lantern`, `prop_shop_diag`) `FxArt` üzerinden oyuna bağlandı.

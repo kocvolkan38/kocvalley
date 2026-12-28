@@ -13,7 +13,7 @@
 | Kayıt | JSON dosyası | `user://` klasörü |
 | Ayarlar | ConfigFile | `user://settings.cfg` |
 | Ses | `AudioStreamGenerator` + OGG | oyun içi müzik ve efektler kodla üretilir; açılış fragmanında `assets/intro/intro_music.ogg` çalar |
-| Görsel | PNG | bütün görseller `godot/tools/` içindeki betiklerle çizilir |
+| Görsel | PNG | dünya/arayüz görselleri `godot/tools/` betikleriyle, animasyonlu VFX ve özel dekorlar `tools/sprite_forge/` (`agent-sprite-forge` OKLab palet kilidi) ile üretilir |
 
 ## Yazı tipleri
 
@@ -26,7 +26,8 @@ Yayına çıkmadan önce iki dış yazı tipinin lisans dosyaları projeye eklen
 ## Geliştirme ortamı
 
 - **Godot AI eklentisi** (`godot/addons/godot_ai`): editörü yapay zeka aracına bağlar. Oyunun çalışması için gerekli değildir. `project.godot` içindeki `_mcp_game_helper` otomatik yüklemesi de ona aittir; yayın sürümünden önce ikisi birlikte kapatılmalıdır.
-- **Git**: ana dal `main`, çalışma dalı `gece-yarisi`.
+- **Git**: ana ve varsayılan dal `main`; canlı Web sürümü `gh-pages` dalından yayınlanır.
+- **Sprite Forge (`agent-sprite-forge`)**: proje içi `.agents/skills/` ve `.venv/` altında kuruludur; `tools/sprite_forge/palette_locked/palette.json` (48 renk OKLab kilidi) ve `tools/sprite_forge/kocvalley_forge.py` ile kademeli animasyonlu VFX/dekor üretimi ve piksel QA yapılır.
 
 ## Eski web sürümü
 
@@ -41,4 +42,4 @@ Godot sürümü bu dosyaları kullanmaz. Yeni özellikler yalnızca `godot/` iç
 
 ## Platform durumu
 
-Oyun macOS'ta geliştirildi ve denendi. Dokunmatik arayüz hazırdır. Android için dışa aktarma ayarı (`godot/export_presets.cfg`, `arm64-v8a`, GL Compatibility, sürüm imzalı APK) eklenmiştir; yerel anahtar deposu (`*.keystore`) ve `godot/export_credentials.cfg` Git dışında tutulur.
+Oyun macOS'ta geliştirildi ve denendi. Dokunmatik arayüz hazırdır. Android için dışa aktarma ayarı (`godot/export_presets.cfg`, `arm64-v8a`, GL Compatibility, sürüm imzalı APK) ve Web için WebAssembly + PWA (`[preset.1]`, tek iş parçacıklı, GitHub Pages) dışa aktarma ayarı eklenmiştir; yerel anahtar deposu (`*.keystore`) ve `godot/export_credentials.cfg` Git dışında tutulur.

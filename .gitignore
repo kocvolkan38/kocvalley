@@ -1,4 +1,6 @@
 # Bağımlılıklar ve derleme çıktıları
+.venv/
+tools/sprite_forge/build/
 node_modules/
 dist/
 build/

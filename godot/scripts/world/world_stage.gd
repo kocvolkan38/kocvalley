@@ -158,19 +158,19 @@ func _on_drift_smoke(pos: Vector2, _is_nos: bool) -> void:
 	if race_session.is_running() and race_session.is_dirt(pos): # toprakta toz kalkar
 		if world_particles.size() > 260: return
 		world_particles.append({"x": pos.x + randf_range(-6.0, 6.0), "y": pos.y + randf_range(-6.0, 6.0), "vx": randf_range(-14.0, 14.0), "vy": randf_range(-16.0, -4.0),
-			"size": randf_range(8.0, 16.0), "color": Color(0.66, 0.50, 0.34, 0.46), "life": 0.9, "maxLife": 0.9})
+			"size": randf_range(26.0, 34.0), "color": Color(1.0, 1.0, 1.0, 0.85), "life": 0.72, "maxLife": 0.72, "fx": "fx_dust"})
 		return
 	if race_session.is_running() and race_session.is_track: # pistte duman kalın ve uzun ömürlü
 		if world_particles.size() > 260: return
-		var life: float = randf_range(0.8, 1.3)
+		var life: float = randf_range(0.75, 1.15)
 		world_particles.append({"x": pos.x + randf_range(-5.0, 5.0), "y": pos.y + randf_range(-5.0, 5.0), "vx": randf_range(-16.0, 10.0), "vy": randf_range(-20.0, -6.0),
-			"size": randf_range(10.0, 19.0), "color": Color(0.95, 0.95, 0.97, 0.42), "life": life, "maxLife": life})
+			"size": randf_range(28.0, 36.0), "color": Color(1.0, 1.0, 1.0, 0.88), "life": life, "maxLife": life, "fx": "fx_smoke"})
 		return
 	world_particles.append({
 		"x": pos.x + randf_range(-3.0, 3.0), "y": pos.y + randf_range(-3.0, 3.0),
 		"vx": randf_range(-12.0, 12.0), "vy": randf_range(-14.0, -4.0),
-		"size": randf_range(7.0, 12.0), "color": Color(0.92, 0.94, 0.96, 0.55),
-		"life": 0.55, "maxLife": 0.55
+		"size": randf_range(22.0, 28.0), "color": Color(1.0, 1.0, 1.0, 0.82),
+		"life": 0.52, "maxLife": 0.52, "fx": "fx_smoke"
 	})
 
 func _on_scene_loaded(scene_id: String, spawn_pos: Vector2) -> void:
@@ -418,6 +418,7 @@ func _update_ambient_particles(delta: float) -> void:
 			c["y"] = fposmod(float(c["y"]) + (float(c["vy"]) + sin(float(c["phase"])) * 12.0) * delta, h_px)
 	for i in range(world_particles.size() - 1, -1, -1):
 		var p: Dictionary = world_particles[i]
+		if p.has("grav"): p["vy"] = float(p["vy"]) + float(p["grav"]) * delta
 		p["x"] = float(p["x"]) + float(p["vx"]) * delta
 		p["y"] = float(p["y"]) + float(p["vy"]) * delta
 		p["life"] = float(p["life"]) - delta
@@ -705,8 +706,23 @@ func _on_race_over(setup: Dictionary, result: Dictionary) -> void:
 		GameState.s["vehicleAngle"] = 0.0; GameState.s["vehicleSpeed"] = 0.0
 		GameState.s["playerX"] = player.world_pos.x; GameState.s["playerY"] = player.world_pos.y
 		skidmarks.clear()
+	if int(result.get("place", 99)) == 1 and not bool(result.get("dnf", false)):
+		spawn_confetti(player.world_pos)
 	GameState.state_changed.emit()
 	race_finished.emit(setup, result, reward)
+
+## Yarış birinciliğinde oyuncunun etrafına piksel sanat zafer konfetisi saçar.
+func spawn_confetti(at: Vector2) -> void:
+	for i in range(14):
+		var a := randf() * TAU
+		var spd := randf_range(28.0, 76.0)
+		var life := randf_range(1.2, 2.0)
+		world_particles.append({
+			"x": at.x + randf_range(-24.0, 24.0), "y": at.y + randf_range(-28.0, 8.0),
+			"vx": cos(a) * spd, "vy": sin(a) * spd * 0.6 - randf_range(18.0, 44.0),
+			"size": 32.0, "color": Color.WHITE, "life": life, "maxLife": life,
+			"fx": "fx_confetti", "loop": true, "phase": randf() * 6.0, "grav": 46.0
+		})
 
 const PADDOCK := Vector2(8.9, 11.2) ## kayıt çadırının önü
 const KART_PADDOCK := Vector2(7.4, 57.3)
@@ -1716,7 +1732,12 @@ func _draw_items(ci: CanvasItem, from: int, to: int) -> void:
 				if item.get("lantern", false):
 					var lp: Vector2 = (item["at"] + Vector2(14, -20.0 - hop)).round()
 					_glow(ci, lp + Vector2(0, 4), Vector2(54, 44), Color(1.0, 0.70, 0.30, 0.42))
-					ci.draw_rect(Rect2(lp + Vector2(-5, -4), Vector2(10, 14)), Color("#23150e")); ci.draw_rect(Rect2(lp + Vector2(-3, -2), Vector2(6, 10)), Color("#ffd98a")); ci.draw_rect(Rect2(lp + Vector2(-1, 0), Vector2(2, 6)), Color("#fff6d8"))
+					var ltex: Texture2D = FxArt.frame("prop_fest_lantern", int(_anim_clock * 5.0 + float(item["n"])))
+					if ltex:
+						var lsz := ltex.get_size() * 2.0
+						ci.draw_texture_rect(ltex, Rect2((lp - Vector2(lsz.x * 0.5, lsz.y * 0.5)).round(), lsz), false)
+					else:
+						ci.draw_rect(Rect2(lp + Vector2(-5, -4), Vector2(10, 14)), Color("#23150e")); ci.draw_rect(Rect2(lp + Vector2(-3, -2), Vector2(6, 10)), Color("#ffd98a")); ci.draw_rect(Rect2(lp + Vector2(-1, 0), Vector2(2, 6)), Color("#fff6d8"))
 			"ped":
 				var ped: Dictionary = item["ped"]
 				PersonArt.draw(ci, ped["look"], Vector2(float(ped["x"]), float(ped["y"]) + 4), str(ped["dir"]), int(ped["walkPhase"]), not ped.has("dog") or float(ped["dog"]["sit"]) <= 0.0)
@@ -1748,7 +1769,16 @@ func _draw_top() -> void:
 
 	for p in world_particles:
 		var a: float = clampf(float(p["life"]) / float(p["maxLife"]), 0.0, 1.0)
-		var col: Color = p["color"]; col.a *= a
+		var col: Color = p["color"]
+		if p.has("fx"):
+			var fid: String = str(p["fx"])
+			var ftex: Texture2D = FxArt.frame(fid, int(_anim_clock * 10.0 + float(p.get("phase", 0.0)))) if bool(p.get("loop", false)) else FxArt.frame_at(fid, 1.0 - a)
+			if ftex:
+				col.a *= minf(1.0, a * 2.4)
+				var s: float = float(p["size"])
+				ci.draw_texture_rect(ftex, Rect2(roundf(float(p["x"]) - s * 0.5), roundf(float(p["y"]) - s * 0.5), s, s), false, col)
+				continue
+		col.a *= a
 		ci.draw_circle(Vector2(float(p["x"]), float(p["y"])), float(p["size"]) * 0.5, col)
 
 	if is_ext:

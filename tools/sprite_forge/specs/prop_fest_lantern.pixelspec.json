@@ -1,0 +1,158 @@
+{
+  "schema": "codeart2d.pixelspec.v1",
+  "name": "prop_fest_lantern",
+  "canvas": [
+    12,
+    16
+  ],
+  "anchor_px": [
+    6,
+    15
+  ],
+  "palette": {
+    "k": "#23150e",
+    "m": "#8d95a1",
+    "a": "#48464d",
+    "g": "#f2b83a",
+    "i": "#7a4a2b",
+    "l": "#ffd98a",
+    "y": "#f5d138",
+    "w": "#fff3d6",
+    "h": "#fff0cf"
+  },
+  "poses": {
+    "f0": [
+      "............",
+      ".....mm.....",
+      "....aaaa....",
+      "...gggggg...",
+      "...glllli...",
+      "...glllli...",
+      "...glllli...",
+      "...glhwli...",
+      "...glwwli...",
+      "...glwwli...",
+      "...glwwli...",
+      "...glllli...",
+      "...gggggg...",
+      "....aaaa....",
+      "............",
+      "............"
+    ],
+    "f1": [
+      "............",
+      ".....mm.....",
+      "....aaaa....",
+      "...gggggg...",
+      "...glllli...",
+      "...glllli...",
+      "...glhwli...",
+      "...glwwli...",
+      "...glwwli...",
+      "...glwwli...",
+      "...glwwli...",
+      "...glllli...",
+      "...gggggg...",
+      "....aaaa....",
+      "............",
+      "............"
+    ],
+    "f2": [
+      "............",
+      ".....mm.....",
+      "....aaaa....",
+      "...gggggg...",
+      "...gyyyyi...",
+      "...gyyyyi...",
+      "...gyyyyi...",
+      "...gyhwyi...",
+      "...gywwyi...",
+      "...gywwyi...",
+      "...gywwyi...",
+      "...gyyyyi...",
+      "...gggggg...",
+      "....aaaa....",
+      "............",
+      "............"
+    ],
+    "f3": [
+      "............",
+      ".....mm.....",
+      "....aaaa....",
+      "...gggggg...",
+      "...glllli...",
+      "...glllli...",
+      "...glllli...",
+      "...glllli...",
+      "...glwwli...",
+      "...glwwli...",
+      "...glwwli...",
+      "...glllli...",
+      "...gggggg...",
+      "....aaaa....",
+      "............",
+      "............"
+    ]
+  },
+  "layers": [
+    {
+      "name": "main",
+      "z": 0,
+      "origin": [
+        0,
+        0
+      ],
+      "rows": "f0"
+    }
+  ],
+  "frames": [
+    {
+      "name": "prop_fest_lantern_0",
+      "layers": {
+        "main": {
+          "rows": "f0"
+        }
+      }
+    },
+    {
+      "name": "prop_fest_lantern_1",
+      "layers": {
+        "main": {
+          "rows": "f1"
+        }
+      }
+    },
+    {
+      "name": "prop_fest_lantern_2",
+      "layers": {
+        "main": {
+          "rows": "f2"
+        }
+      }
+    },
+    {
+      "name": "prop_fest_lantern_3",
+      "layers": {
+        "main": {
+          "rows": "f3"
+        }
+      }
+    }
+  ],
+  "clips": {
+    "play": {
+      "frames": [
+        "prop_fest_lantern_0",
+        "prop_fest_lantern_1",
+        "prop_fest_lantern_2",
+        "prop_fest_lantern_3"
+      ],
+      "duration_ms": 180,
+      "loop": true
+    }
+  },
+  "outline": {
+    "mode": "solid",
+    "color": "k"
+  }
+}
