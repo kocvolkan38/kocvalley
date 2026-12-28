@@ -164,7 +164,6 @@ static func register(tier: int) -> bool:
 	for d in CUPS[tier]["drivers"]: points[d["id"]] = 0
 	state()["day"] = {"date": today(), "tier": tier, "step": 0, "points": points, "last": [], "places": [], "events": roll_events(tier, today())}
 	RetroAudio.cash()
-	GameState.save_game()
 	GameState.state_changed.emit()
 	return true
 
@@ -370,6 +369,5 @@ static func service(v: Dictionary) -> bool:
 	GameState.s["todayStats"]["expenseFoodFuel"] = int(GameState.s["todayStats"]["expenseFoodFuel"]) + cost
 	RetroAudio.wrench()
 	GameState.notify(Loc.f("Pit ekibi arabayı hazırladı. (-%d TL)", [cost]), "good")
-	GameState.save_game()
 	GameState.state_changed.emit()
 	return true

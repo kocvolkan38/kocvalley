@@ -1,38 +1,34 @@
-# KocValley
+# KocValley (KoçVadisi)
 
-**KoçVadisi** kasabasında geçen Stardew Valley tarzı pixel-art tamirci dükkanı, oto ticaret, çırak yetiştirme ve gece sokak yarışı RPG oyunu.
+<p align="center">
+  <img src="godot/assets/sprites/boot_splash.png" alt="KocValley" width="640" />
+</p>
 
-## Çalıştırma (Tarayıcı)
+<p align="center">
+  <a href="https://kocvolkan38.github.io/kocvalley/" target="_blank" rel="noopener noreferrer">
+    <img src="docs/assets/play_web_button.png" alt="KocValley — Tarayıcıda Oyna (Web)" width="340" />
+  </a>
+</p>
 
-```bash
-npm install
-npm run dev
-```
+**KoçVadisi** kasabasında geçen, Stardew Valley sıcaklığında piksel sanatlı oto tamir dükkanı, 90'lar–2000'ler modifiye kültürü, çırak yetiştirme, işletme ve gece sokak/pist yarışı RPG oyunu (Godot 4.8 • GDScript).
 
-Varsayılan port: **5173** (`0.0.0.0` üzerinden yerel ağ ve Android tarayıcılardan erişilebilir).
+## Hemen Oyna
 
-Üretim derlemesi:
-```bash
-npm run build
-npm run preview
-```
+- **Tarayıcı (Web):** Yukarıdaki butona tıklayarak veya doğrudan [kocvolkan38.github.io/kocvalley](https://kocvolkan38.github.io/kocvalley/) adresinden kurulumsuz oynayabilirsin.
+- **Android (APK):** En güncel imzalı `kocvalley.apk` sürümünü [Releases](https://github.com/kocvolkan38/kocvalley/releases/latest) sayfasından indirip kurabilirsin.
 
-## Android (Capacitor) & Windows (Electron) Dönüşümü
+## Yerel Geliştirme (Godot 4.8)
 
-- **Android**: `capacitor.config.ts` hazırdır:
-  ```bash
-  npm i @capacitor/core @capacitor/cli @capacitor/android
-  npm run build
-  npx cap add android
-  npx cap sync
-  ```
-- **Windows**: `electron/main.cjs` hazırdır:
-  ```bash
-  npm i -D electron electron-builder
-  npm run build
-  npx electron electron/main.cjs
-  ```
+Proje `godot/` klasöründedir (Godot 4.8, GL Compatibility, GDScript):
 
-## Senaryo & Görev Ekleme
+1. Godot 4.8 ile `godot/project.godot` dosyasını aç.
+2. `F5` ile çalıştır.
 
-Kendi hikaye ve görevlerini eklemek için `src/data/scenarios.ts` dosyasındaki `SCENARIOS` dizisine yeni görev objeleri eklemen yeterlidir.
+## Belgeler
+
+- [Sanat Tasarımı](art_style.md)
+- [Oyun Mantığı](docs/oyun-mantigi.md)
+- [Kod Yapısı](docs/kod-yapisi.md)
+- [Yapı Ağacı](docs/yapi-agaci.md)
+- [Teknikler](docs/teknikler.md)
+- [Teknolojiler](docs/teknolojiler.md)

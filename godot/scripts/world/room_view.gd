@@ -140,7 +140,6 @@ static func migrate() -> void:
 	var pp: Dictionary = GameState.s.get("placedPositions", {})
 	for id in ["f_bed", "h_nightstand"]: pp.erase(id)
 	for id in pp: if not id in ["in_kilim_rug", "hydraulic_lift"]: pp[id]["rot"] = 0
-	GameState.save_game()
 
 ## Eşyanın yürünemeyen tabanı. Duvardakiler, halılar ve masa üstündekiler yer kaplamaz.
 func block_rect(it: Dictionary, at: Vector2) -> Rect2:

@@ -57,7 +57,6 @@ static func set_repair_tier(t: int) -> void:
 	ensure()
 	GameState.s["repairDifficulty"] = clampi(t, 0, 3)
 	GameState.s["repairStreak"] = {"hard": 0, "easy": 0}
-	GameState.save_game()
 
 ## Seviye + seçili tamir zorluğuna göre birleşik katsayı (~0.35 çok kolay .. 1.0 orta .. 1.85 çok zor).
 static func repair_factor() -> float:
@@ -120,7 +119,6 @@ static func set_race_tier(cat: String, t: int) -> void:
 	ensure()
 	GameState.s["raceDifficulty"][cat] = clampi(t, 0, 3)
 	GameState.s["raceStreaks"][cat] = {"hard": 0, "easy": 0}
-	GameState.save_game()
 
 ## Yarış başlangıcını daha dengeli yapan kategori bazlı hız katsayısı.
 static func race_speed_mult(cat: String) -> float:
@@ -134,7 +132,6 @@ static func crash_freq() -> String:
 static func set_crash_freq(f: String) -> void:
 	ensure()
 	GameState.s["cpuCrashFreq"] = f if f in ["off", "rare", "normal", "often"] else "rare"
-	GameState.save_game()
 
 ## Bir yarışta en az bir CPU yarışçısının virajda kayıp kaza yapma olasılığı (her yarışta olmaz).
 static func crash_chance() -> float:

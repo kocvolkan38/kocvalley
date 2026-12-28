@@ -81,7 +81,7 @@ static func put(id: int, slot: int) -> void:
 		var other: int = slots[slot]
 		slots[slot] = id
 		if from >= 0 and from != slot: slots[from] = other
-	GameState.save_game(); GameState.state_changed.emit()
+	GameState.state_changed.emit()
 
 static func stored() -> Array: return list().filter(func(t: Dictionary) -> bool: return not int(t["id"]) in shelf()["slots"])
 

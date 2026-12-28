@@ -83,7 +83,6 @@ static func _pay(price: int) -> bool:
 	return true
 
 static func _done() -> void:
-	GameState.save_game()
 	GameState.state_changed.emit()
 
 static func buy_kart() -> bool:

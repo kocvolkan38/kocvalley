@@ -15,7 +15,15 @@ const TREES := {
 	"home_yard": ["fruit", "plane", "fruit", "willow", "birch"], "town_center": ["plane", "maple", "plane", "fruit", "birch"], "industrial_zone": ["poplar", "plane", "poplar"], "hurdalik": ["poplar", "plane"],
 	"valley_highway": ["pine", "poplar", "pine", "birch", "maple"], "koc_pist": ["pine", "plane", "poplar", "maple", "pine"], "drag_strip": ["pine", "poplar", "pine", "birch"]
 }
-const CARGO := {"home_yard": Vector2(11.2, 8.9), "repair_shop": Vector2(8.0, 8.2)}
+const CARGO := {"home_yard": Vector2(11.2, 8.9), "repair_shop": Vector2(7.35, 10.15)}
+const SHOP_CARGO_SLOTS := [
+	Vector2(7.35, 10.15),
+	Vector2(10.65, 10.15),
+	Vector2(6.05, 10.15),
+	Vector2(11.95, 10.15),
+	Vector2(7.35, 8.95),
+	Vector2(10.65, 8.95),
+]
 const APPRENTICE_AT := [Vector2(4.2, 5.8), Vector2(4.2, 7.6), Vector2(13.4, 8.2), Vector2(10.6, 9.6)]
 const CAR_COLORS := ["#d9342b", "#2466c4", "#f0be28", "#2f8a4c", "#f0ece4", "#262a34", "#8a36c4", "#e8641c", "#2aa8a8", "#9aa4b2", "#d85488", "#48648c"]
 
@@ -66,6 +74,9 @@ var critters: Array[Dictionary] = []
 var skidmarks: Array[Dictionary] = []
 var npc_runtime: Dictionary = {}
 var apprentice_runtime: Dictionary = {}
+var _opening_boxes: Array[Dictionary] = []
+var _cargo_floats: Array[Dictionary] = []
+var _last_cargo_positions: Dictionary = {}
 
 # Pre-baked GPU static ground batches (~6 draw calls total -> 100x faster!)
 var _baked_ground_batches: Array[Dictionary] = []
@@ -148,12 +159,20 @@ func _ready() -> void:
 		player.drift_smoke_emitted.connect(_on_drift_smoke)
 	load_scene(str(GameState.s["currentScene"]), Vector2(float(GameState.s["playerX"]), float(GameState.s["playerY"])))
 	GameState.state_changed.connect(_refresh_room)
+	Sim.cargo_box_opened.connect(_on_cargo_box_opened)
 
 ## Alınan mobilya, sıradaki iş ya da yerleşim değişince odayı tazeler.
 func _refresh_room() -> void:
 	if not RoomView.is_room(scene_def) or GameState.s.is_empty() or str(GameState.s["currentScene"]) != str(scene_def["id"]): return
 	room.refresh()
 	player.world_pos = room.free_spot(player.world_pos)
+	for aid in apprentice_runtime.keys():
+		var rt: Dictionary = apprentice_runtime[aid]
+		if str(rt.get("state", "")) == "wandering":
+			rt["path"] = []
+			rt["state"] = "working"
+			rt["moving"] = false
+			rt["pause"] = randf_range(0.8, 2.0)
 
 func _on_skidmark(a: Vector2, b: Vector2, alpha: float) -> void:
 	skidmarks.append({"a": a, "b": b, "alpha": alpha})
@@ -345,6 +364,7 @@ func _init_living_world() -> void:
 	pedestrians.clear(); pets.clear()
 	weather_particles.clear(); world_particles.clear(); critters.clear()
 	skidmarks.clear(); npc_runtime.clear(); apprentice_runtime.clear()
+	_opening_boxes.clear(); _cargo_floats.clear(); _last_cargo_positions.clear()
 
 	var sid: String = str(scene_def.get("id", ""))
 	_race_visible = race_view.sync(race_session, sid)
@@ -410,6 +430,7 @@ func _process(delta: float) -> void:
 	_update_living_world(delta)
 	_update_living_npcs(delta)
 	_update_apprentices(delta)
+	_update_cargo_anims(delta)
 	_step_tow(delta)
 	_move_arrange_cursor(delta)
 	_update_ambient_particles(delta)
@@ -975,7 +996,6 @@ func _finish_tow_drop() -> void:
 	if player:
 		player.velocity = Vector2.ZERO
 		player.current_speed_kmh = 0
-	GameState.save_game()
 	RetroAudio.cash()
 	if added_l > 0.1:
 		GameState.notify(Loc.f("Çekici aracını Vadi Petrol'e getirdi (-%d TL) ve %d L acil yakıt eklendi (-%d TL). Kalanını pompadan doldur!", [fee, int(ceil(added_l)), fuel_cost]), "good")
@@ -997,6 +1017,15 @@ func _unhandled_input(event: InputEvent) -> void:
 			selected_arrange_id = ""; GameState.notify("Seçim iptal edildi.", "info"); return
 		if event.button_index == MOUSE_BUTTON_LEFT:
 			arrange_click(get_canvas_transform().affine_inverse() * event.position)
+	elif not arrange_mode and ((event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT) or (event is InputEventScreenTouch and event.pressed)):
+		var world_tap: Vector2 = get_canvas_transform().affine_inverse() * event.position
+		for entry in _delivered_cargo_entries():
+			var hit_r: Rect2 = entry["rect"]
+			if hit_r.grow(10.0).has_point(world_tap):
+				var cid: String = str(entry["cb"]["id"])
+				if Sim.open_cargo_box(cid):
+					get_viewport().set_input_as_handled()
+				return
 
 ## Her basışta çeyrek tur: önden, önü sola, arkadan, önü sağa.
 func rotate_selected() -> void:
@@ -1021,7 +1050,7 @@ func arrange_click(mpos: Vector2) -> void:
 	GameState.s["placedPositions"][selected_arrange_id] = {"scene": str(scene_def["id"]), "x": at.x / T, "y": at.y / T, "rot": selected_arrange_rot}
 	selected_arrange_id = ""
 	RetroAudio.click(); GameState.notify("Eşya yerleştirildi!", "good")
-	_refresh_room(); GameState.save_game()
+	_refresh_room()
 
 ## Yerleştirme imleci: farede fare, gamepad'de sağ çubukla gezen el.
 var arrange_cursor: Vector2 = Vector2.ZERO
@@ -1053,8 +1082,7 @@ func toggle_arrange_mode() -> void:
 					_refresh_room()
 		arrange_mode = false
 		selected_arrange_id = ""
-		GameState.save_game()
-		GameState.notify("Yerleştirme Modu kapatıldı ve kaydedildi.", "info")
+		GameState.notify("Yerleştirme Modu kapatıldı.", "info")
 		return
 	arrange_mode = true; selected_arrange_id = ""; arrange_cursor = player.world_pos - Vector2(0, 40)
 	GameState.notify(Loc.f("Yerleştirme Modu AÇIK — Eşyayı seç, %s çevir, %s çık", [Binds.word("rotate_item"), Binds.word("arrange_mode")]), "info")
@@ -1081,20 +1109,48 @@ func _update_living_npcs(delta: float) -> void:
 ## Tamir dükkanı içinde çırakların canlı hareket ve mesai rutini:
 ## - Mesai öncesi (09:00 öncesi) dükkanda olmazlar.
 ## - Sabah 09:00 olunca kapıdan yürüyerek girip iş başına geçerler.
-## - Mesai içinde (09:00-18:00) sabit durmaz, dükkan içinde eşyaların ve tamir alanının etrafında gezinirler.
-## - Çay almaya gönderilince kapıdan yürüyerek çıkar, dönünce kapıdan çayla yürüyerek girip ikram ederler.
+## - Mesai içinde (09:00-18:00) sabit durmaz, dükkan içindeki eşyaların etrafından dolaşarak gezinirler.
+## - Çay veya parça almaya gönderilince kapıdan yürüyerek çıkar, 15 dk sonra kapıdan yürüyerek geri dönerler.
 ## - Akşam 18:00'de mesai bitince kapıya yürüyüp çıkar ve kaybolurlar.
+func _room_point_blocked(px: float, py: float, pad: float = 12.0) -> bool:
+	var w_tiles: int = int(scene_def.get("width", 24))
+	var h_tiles: int = int(scene_def.get("height", 13))
+	var in_door_strip: bool = px >= 8.85 * T and px <= 10.15 * T and py >= (float(h_tiles) - 2.35) * T and py <= (float(h_tiles) - 0.55) * T
+	if in_door_strip:
+		return false
+	if px < 1.3 * T or px > (float(w_tiles) - 1.3) * T or py < 2.55 * T or py > (float(h_tiles) - 1.15) * T:
+		return true
+	if Catalog.is_point_solid(scene_def, px, py, pad):
+		return true
+	# Oda içindeki bütün mobilya, makine ve araç gövdelerini tam alanıyla kontrol et (üstünden yürümesin!)
+	if RoomView.is_room(scene_def):
+		var pt := Vector2(px, py)
+		for it in room.items:
+			if it.has("wall") or it.has("flat") or it.has("on"): continue
+			if it.has("car"):
+				var at_c: Vector2 = it["pos"]
+				var car_r := Rect2(at_c + Vector2(4.0, 14.0), Vector2(152.0, 58.0)).grow(pad * 0.65)
+				if car_r.has_point(pt): return true
+			else:
+				var blk: Rect2 = it["block"]
+				if blk.has_area() and blk.grow(pad).has_point(pt): return true
+				var vis: Rect2 = room.rect(it)
+				var body_r := Rect2(vis.position.x + 2.0, vis.position.y + vis.size.y * 0.28, maxf(4.0, vis.size.x - 4.0), maxf(4.0, vis.size.y * 0.72)).grow(pad * 0.45)
+				if body_r.has_point(pt): return true
+	for entry in _delivered_cargo_entries():
+		var cr: Rect2 = entry["rect"]
+		if cr.grow(pad * 0.5).has_point(Vector2(px, py)):
+			return true
+	return false
+
 func _room_cell_walkable(gx: int, gy: int, w_tiles: int, h_tiles: int) -> bool:
 	var cx: float = (float(gx) + 0.5) * 16.0
 	var cy: float = (float(gy) + 0.5) * 16.0
-	var in_door_strip: bool = cx >= 8.6 * T and cx <= 10.4 * T and cy >= (float(h_tiles) - 2.2) * T and cy <= (float(h_tiles) - 0.55) * T
-	if in_door_strip:
-		return true
-	if cx < 1.2 * T or cx > (float(w_tiles) - 1.2) * T or cy < 2.35 * T or cy > (float(h_tiles) - 1.15) * T:
+	if gx < 1 or gx >= w_tiles * 2 - 1 or gy < 1 or gy >= h_tiles * 2 - 1:
 		return false
-	return not Catalog.is_point_solid(scene_def, cx, cy, 8.0)
+	return not _room_point_blocked(cx, cy, 11.0)
 
-func _find_room_path(from_pos: Vector2, to_pos: Vector2) -> Array[Vector2]:
+func _find_room_path(from_pos: Vector2, to_pos: Vector2, allow_partial: bool = false) -> Array[Vector2]:
 	var out: Array[Vector2] = []
 	var w_tiles: int = int(scene_def.get("width", 24))
 	var h_tiles: int = int(scene_def.get("height", 13))
@@ -1107,16 +1163,23 @@ func _find_room_path(from_pos: Vector2, to_pos: Vector2) -> Array[Vector2]:
 	if not _room_cell_walkable(g.x, g.y, w_tiles, h_tiles):
 		g = _nearest_walkable_cell(g, w_tiles, h_tiles)
 	if s == g:
-		out.append(to_pos)
+		if not _room_point_blocked(to_pos.x, to_pos.y, 8.0):
+			out.append(to_pos)
 		return out
 	var queue: Array[Vector2i] = [s]
 	var head: int = 0
 	var parent: Dictionary = {s: s}
 	var dirs: Array[Vector2i] = [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]
 	var found: bool = false
+	var best_cell: Vector2i = s
+	var best_d: int = (s - g).length_squared()
 	while head < queue.size():
 		var cur: Vector2i = queue[head]
 		head += 1
+		var cd: int = (cur - g).length_squared()
+		if cd < best_d:
+			best_d = cd
+			best_cell = cur
 		if cur == g:
 			found = true
 			break
@@ -1130,8 +1193,9 @@ func _find_room_path(from_pos: Vector2, to_pos: Vector2) -> Array[Vector2]:
 			parent[nxt] = cur
 			queue.append(nxt)
 	if not found:
-		out.append(to_pos)
-		return out
+		if not allow_partial or best_cell == s:
+			return out
+		g = best_cell
 	var rev: Array[Vector2i] = []
 	var node: Vector2i = g
 	while node != s:
@@ -1145,14 +1209,14 @@ func _find_room_path(from_pos: Vector2, to_pos: Vector2) -> Array[Vector2]:
 		if i == rev.size() - 1 or next_dir != prev_dir:
 			out.append(Vector2((float(pt_c.x) + 0.5) * 16.0, (float(pt_c.y) + 0.5) * 16.0))
 			prev_dir = next_dir
-	if not out.is_empty():
+	if found and not out.is_empty() and not _room_point_blocked(to_pos.x, to_pos.y, 8.0):
 		out[out.size() - 1] = to_pos
 	return out
 
 func _nearest_walkable_cell(c: Vector2i, w_tiles: int, h_tiles: int) -> Vector2i:
 	var gw: int = w_tiles * 2
 	var gh: int = h_tiles * 2
-	for r in range(1, 8):
+	for r in range(1, 10):
 		for dy in range(-r, r + 1):
 			for dx in range(-r, r + 1):
 				if absi(dx) != r and absi(dy) != r: continue
@@ -1166,30 +1230,39 @@ func _pick_shop_wander_target(home: Vector2, aidx: int) -> Vector2:
 	var busy: bool = not GameState.s.get("shopQueue", []).is_empty()
 	var bay_spots: Array[Vector2] = [
 		home,
-		Vector2(5.4, 5.6) * T,
-		Vector2(5.4, 7.4) * T,
-		Vector2(12.6, 5.6) * T,
-		Vector2(12.6, 7.2) * T,
-		Vector2(9.2, 8.4) * T,
+		Vector2(5.2, 5.6) * T,
+		Vector2(5.2, 7.6) * T,
+		Vector2(12.8, 5.6) * T,
+		Vector2(12.8, 7.4) * T,
+		Vector2(9.2, 8.6) * T,
 	]
 	var shop_spots: Array[Vector2] = [
-		Vector2(4.2, 4.0) * T,
-		Vector2(13.2, 6.8) * T,
-		Vector2(13.5, 3.6) * T,
-		Vector2(5.2, 9.0) * T,
-		Vector2(11.4, 9.4) * T,
+		Vector2(4.4, 4.2) * T,
+		Vector2(12.6, 6.8) * T,
+		Vector2(11.6, 3.6) * T,
+		Vector2(5.2, 8.8) * T,
+		Vector2(11.4, 9.2) * T,
 		Vector2(3.6, 7.4) * T,
-		Vector2(15.2, 7.6) * T,
-		Vector2(8.0, 9.6) * T,
+		Vector2(15.2, 7.8) * T,
+		Vector2(8.6, 9.5) * T,
 	]
 	var pool: Array[Vector2] = bay_spots if (busy and randf() < 0.58) else shop_spots
-	for _try in range(8):
-		var cand: Vector2 = pool[(randi() + aidx) % pool.size()] + Vector2(randf_range(-18.0, 18.0), randf_range(-14.0, 14.0))
+	for _try in range(14):
+		var cand: Vector2 = pool[(randi() + aidx) % pool.size()] + Vector2(randf_range(-16.0, 16.0), randf_range(-12.0, 12.0))
 		cand.x = clampf(cand.x, 1.8 * T, 16.2 * T)
-		cand.y = clampf(cand.y, 2.8 * T, 10.2 * T)
-		if not Catalog.is_point_solid(scene_def, cand.x, cand.y, 10.0):
+		cand.y = clampf(cand.y, 2.8 * T, 10.0 * T)
+		if not _room_point_blocked(cand.x, cand.y, 13.0):
 			return cand
 	return home
+
+func _free_apprentice_spot(want: Vector2) -> Vector2:
+	if not _room_point_blocked(want.x, want.y, 12.0):
+		return want
+	var w_tiles: int = int(scene_def.get("width", 24))
+	var h_tiles: int = int(scene_def.get("height", 13))
+	var c := Vector2i(clampi(int(want.x / 16.0), 1, w_tiles * 2 - 2), clampi(int(want.y / 16.0), 1, h_tiles * 2 - 2))
+	var ok := _nearest_walkable_cell(c, w_tiles, h_tiles)
+	return Vector2((float(ok.x) + 0.5) * 16.0, (float(ok.y) + 0.5) * 16.0)
 
 func _update_apprentices(delta: float) -> void:
 	if str(scene_def.get("id", "")) != "repair_shop" or GameState.s.is_empty(): return
@@ -1203,8 +1276,9 @@ func _update_apprentices(delta: float) -> void:
 	for app in apps:
 		var aid: String = str(app.get("id", "app_%d" % aidx))
 		var home_raw: Vector2 = APPRENTICE_AT[aidx % APPRENTICE_AT.size()] * T
-		var home: Vector2 = room.free_spot(home_raw) if RoomView.is_room(scene_def) else home_raw
+		var home: Vector2 = _free_apprentice_spot(home_raw)
 		var tea_left: int = Sim.apprentice_tea_left(app)
+		var parts_left: int = Sim.apprentice_parts_left(app)
 		if not apprentice_runtime.has(aid):
 			var init_state: String = "off"
 			var init_vis: bool = false
@@ -1219,21 +1293,37 @@ func _update_apprentices(delta: float) -> void:
 					init_state = "leaving_tea"
 					init_vis = true
 					init_pos = home
-					init_path = _find_room_path(home, door_out)
+					init_path = _find_room_path(home, door_out, true)
 				else:
 					init_state = "away_tea"
+					init_vis = false
+			elif parts_left > 0:
+				if bool(app.get("partsLeaving", false)):
+					app["partsLeaving"] = false
+					init_state = "leaving_parts"
+					init_vis = true
+					init_pos = home
+					init_path = _find_room_path(home, door_out, true)
+				else:
+					init_state = "away_parts"
 					init_vis = false
 			elif bool(app.get("teaReturning", false)):
 				app["teaReturning"] = false
 				init_state = "returning_tea"
 				init_vis = true
 				init_pos = door_out
-				init_path = _find_room_path(door_in, player.world_pos)
+				init_path = _find_room_path(door_in, _free_apprentice_spot(player.world_pos), true)
+			elif bool(app.get("partsReturning", false)):
+				app["partsReturning"] = false
+				init_state = "returning_parts"
+				init_vis = true
+				init_pos = door_out
+				init_path = _find_room_path(door_in, home, true)
 			elif now_m <= float(Sim.SHOP_OPEN_MIN) + 12.0:
 				init_state = "entering"
 				init_vis = true
 				init_pos = door_out
-				init_path = _find_room_path(door_in, home)
+				init_path = _find_room_path(door_in, home, true)
 			else:
 				init_state = "working"
 				init_vis = true
@@ -1243,7 +1333,7 @@ func _update_apprentices(delta: float) -> void:
 				"visible": init_vis,
 				"x": init_pos.x,
 				"y": init_pos.y,
-				"dir": "n" if init_state in ["entering", "returning_tea"] else "s",
+				"dir": "n" if init_state in ["entering", "returning_tea", "returning_parts"] else "s",
 				"phase": 0.0,
 				"moving": not init_path.is_empty(),
 				"pause": randf_range(1.6, 4.2),
@@ -1255,12 +1345,12 @@ func _update_apprentices(delta: float) -> void:
 		var cur := Vector2(float(rt["x"]), float(rt["y"]))
 
 		# 1. Sabah mesai başlangıcı (09:00): kapıdan yürüyerek girer
-		if st == "off" and in_hours and tea_left <= 0:
+		if st == "off" and in_hours and tea_left <= 0 and parts_left <= 0:
 			rt["visible"] = true
 			rt["x"] = door_out.x; rt["y"] = door_out.y
 			rt["dir"] = "n"
 			rt["state"] = "entering"
-			rt["path"] = _find_room_path(door_in, home)
+			rt["path"] = _find_room_path(door_in, home, true)
 			rt["moving"] = true
 			RetroAudio.door()
 			GameState.notify(Loc.f("%s sabah mesaisine geldi!", [app["name"]]), "info")
@@ -1268,24 +1358,32 @@ func _update_apprentices(delta: float) -> void:
 			cur = door_out
 
 		# 2. Akşam mesai bitişi (18:00): kapıya doğru yürüyüp çıkar ve kaybolur
-		if not in_hours and st in ["entering", "working", "wandering", "returning_tea"]:
+		if not in_hours and st in ["entering", "working", "wandering", "returning_tea", "returning_parts"]:
 			if st == "returning_tea" and bool(app.get("teaReady", false)):
 				Sim.collect_apprentice_tea(aid)
 			rt["state"] = "leaving_shift"
-			rt["path"] = _find_room_path(cur, door_out)
+			rt["path"] = _find_room_path(cur, door_out, true)
 			rt["moving"] = true
 			GameState.notify(Loc.f("%s: “Mesai bitti usta, iyi akşamlar!”", [app["name"]]), "info")
 			st = "leaving_shift"
 
 		# 3. Çay almaya çıkış
-		if bool(app.get("teaLeaving", false)) and st in ["entering", "working", "wandering"]:
+		if bool(app.get("teaLeaving", false)) and st in ["entering", "working", "wandering", "returning_parts"]:
 			app["teaLeaving"] = false
 			rt["state"] = "leaving_tea"
-			rt["path"] = _find_room_path(cur, door_out)
+			rt["path"] = _find_room_path(cur, door_out, true)
 			rt["moving"] = true
 			st = "leaving_tea"
 
-		# 4. Çay ile dönüş
+		# 4. Malzeme almaya çıkış (15 dk, toplu sipariş)
+		if bool(app.get("partsLeaving", false)) and st in ["entering", "working", "wandering", "returning_tea"]:
+			app["partsLeaving"] = false
+			rt["state"] = "leaving_parts"
+			rt["path"] = _find_room_path(cur, door_out, true)
+			rt["moving"] = true
+			st = "leaving_parts"
+
+		# 5. Çay ile dönüş
 		if bool(app.get("teaReturning", false)) and st in ["away_tea", "leaving_tea", "off"]:
 			app["teaReturning"] = false
 			if in_hours:
@@ -1293,21 +1391,35 @@ func _update_apprentices(delta: float) -> void:
 				rt["x"] = door_out.x; rt["y"] = door_out.y
 				rt["dir"] = "n"
 				rt["state"] = "returning_tea"
-				rt["path"] = _find_room_path(door_in, player.world_pos)
+				rt["path"] = _find_room_path(door_in, _free_apprentice_spot(player.world_pos), true)
 				rt["moving"] = true
 				RetroAudio.door()
 				st = "returning_tea"
+				cur = door_out
+
+		# 6. Malzemelerle dönüş (kutular girişe bırakıldı, çırak kapıdan içeri girer)
+		if bool(app.get("partsReturning", false)) and st in ["away_parts", "leaving_parts", "off"]:
+			app["partsReturning"] = false
+			if in_hours:
+				rt["visible"] = true
+				rt["x"] = door_out.x; rt["y"] = door_out.y
+				rt["dir"] = "n"
+				rt["state"] = "returning_parts"
+				rt["path"] = _find_room_path(door_in, home, true)
+				rt["moving"] = true
+				RetroAudio.door()
+				st = "returning_parts"
 				cur = door_out
 
 		if not bool(rt["visible"]):
 			aidx += 1
 			continue
 
-		if st in ["entering", "wandering", "leaving_shift", "leaving_tea", "returning_tea"]:
+		if st in ["entering", "wandering", "leaving_shift", "leaving_tea", "leaving_parts", "returning_tea", "returning_parts"]:
 			var path: Array = rt["path"]
 			if path.is_empty():
 				rt["moving"] = false
-				if st == "entering":
+				if st == "entering" or st == "returning_parts":
 					rt["state"] = "working"
 					rt["dir"] = "s"
 					rt["pause"] = randf_range(2.0, 5.0)
@@ -1325,6 +1437,10 @@ func _update_apprentices(delta: float) -> void:
 					rt["visible"] = false
 					rt["state"] = "away_tea"
 					RetroAudio.door()
+				elif st == "leaving_parts":
+					rt["visible"] = false
+					rt["state"] = "away_parts"
+					RetroAudio.door()
 				elif st == "returning_tea":
 					if bool(app.get("teaReady", false)):
 						Sim.collect_apprentice_tea(aid)
@@ -1334,7 +1450,7 @@ func _update_apprentices(delta: float) -> void:
 				var tgt: Vector2 = path[0]
 				var diff: Vector2 = tgt - cur
 				var dist: float = diff.length()
-				var spd: float = 68.0 if st in ["leaving_shift", "leaving_tea", "returning_tea", "entering"] else 46.0
+				var spd: float = 68.0 if st in ["leaving_shift", "leaving_tea", "leaving_parts", "returning_tea", "returning_parts", "entering"] else 46.0
 				if dist <= maxf(4.0, spd * delta):
 					cur = tgt
 					path.remove_at(0)
@@ -1343,18 +1459,18 @@ func _update_apprentices(delta: float) -> void:
 				else:
 					var dir_v: Vector2 = diff / dist
 					var nxt: Vector2 = cur + dir_v * spd * delta
-					var exiting_door: bool = st in ["leaving_shift", "leaving_tea"] and nxt.y > (float(scene_def.get("height", 13)) - 2.3) * T
-					if not exiting_door and Catalog.is_point_solid(scene_def, nxt.x, nxt.y, 7.0):
+					var exiting_door: bool = st in ["leaving_shift", "leaving_tea", "leaving_parts"] and nxt.y > (float(scene_def.get("height", 13)) - 2.35) * T
+					if not exiting_door and _room_point_blocked(nxt.x, nxt.y, 10.0):
 						rt["stuck"] = float(rt.get("stuck", 0.0)) + delta
-						if float(rt["stuck"]) > 0.35:
+						if float(rt["stuck"]) > 0.20:
 							rt["stuck"] = 0.0
 							if st == "wandering":
 								rt["path"] = []
 								rt["state"] = "working"
-								rt["pause"] = randf_range(1.5, 3.5)
+								rt["pause"] = randf_range(1.2, 2.8)
 							else:
-								var goal: Vector2 = door_out if st in ["leaving_shift", "leaving_tea"] else (player.world_pos if st == "returning_tea" else home)
-								rt["path"] = _find_room_path(cur, goal)
+								var goal: Vector2 = door_out if st in ["leaving_shift", "leaving_tea", "leaving_parts"] else (_free_apprentice_spot(player.world_pos) if st == "returning_tea" else home)
+								rt["path"] = _find_room_path(cur, goal, true)
 					else:
 						rt["stuck"] = 0.0
 						rt["x"] = nxt.x; rt["y"] = nxt.y
@@ -1366,14 +1482,122 @@ func _update_apprentices(delta: float) -> void:
 			rt["pause"] = float(rt["pause"]) - delta
 			if float(rt["pause"]) <= 0.0:
 				var dest: Vector2 = _pick_shop_wander_target(home, aidx)
-				var wp: Array[Vector2] = _find_room_path(cur, dest)
+				var wp: Array[Vector2] = _find_room_path(cur, dest, false)
 				if not wp.is_empty():
 					rt["path"] = wp
 					rt["state"] = "wandering"
 					rt["moving"] = true
 				else:
-					rt["pause"] = randf_range(2.5, 5.0)
+					rt["pause"] = randf_range(2.0, 4.5)
 		aidx += 1
+
+## Mevcut sahnede teslim edilmiş ve henüz açılmamış kargo kutularının konumları.
+func _delivered_cargo_entries() -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	if scene_def.is_empty() or GameState.s.is_empty(): return out
+	var sid: String = str(scene_def.get("id", ""))
+	if sid != "repair_shop" and sid != "home_yard": return out
+	var idx: int = 0
+	for cb in GameState.s.get("cargoBoxes", []):
+		if not bool(cb.get("delivered", false)) or bool(cb.get("opened", false)): continue
+		var kind: String = str(cb.get("itemKind", "shop"))
+		if sid == "home_yard" and kind != "home": continue
+		if sid == "repair_shop" and kind == "home": continue
+		var pos: Vector2
+		if sid == "repair_shop":
+			var slot: Vector2 = SHOP_CARGO_SLOTS[idx % SHOP_CARGO_SLOTS.size()]
+			var stack_off := Vector2(0.0, -float(idx / SHOP_CARGO_SLOTS.size()) * 14.0)
+			pos = slot * T + stack_off
+		else:
+			pos = (CARGO["home_yard"] + Vector2(float(idx % 3) * 1.35, 0.0)) * T
+		var rect := Rect2(pos, Vector2(46.0, 44.0))
+		_last_cargo_positions[str(cb["id"])] = pos
+		out.append({"cb": cb, "pos": pos, "rect": rect, "center": rect.get_center()})
+		idx += 1
+	return out
+
+func _on_cargo_box_opened(cargo_id: String, items: Array, target_scene: String) -> void:
+	if str(scene_def.get("id", "")) != target_scene: return
+	var pos: Vector2 = _last_cargo_positions.get(cargo_id, (SHOP_CARGO_SLOTS[0] if target_scene == "repair_shop" else CARGO["home_yard"]) * T)
+	_last_cargo_positions.erase(cargo_id)
+	var center: Vector2 = pos + Vector2(23.0, 22.0)
+	_opening_boxes.append({"pos": pos, "t": 0.0, "dur": 0.78})
+	# Kutu açılırken küçük altın/karton kıvılcım ve toz tanecikleri saçılır
+	for _k in range(10):
+		var ang: float = randf_range(-PI * 0.9, -PI * 0.1)
+		var sp: float = randf_range(34.0, 82.0)
+		world_particles.append({
+			"x": center.x + randf_range(-10.0, 10.0), "y": center.y - 6.0,
+			"vx": cos(ang) * sp, "vy": sin(ang) * sp - 18.0, "grav": 135.0,
+			"size": randf_range(4.0, 7.0),
+			"color": Color("#f2b83a") if randf() < 0.55 else Color("#d9a466"),
+			"life": randf_range(0.42, 0.68), "maxLife": 0.68
+		})
+	# Kutudan çıkan ürünler sırayla yukarı doğru kayıp kaybolur
+	for idx in range(items.size()):
+		var it: Dictionary = items[idx]
+		_cargo_floats.append({
+			"x": center.x,
+			"y": center.y - 18.0,
+			"text": str(it.get("label", "")),
+			"color": Color(str(it.get("color", "#ffe066"))),
+			"delay": 0.14 + float(idx) * 0.46,
+			"t": 0.0,
+			"dur": 1.65
+		})
+
+func _update_cargo_anims(delta: float) -> void:
+	for i in range(_opening_boxes.size() - 1, -1, -1):
+		var b: Dictionary = _opening_boxes[i]
+		b["t"] = float(b["t"]) + delta
+		if float(b["t"]) >= float(b["dur"]):
+			_opening_boxes.remove_at(i)
+	for i in range(_cargo_floats.size() - 1, -1, -1):
+		var fl: Dictionary = _cargo_floats[i]
+		if float(fl["delay"]) > 0.0:
+			fl["delay"] = float(fl["delay"]) - delta
+		else:
+			fl["t"] = float(fl["t"]) + delta
+			if float(fl["t"]) >= float(fl["dur"]):
+				_cargo_floats.remove_at(i)
+
+func _draw_cargo_anims(ci: CanvasItem) -> void:
+	var ctex: Texture2D = Catalog.get_sprite("i_cargo")
+	for b in _opening_boxes:
+		var pos: Vector2 = b["pos"]
+		var t: float = float(b["t"])
+		var dur: float = float(b["dur"])
+		var p: float = clampf(t / dur, 0.0, 1.0)
+		var alpha: float = 1.0 if p < 0.65 else clampf(1.0 - (p - 0.65) / 0.35, 0.0, 1.0)
+		var shake_x: float = sin(t * 54.0) * 2.5 if p < 0.24 else 0.0
+		var sx: float = 1.0 + (sin(p * PI * 3.0) * 0.10 if p < 0.32 else 0.0)
+		var sy: float = 1.0 - (sin(p * PI * 3.0) * 0.10 if p < 0.32 else 0.0)
+		var w: float = 46.0 * sx
+		var h: float = 44.0 * sy
+		var bx: float = roundf(pos.x + (46.0 - w) * 0.5 + shake_x)
+		var by: float = roundf(pos.y + (44.0 - h))
+		if ctex:
+			ci.draw_texture_rect(ctex, Rect2(bx, by, w, h), false, Color(1, 1, 1, alpha))
+		# Kapakların iki yana açılması ve içeriden sıcak altın parıltı
+		if p >= 0.22:
+			var open_p: float = clampf((p - 0.22) / 0.34, 0.0, 1.0)
+			var glow_a: float = sin(open_p * PI) * 0.65 * alpha
+			ci.draw_rect(Rect2(bx + 6, by + 2, w - 12, 10), Color(0.95, 0.72, 0.23, glow_a))
+			var flap: float = roundf(open_p * 12.0)
+			ci.draw_rect(Rect2(bx - flap, by - 4, 16, 6), Color(0.14, 0.08, 0.05, alpha))
+			ci.draw_rect(Rect2(bx - flap + 2, by - 2, 12, 3), Color(0.76, 0.54, 0.30, alpha))
+			ci.draw_rect(Rect2(bx + w - 16 + flap, by - 4, 16, 6), Color(0.14, 0.08, 0.05, alpha))
+			ci.draw_rect(Rect2(bx + w - 14 + flap, by - 2, 12, 3), Color(0.76, 0.54, 0.30, alpha))
+	for fl in _cargo_floats:
+		if float(fl["delay"]) > 0.0: continue
+		var p: float = clampf(float(fl["t"]) / float(fl["dur"]), 0.0, 1.0)
+		var rise: float = (1.0 - pow(1.0 - p, 2.0)) * 52.0
+		var alpha: float = 1.0 if p < 0.65 else clampf(1.0 - (p - 0.65) / 0.35, 0.0, 1.0)
+		var col: Color = fl["color"]
+		col.a = alpha
+		var y_at: float = roundf(float(fl["y"]) - rise)
+		var x_at: float = roundf(float(fl["x"]))
+		UiKit.draw_text(ci, Vector2(x_at - 140, y_at), Loc.t(str(fl["text"])), 16, col, HORIZONTAL_ALIGNMENT_CENTER, 280, Color(0.14, 0.08, 0.05, alpha))
 
 func _get_active_npcs_in_scene() -> Array:
 	var sid: String = str(scene_def.get("id", ""))
@@ -1420,11 +1644,13 @@ func _check_portals_and_proximity() -> void:
 		var org_rad: float = 120.0 if str(GameState.s.get("drivingVehicleUid", "")) != "" else 92.0
 		if ppos.distance_to(org_p) < org_rad:
 			nearby_race_start = true; hint = _hint("race", "Yarış Organizatörü ile konuş", org_p - Vector2(0, 56))
-	if hint.is_empty() and CARGO.has(str(scene_def.get("id", ""))):
-		var cpos: Vector2 = (CARGO[str(scene_def["id"])] + Vector2(0.8, 1.1)) * T
-		for cb in GameState.s.get("cargoBoxes", []):
-			if bool(cb["delivered"]) and not bool(cb["opened"]) and ppos.distance_to(cpos) < 52.0:
-				nearby_cargo = cb; hint = _hint("cargo", "Kargoyu aç", cpos - Vector2(0, 40)); break
+	if hint.is_empty():
+		for entry in _delivered_cargo_entries():
+			var cpos: Vector2 = entry["center"]
+			if ppos.distance_to(cpos) < 56.0:
+				nearby_cargo = entry["cb"]
+				hint = _hint("cargo", "Kutuyu aç", cpos - Vector2(0, 38))
+				break
 	if hint.is_empty() and str(scene_def.get("id", "")) == Story.YARD and Story.has_perk("altin_anahtar") and ppos.distance_to(Story.PLAQUE * T) < 64.0:
 		current_interactable = {"action": "read_plaque"}; hint = _hint("read_plaque", "Plaketi oku", Story.PLAQUE * T - Vector2(0, 100))
 	if hint.is_empty():
@@ -1449,7 +1675,7 @@ func _check_portals_and_proximity() -> void:
 			aidx += 1
 			var rt: Dictionary = apprentice_runtime.get(aid, {})
 			if rt.is_empty() or not bool(rt.get("visible", false)): continue
-			if str(rt.get("state", "")) in ["leaving_shift", "leaving_tea"]: continue
+			if str(rt.get("state", "")) in ["leaving_shift", "leaving_tea", "leaving_parts"]: continue
 			var at := Vector2(float(rt["x"]), float(rt["y"]))
 			if ppos.distance_to(at) < 58.0:
 				nearby_apprentice = app
@@ -2074,10 +2300,9 @@ func _collect_items() -> void:
 	for lp in scene_def.get("lamps", []):
 		draw_list.append({"y": float(lp["y"]) * T + 24.0, "type": "lamp", "x": float(lp["x"]) * T, "ly": float(lp["y"]) * T})
 
-	if sid in ["home_yard", "repair_shop"]:
-		for cb in GameState.s.get("cargoBoxes", []):
-			if bool(cb["delivered"]) and not bool(cb["opened"]):
-				draw_list.append({"y": (CARGO[sid].y + 1.4) * T, "type": "prop", "sprite": "i_cargo", "x": CARGO[sid].x * T, "py": CARGO[sid].y * T, "w": 52.0, "h": 50.0, "sway": false})
+	for entry in _delivered_cargo_entries():
+		var cpos: Vector2 = entry["pos"]
+		draw_list.append({"y": cpos.y + 42.0, "type": "cargo_box", "x": cpos.x, "py": cpos.y, "w": 46.0, "h": 44.0, "cb": entry["cb"]})
 
 	if sid == "hurdalik":
 		for sn in GameState.s.get("scrapNodes", []):
@@ -2232,6 +2457,17 @@ func _draw_items(ci: CanvasItem, from: int, to: int) -> void:
 				if tex:
 					var sway_x: float = sin(_anim_clock * 2.4 + float(item["x"]) * 0.04) * 1.8 if bool(item.get("sway", false)) else 0.0
 					ci.draw_texture_rect(tex, Rect2(float(item["x"]) + sway_x, float(item["py"]), float(item["w"]), float(item["h"])), false)
+			"cargo_box":
+				var ctex: Texture2D = Catalog.get_sprite("i_cargo")
+				var cx: float = float(item["x"]); var cy: float = float(item["py"])
+				var cw: float = float(item["w"]); var ch: float = float(item["h"])
+				ci.draw_rect(Rect2(cx + 4, cy + ch - 4, cw - 8, 6), Color(0.14, 0.08, 0.05, 0.30))
+				if ctex:
+					ci.draw_texture_rect(ctex, Rect2(cx, cy, cw, ch), false)
+				var bob: float = roundf(sin(_anim_clock * 4.5 + cx * 0.05) * 2.0)
+				ci.draw_rect(Rect2(cx + cw * 0.5 - 16, cy - 18 + bob, 32, 15), Color("#23150e"))
+				ci.draw_rect(Rect2(cx + cw * 0.5 - 14, cy - 16 + bob, 28, 11), Color("#f2b83a"))
+				UiKit.draw_text(ci, Vector2(cx + cw * 0.5 - 16, cy - 6 + bob), Loc.t("AÇ!"), 16, Color("#23150e"), HORIZONTAL_ALIGNMENT_CENTER, 32)
 			"room_item": room.draw_entity(ci, item["it"], _anim_clock, dyno_anim_timer)
 			"tree":
 				var tex: Texture2D = Catalog.get_sprite(item["sprite"])
@@ -2395,6 +2631,7 @@ func _draw_top() -> void:
 		room.draw_arrange(ci, selected_arrange_id, selected_arrange_rot, arrange_point(), player.world_pos)
 		if Binds.pad: ci.draw_texture_rect(UiKit.icon_tex("hand"), Rect2(arrange_cursor.round() - Vector2(8, 6), Vector2(32, 32)), false)
 
+	_draw_cargo_anims(ci)
 	for pop in Juice.popups:
 		var a: float = clampf(float(pop["life"]) / 0.35, 0.0, 1.0)
 		var col: Color = pop["color"]; col.a = a

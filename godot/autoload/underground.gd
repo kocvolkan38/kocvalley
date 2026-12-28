@@ -217,7 +217,6 @@ func shoot_magazine_cover(mag_id: String, v: Dictionary) -> bool:
 			RetroAudio.cash()
 			Sim.grant_xp(140)
 			GameState.notify(Loc.f("DERGİ KAPAĞI ÇEKİLDİ: %s! +%d TL, +%d Saygı!", [mag["title"], Economy.earn(mag["reward_money"]), int(mag["reward_respect"])]), "good")
-			GameState.save_game()
 			return true
 	return false
 
@@ -247,7 +246,6 @@ func award_crew_boss_car(crew: Dictionary) -> void:
 		"parkedScene": "home_yard"
 	})
 	GameState.notify(Loc.f("RUHSATI ALDIN!! %s artık senin garajında!", [crew["car_name"]]), "good")
-	GameState.save_game()
 	GameState.state_changed.emit()
 
 # ---------------------------------------------------------------------------
@@ -401,5 +399,4 @@ func settle_race(setup: Dictionary, result: Dictionary) -> Dictionary:
 	if money > 0: RetroAudio.cash()
 	var rep := {"money": money, "respect": respect, "xp": xp, "note": note, "league": league, "track": track, "motor": motor, "mile": mile}
 	rep["trophies"] = Trophies.from_race(setup, result, rep)
-	GameState.save_game()
 	return rep

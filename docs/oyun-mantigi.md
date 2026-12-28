@@ -23,7 +23,7 @@ tamir ve ticaret  ->  para ve ustalık  ->  alet, araba, işletme
 - **Dükkanlar 21:00'de kapanır.** Ev, garaj, kendi dükkanın ve benzinlik açık kalır. Akşam yaya ve trafik azalır.
 - **Hava:** her günün havası tarihinden hesaplanır. Yağmur ihtimali ilkbaharda %42, yazın %14, sonbaharda %50, kışın %22'dir. Yağmurda trafik yavaşlar, yolda birikinti oluşur; çöle yağmaz.
 - **Çay ocağı:** çay ve simit satılır, ikisi de enerji ve tokluk verir. 21:00'de kapanır.
-- Gün kapanınca (`Sim.sleep_and_advance_day`) sırayla şunlar olur: kira ve çırak ücreti düşülür, işletmelerin hesabı yapılır, gün sonu raporu hazırlanır, tarih ilerler, kargo gelir, satılık araçlara teklif çıkar, gece yarışı ve piyasa yenilenir, oyun kaydedilir.
+- Gün kapanınca (`Sim.sleep_and_advance_day`) sırayla şunlar olur: kira ve çırak ücreti düşülür, işletmelerin hesabı yapılır, gün sonu raporu hazırlanır, tarih ilerler, kargo gelir, satılık araçlara teklif çıkar, gece yarışı ve piyasa yenilenir, yeni günün başlangıcında otomatik kayıt alınır (otomatik kayıt yalnızca uyuduktan sonra sabah alınır).
 
 ## 3. Tamir dükkanı
 
@@ -32,7 +32,8 @@ tamir ve ticaret  ->  para ve ustalık  ->  alet, araba, işletme
 - İş bir mini oyunla yapılır. Yalnızca 3 yıldızda bahşiş (+%25) kazanılır; 1 ve 2 yıldızda normal ücret ödenir.
 - Fiyatı oyuncu belirler. Usta Hasan ve Şimşek Servis'in fiyatları iki günde bir değişir.
 - Dükkanın hızı (`shop_momentum`, 5-100) müşteri sıklığını etkiler. İyi iş artırır, ilgisizlik ve kaçan müşteri düşürür.
-- Çıraklar mesai saatleri içinde (**09:00–18:00**) çalışır, gündelik alır ve moralleri vardır. Sabah 09:00'da dükkan kapısından yürüyerek içeri girerler, mesai boyunca dükkan içinde gezinip işlere yardım ederler, 18:00'de mesai bitince kapıdan yürüyerek çıkıp giderler. Çırakla konuşup sohbet edilebilir ya da 15 dakikalığına çay almaya gönderilebilir (+22 enerji, +12 tokluk).
+- Çıraklar mesai saatleri içinde (**09:00–18:00**) çalışır, gündelik alır ve moralleri vardır. Sabah 09:00'da dükkan kapısından yürüyerek içeri girerler, mesai boyunca eşyaların etrafından dolaşarak dükkan içinde gezinip işlere yardım ederler, 18:00'de mesai bitince kapıdan yürüyerek çıkıp giderler. Çırakla sohbet edilebilir, 15 dakikalığına çay almaya gönderilebilir (+22 enerji, +12 tokluk) ya da toplu yedek parça almaya yollanabilir (aynı seferde verilen tüm siparişleri 15 dk sonra tek seferde dükkan girişine bırakır).
+- Kargo veya çırakla gelen siparişler dükkan girişinin içine kargo kutusu olarak bırakılır; kutuya tıklanınca/dokunulunca kutu açılma animasyonu oynar, çıkan ürünler ve miktarları sırayla yukarı süzülerek envantere eklenir.
 
 ## 4. İşletmeler
 

@@ -7430,7 +7430,7 @@ msgid "İkisi bir arada daha ucuz."
 msgstr ""
 
 #: catalog.json app_arda
-msgid "Arda (Çaycı Çırak)"
+msgid "Arda"
 msgstr ""
 
 #: catalog.json app_arda

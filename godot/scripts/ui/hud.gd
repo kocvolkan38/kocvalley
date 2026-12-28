@@ -700,8 +700,8 @@ func _build_pause_menu(root: Control) -> void:
 		["load", "report", "Yükle", "cream", func(): _toggle_pause_menu(false); _go(_toggle_pause_menu.bind(true), _open_load_modal)],
 		["settings", "gear", "Ayarlar", "cream", func(): _toggle_pause_menu(false); _go(_toggle_pause_menu.bind(true), _open_settings_modal)],
 		["controls", "gamepad", "Kontroller", "cream", func(): _toggle_pause_menu(false); _go(_toggle_pause_menu.bind(true), _open_controls_modal)],
-		["title", "home", "Ana Menü", "cream", func(): GameState.save_game("auto"); _toggle_pause_menu(false); _show_title()],
-		["quit", "exit", "Kaydet ve Çık", "red", func(): GameState.save_game("auto"); get_tree().quit()]
+		["title", "home", "Ana Menü", "cream", func(): _toggle_pause_menu(false); _show_title()],
+		["quit", "exit", "Kaydet ve Çık", "red", func(): GameState.save_game("manual"); get_tree().quit()]
 	]:
 		if it[0] == "quit" and OS.has_feature("web"): continue
 		var b := UiKit.button(it[2], it[3], it[4], it[1])
@@ -1848,11 +1848,13 @@ func _fill_league(st: Dictionary, snapshot: Array = []) -> void:
 func _open_cargo_modal() -> void:
 	_open_modal("Kargolarım", "board", "box")
 	for ord in GameState.s.get("pendingOrders", []):
-		_add_row_card(Loc.f("Yedek Parça: %dx %s", [int(ord["qty"]), Catalog.PART_MAP[ord["partId"]]["name"]]), Loc.f("Varış: Gün %d, %s", [int(ord["arrivalDay"]), GameState.format_time(float(ord["arrivalMinute"]))]), "", Callable())
+		var via: String = "Çırak getiriyor" if str(ord.get("mode", "online")) == "apprentice" else "Kurye"
+		_add_row_card(Loc.f("Yedek Parça: %dx %s", [int(ord["qty"]), Catalog.PART_MAP[ord["partId"]]["name"]]), Loc.f("%s • Varış: Gün %d, %s", [via, int(ord["arrivalDay"]), GameState.format_time(float(ord["arrivalMinute"]))]), "", Callable())
 	for cb in GameState.s.get("cargoBoxes", []):
 		if bool(cb["opened"]): continue
 		var cid: String = cb["id"]
-		_add_row_card(Loc.f("Kargo Kutusu: %s", [cb["name"]]), Loc.f("Durum: %s", ["Kapıda! Hemen açabilirsin." if bool(cb["delivered"]) else Loc.f("Yolda (Gün %d)", [int(cb["arrivalDay"])])]), "Aç" if bool(cb["delivered"]) else "", func(): if Sim.open_cargo_box(cid): _open_cargo_modal())
+		var where_txt: String = "Ev bahçesi kapısında!" if str(cb.get("itemKind", "")) == "home" else "Dükkan girişinde! Tıklayıp açabilirsin."
+		_add_row_card(Loc.f("Kargo Kutusu: %s", [cb["name"]]), Loc.f("Durum: %s", [where_txt if bool(cb["delivered"]) else Loc.f("Yolda (Gün %d)", [int(cb["arrivalDay"])])]), "Aç" if bool(cb["delivered"]) else "", func(): if Sim.open_cargo_box(cid): _open_cargo_modal())
 
 func _open_quests_modal(tab: String = "story") -> void:
 	_open_modal("Görev Defteri", "board", "quest")
@@ -1937,7 +1939,7 @@ func _open_settings_modal() -> void:
 			"Tarayıcı sürümü sayfa yenilendiğinde otomatik olarak en güncel sürüme geçer. Kayıtlar tarayıcıda saklanır.",
 			"Kaydı İndir",
 			func():
-				GameState.save_game()
+				GameState.save_game("manual")
 				JavaScriptBridge.download_buffer(JSON.stringify(GameState.s).to_utf8_buffer(), "kocvalley_save.json", "application/json")
 				GameState.notify("Kayıt dosyası indirildi!", "good"),
 			false,
@@ -2052,7 +2054,7 @@ func _start_update_download() -> void:
 			return
 		var mode: String = str(res.get("mode", "apk"))
 		if mode == "pck":
-			GameState.save_game()
+			GameState.save_game("manual")
 			Catalog.reload_all()
 			GameState.notify(Loc.f("KocValley v%s yüklendi! Yenileniyor...", [str(res.get("version", ""))]), "good")
 			await get_tree().create_timer(0.75).timeout
@@ -2467,7 +2469,6 @@ func _open_tuner_modal(kind: String, title: String, veh_uid: String = "") -> voi
 				v["maxSpeed"] = float(v["maxSpeed"]) + float(item.get("speed", 0))
 				v["accel"] = float(v["accel"]) + float(item.get("accel", 0))
 			RetroAudio.wrench()
-			GameState.save_game()
 			GameState.notify(Loc.f("%s aracına uygulandı!", [item["name"]]), "good")
 			GameState.state_changed.emit()
 			_open_tuner_modal(kind, title, str(v["uid"]))

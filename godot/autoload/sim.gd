@@ -2,6 +2,8 @@ extends Node
 ## 1:1 Port of src/engine/simulation.ts — Economy, Milestones, Scenarios, Cargo Boxes,
 ## Car Selling & Offers, Used Parts, Apprentices, Gifting, Tuner, Businesses, Sleep & Daily Report.
 
+signal cargo_box_opened(cargo_id: String, items: Array, scene_id: String)
+
 const CUSTOMER_NAMES := ["Mehmet Bey", "Zeynep Hanım", "Kadir Abi", "Selin", "Ömer Usta", "Turgut", "Derya", "Hakan", "Furkan", "İsmail Dayı", "Bülent", "Aylin", "Cemil", "Serkan", "Merve", "Recep Amca"]
 const CUSTOMER_COLORS := ["#d9342b", "#2466c4", "#e9e6dc", "#2a2d36", "#2f8a4c", "#f0be28", "#7a8a5a", "#9aa8b8", "#a8242c", "#e8641c", "#6b3ea8", "#48648c", "#c48f35", "#2aa8a8"]
 var _last_customer_model: String = ""
@@ -359,6 +361,11 @@ func apprentice_tea_left(app: Dictionary) -> int:
 	var now_m: float = float(GameState.s.get("timeMinutes", 0.0))
 	return maxi(0, int(ceil(until - now_m)))
 
+func apprentice_parts_left(app: Dictionary) -> int:
+	var until: float = float(app.get("partsUntil", 0.0))
+	var now_m: float = float(GameState.s.get("timeMinutes", 0.0))
+	return maxi(0, int(ceil(until - now_m)))
+
 func send_apprentice_for_tea(app_id: String) -> bool:
 	var now_m: float = float(GameState.s.get("timeMinutes", 0.0))
 	if not is_shop_hours(int(now_m)):
@@ -436,6 +443,8 @@ func tick_apprentices() -> void:
 					GameState.state_changed.emit()
 			else:
 				continue # çay almaya gitti, o sırada tamir yapmaz
+		if float(a.get("partsUntil", 0.0)) > now_m:
+			continue # parça almaya gitti, o sırada tamir yapmaz
 		if in_hours:
 			working_apps.append(a)
 	if working_apps.is_empty(): return
@@ -545,7 +554,6 @@ func complete_player_job(job_idx: int, quality_mult: float = 1.0) -> bool:
 	grant_xp(int(round(float(sv["xpReward"]) * quality_mult)))
 	GameState.notify(Loc.f("%s tamamlandı! +%d TL %s", [sv["name"], total, (Loc.f("(+%d TL bahşiş!)", [tip])) if tip > 0 else ""]), "good")
 	check_milestones()
-	GameState.save_game()
 	GameState.state_changed.emit()
 	return true
 
@@ -553,37 +561,88 @@ func complete_player_job(job_idx: int, quality_mult: float = 1.0) -> bool:
 func part_price(part_id: String) -> int:
 	return int(round(float(Catalog.PART_MAP[part_id]["basePrice"]) * (1.0 - float(GameState.get_shop_bonuses()["partDiscount"]))))
 
+func _pick_apprentice_for_parts(now_m: float) -> Dictionary:
+	var apps: Array = GameState.s.get("apprentices", [])
+	if apps.is_empty(): return {}
+	# Halihazırda parça almaya çıkmış/çıkacak bir çırak varsa tüm siparişleri ona toplu ekle
+	for a in apps:
+		if float(a.get("partsUntil", 0.0)) > now_m:
+			return a
+	# Çay almaya gitmemiş boşta bir çırak seç
+	for a in apps:
+		if float(a.get("teaUntil", 0.0)) <= now_m:
+			return a
+	return apps[0]
+
 func order_part(part_id: String, qty: int, mode: String = "online") -> bool:
 	var part: Dictionary = Catalog.PART_MAP.get(part_id, {})
 	if part.is_empty() or qty <= 0: return false
 	var bonuses: Dictionary = GameState.get_shop_bonuses()
 	var unit: int = part_price(part_id)
 	var cost: int = unit * qty
+	if mode == "apprentice":
+		if GameState.s.get("apprentices", []).is_empty():
+			GameState.notify("Malzeme almaya gönderecek çırağın yok!", "warn")
+			return false
+		if not is_shop_hours():
+			GameState.notify("Çırak mesai dışında (09:00-18:00), malzeme almaya sabah gidebilir.", "info")
+			return false
 	if int(GameState.s["money"]) < cost:
 		GameState.notify(Loc.f("Yetersiz bakiye! (%d TL)", [cost]), "bad")
 		return false
 	GameState.s["money"] = int(GameState.s["money"]) - cost
 	GameState.s["todayStats"]["expenseParts"] = int(GameState.s["todayStats"]["expenseParts"]) + cost
 	RetroAudio.cash()
-	if mode == "instant" or bool(bonuses["instantDelivery"]):
+	if mode == "instant":
 		GameState.s["parts"][part_id] = int(GameState.s["parts"].get(part_id, 0)) + qty
 		GameState.notify(Loc.f("%dx %s anında alındı! (-%d TL)", [qty, part["name"], cost]), "good")
-	else:
-		var delay: int = 15 if mode == "apprentice" else 50
-		var arr_min: int = int(GameState.s["timeMinutes"]) + delay
+	elif mode == "apprentice":
+		var now_m: float = float(GameState.s["timeMinutes"])
+		var app: Dictionary = _pick_apprentice_for_parts(now_m)
+		var aid: String = str(app.get("id", ""))
+		var already_going: bool = float(app.get("partsUntil", 0.0)) > now_m
+		var arr_min: int = int(ceil(float(app["partsUntil"]))) if already_going else int(ceil(now_m + 15.0))
 		var arr_day: int = int(GameState.s["totalDays"])
-		if arr_min >= Catalog.PASSOUT_MINUTE:
-			arr_day += 1
-			arr_min = Catalog.START_DAY_MINUTE + 30
+		if not already_going:
+			app["partsUntil"] = float(arr_min)
+			app["partsLeaving"] = true
+			app["partsReturning"] = false
 		GameState.s["pendingOrders"].append({
 			"id": "ord_%d_%d" % [arr_min, randi() % 999],
 			"partId": part_id,
 			"qty": qty,
 			"cost": cost,
+			"mode": "apprentice",
+			"apprenticeId": aid,
 			"arrivalDay": arr_day,
 			"arrivalMinute": arr_min
 		})
-		GameState.notify(Loc.f("%dx %s sipariş edildi (~%d dk kargo).", [qty, part["name"], delay]), "info")
+		if already_going:
+			GameState.notify(Loc.f("%dx %s çırağın listesine eklendi! (%s hepsini birlikte getiriyor)", [qty, part["name"], app["name"]]), "info")
+		else:
+			GameState.notify(Loc.f("%s malzeme almaya çıktı: %dx %s (15 dk).", [app["name"], qty, part["name"]]), "info")
+	else:
+		var delay: int = 5 if bool(bonuses["instantDelivery"]) else 50
+		var arr_min: int = int(GameState.s["timeMinutes"]) + delay
+		var arr_day: int = int(GameState.s["totalDays"])
+		if arr_min >= Catalog.PASSOUT_MINUTE:
+			arr_day += 1
+			arr_min = Catalog.START_DAY_MINUTE + 30
+		# Aynı anda verilen online siparişleri tek kargo kutusunda birleştir
+		for ex in GameState.s.get("pendingOrders", []):
+			if str(ex.get("mode", "online")) == "online" and int(ex["arrivalDay"]) == arr_day and absi(int(ex["arrivalMinute"]) - arr_min) <= 2:
+				arr_min = int(ex["arrivalMinute"])
+				break
+		GameState.s["pendingOrders"].append({
+			"id": "ord_%d_%d" % [arr_min, randi() % 999],
+			"partId": part_id,
+			"qty": qty,
+			"cost": cost,
+			"mode": "online",
+			"arrivalDay": arr_day,
+			"arrivalMinute": arr_min
+		})
+		GameState.notify(Loc.f("%dx %s sipariş edildi (~%d dk kargo, dükkan girişine gelecek).", [qty, part["name"], delay]), "info")
 	GameState.state_changed.emit()
 	return true
 
@@ -591,18 +650,61 @@ func check_pending_orders() -> void:
 	var orders: Array = GameState.s.get("pendingOrders", [])
 	if orders.is_empty(): return
 	var remaining: Array = []
-	var changed := false
+	var arrived_batches: Dictionary = {}
+	var now_day: int = int(GameState.s["totalDays"])
+	var now_min: float = float(GameState.s["timeMinutes"])
 	for ord in orders:
-		if int(GameState.s["totalDays"]) > int(ord["arrivalDay"]) or (int(GameState.s["totalDays"]) == int(ord["arrivalDay"]) and int(GameState.s["timeMinutes"]) >= int(ord["arrivalMinute"])):
-			var pid: String = ord["partId"]
-			GameState.s["parts"][pid] = int(GameState.s["parts"].get(pid, 0)) + int(ord["qty"])
-			GameState.notify(Loc.f("Kargo geldi: %dx %s!", [int(ord["qty"]), Catalog.PART_MAP[pid]["name"]]), "good")
-			changed = true
+		if now_day > int(ord["arrivalDay"]) or (now_day == int(ord["arrivalDay"]) and now_min >= float(ord["arrivalMinute"])):
+			var mode: String = str(ord.get("mode", "online"))
+			var aid: String = str(ord.get("apprenticeId", ""))
+			var bkey: String = ("app:" + aid) if mode == "apprentice" else "online"
+			if not arrived_batches.has(bkey):
+				arrived_batches[bkey] = {"mode": mode, "aid": aid, "counts": {}}
+			var pid: String = str(ord["partId"])
+			var counts: Dictionary = arrived_batches[bkey]["counts"]
+			counts[pid] = int(counts.get(pid, 0)) + int(ord["qty"])
 		else:
 			remaining.append(ord)
-	if changed:
-		GameState.s["pendingOrders"] = remaining
-		GameState.state_changed.emit()
+	if arrived_batches.is_empty(): return
+	GameState.s["pendingOrders"] = remaining
+	var in_shop: bool = str(GameState.s.get("currentScene", "")) == "repair_shop"
+	for bkey in arrived_batches.keys():
+		var batch: Dictionary = arrived_batches[bkey]
+		var counts: Dictionary = batch["counts"]
+		var items: Array = []
+		var total_qty: int = 0
+		for pid in counts.keys():
+			var q: int = int(counts[pid])
+			var pname: String = str(Catalog.PART_MAP.get(pid, {}).get("name", pid))
+			items.append({"partId": pid, "name": pname, "qty": q})
+			total_qty += q
+		var summary_name: String = Loc.f("%dx %s", [int(items[0]["qty"]), items[0]["name"]]) if items.size() == 1 else Loc.f("Parça Kolisi (%d çeşit, %d adet)", [items.size(), total_qty])
+		GameState.s["cargoBoxes"].append({
+			"id": "cargo_parts_%d_%d" % [int(now_min), randi() % 9999],
+			"itemKind": "parts",
+			"itemId": "",
+			"items": items,
+			"name": summary_name,
+			"arrivalDay": now_day,
+			"delivered": true,
+			"opened": false,
+			"source": str(batch["mode"])
+		})
+		if str(batch["mode"]) == "apprentice":
+			var app_name: String = "Çırak"
+			for a in GameState.s.get("apprentices", []):
+				if str(a.get("id", "")) == str(batch["aid"]):
+					a["partsUntil"] = 0.0
+					a["partsLeaving"] = false
+					a["partsReturning"] = in_shop
+					app_name = str(a.get("name", "Çırak"))
+					break
+			RetroAudio.click()
+			GameState.notify(Loc.f("%s malzemeleri getirdi! Dükkan girişindeki kutuya dokunup aç.", [app_name]), "good")
+		else:
+			RetroAudio.click()
+			GameState.notify(Loc.f("Kargo dükkan girişine bırakıldı: %s (Dokunup aç!)", [summary_name]), "good")
+	GameState.state_changed.emit()
 
 func buy_food(food_id: String) -> bool:
 	var f: Dictionary = Catalog.FOOD_MAP.get(food_id, {})
@@ -714,7 +816,6 @@ func restore_heritage_next_stage() -> bool:
 		RetroAudio.engine_start()
 		GameState.notify("EFSANE DOĞAN SLX ÇALIŞTI! Artık bahçede sürülebilir!", "good")
 	check_milestones()
-	GameState.save_game()
 	GameState.state_changed.emit()
 	return true
 
@@ -824,16 +925,33 @@ func open_cargo_box(cargo_id: String) -> bool:
 	for cb in GameState.s.get("cargoBoxes", []):
 		if cb["id"] == cargo_id and bool(cb["delivered"]) and not bool(cb["opened"]):
 			cb["opened"] = true
-			if cb["itemKind"] == "home":
+			var kind: String = str(cb.get("itemKind", "shop"))
+			var popup_items: Array = []
+			var target_scene: String = "home_yard" if kind == "home" else "repair_shop"
+			if kind == "parts":
+				for it in cb.get("items", []):
+					var pid: String = str(it.get("partId", ""))
+					var q: int = int(it.get("qty", 1))
+					var pname: String = str(it.get("name", Catalog.PART_MAP.get(pid, {}).get("name", pid)))
+					GameState.s["parts"][pid] = int(GameState.s["parts"].get(pid, 0)) + q
+					popup_items.append({"label": Loc.f("+%d %s", [q, pname]), "color": "#ffe066"})
+				RetroAudio.wrench()
+				GameState.notify(Loc.f("Kutu açıldı: %s envanterine eklendi!", [cb["name"]]), "good")
+			elif kind == "home":
 				if not GameState.s["ownedHomeItems"].has(cb["itemId"]):
 					GameState.s["ownedHomeItems"].append(cb["itemId"])
 				GameState.s["maxEnergy"] = minf(200.0, 100.0 + float(int(GameState.s["level"]) - 1) * 5.0 + get_home_max_energy_bonus())
+				popup_items.append({"label": Loc.f("+1 %s", [cb["name"]]), "color": "#63e6be"})
+				RetroAudio.wrench()
+				GameState.notify(Loc.f("Kargo açıldı: %s kuruldu! (%s ile yerini değiştirebilirsin)", [cb["name"], Binds.word("arrange_mode")]), "good")
 			else:
 				if not GameState.s["ownedFurniture"].has(cb["itemId"]):
 					GameState.s["ownedFurniture"].append(cb["itemId"])
-			RetroAudio.wrench()
-			GameState.notify(Loc.f("Kargo açıldı: %s kuruldu! (%s ile yerini değiştirebilirsin)", [cb["name"], Binds.word("arrange_mode")]), "good")
-			if cb["itemKind"] == "shop": Workshop.on_installed(str(cb["itemId"]))
+				popup_items.append({"label": Loc.f("+1 %s", [cb["name"]]), "color": "#63e6be"})
+				RetroAudio.wrench()
+				GameState.notify(Loc.f("Kargo açıldı: %s kuruldu! (%s ile yerini değiştirebilirsin)", [cb["name"], Binds.word("arrange_mode")]), "good")
+				Workshop.on_installed(str(cb["itemId"]))
+			cargo_box_opened.emit(cargo_id, popup_items, target_scene)
 			check_milestones()
 			GameState.state_changed.emit()
 			return true
@@ -1122,7 +1240,6 @@ func faint(cause: String) -> void:
 	s["vitalWarn"] = {}
 	check_pending_orders()
 	_wake_at_home()
-	GameState.save_game()
 	GameState.fainted.emit(rep)
 	GameState.state_changed.emit()
 
@@ -1224,6 +1341,9 @@ func sleep_and_advance_day(passed_out: bool = false, reason: String = "sleep") -
 		a["teaReady"] = false
 		a["teaLeaving"] = false
 		a["teaReturning"] = false
+		a["partsUntil"] = 0.0
+		a["partsLeaving"] = false
+		a["partsReturning"] = false
 	if passed_out or reason == "dawn":
 		_wake_at_home()
 

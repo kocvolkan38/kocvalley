@@ -51,15 +51,12 @@ func _process(delta: float) -> void:
 		if int(s["timeMinutes"]) >= Catalog.PASSOUT_MINUTE:
 			Sim.sleep_and_advance_day(false, "dawn")
 
-## Pencere arkadayken saat durur ve Android/masaüstü çıkışında otomatik kaydeder.
+## Pencere arkadayken saat durur (otomatik kayıt yalnızca uyuduktan sonra yeni gün başlangıcında alınır).
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_APPLICATION_FOCUS_OUT or what == NOTIFICATION_APPLICATION_PAUSED:
 		_unfocused = true
-		if not s.is_empty(): save_game()
 	elif what == NOTIFICATION_APPLICATION_FOCUS_IN or what == NOTIFICATION_APPLICATION_RESUMED:
 		_unfocused = false
-	elif what == NOTIFICATION_WM_CLOSE_REQUEST:
-		if not s.is_empty(): save_game()
 
 func reset_new_game() -> void:
 	s = {}
@@ -610,6 +607,10 @@ func _load_from_path(path: String) -> bool:
 			if slot["id"] != def["id"]: continue
 			slot["name"] = def["name"]
 			if slot.has("aiName") and def.has("aiName"): slot["aiName"] = def["aiName"]
+	# Eski kayıtlarda Arda'nın adındaki "(Çaycı Çırak)" ibaresini temizle
+	for app in s.get("apprentices", []):
+		if str(app.get("name", "")).contains("(Çaycı Çırak)"):
+			app["name"] = str(app["name"]).replace(" (Çaycı Çırak)", "").strip_edges()
 	Catalog.apply_economy(Economy.level())
 	Underground.ensure_league()
 	Wardrobe.ensure()

@@ -101,5 +101,5 @@ static func apply(draft: Dictionary, mode: String) -> bool:
 	draft["walkSpeedBonus"] = int(sh.get("speedBonus", 0))
 	GameState.s["appearance"] = draft.duplicate()
 	GameState.s["lookDone"] = true
-	GameState.save_game(); GameState.state_changed.emit()
+	GameState.state_changed.emit()
 	return true

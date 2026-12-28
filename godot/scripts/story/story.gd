@@ -224,7 +224,6 @@ static func finish(b: Dictionary, picked: Array) -> Array:
 				show.append(["heart" if n > 0 else "heart_off", Loc.f("%s %+d", [npc_name(what), n])])
 			"perk": _give_perk(what); show.append([PERKS[what]["icon"], Loc.f("%s: %s", [PERKS[what]["name"], PERKS[what]["desc"]])])
 	Sim.check_milestones()
-	GameState.save_game()
 	GameState.state_changed.emit()
 	return show
 

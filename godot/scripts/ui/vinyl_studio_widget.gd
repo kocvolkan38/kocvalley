@@ -150,7 +150,6 @@ func _build() -> void:
 		_layers().append({"shape": "twin_stripes", "color": "#00f0ff", "x": 0.0, "y": 0.0, "scaleX": 1.0, "scaleY": 1.0, "rot": 0.0, "alpha": 0.92, "visible": true})
 		selected_idx = _layers().size() - 1
 		RetroAudio.cash()
-		GameState.save_game()
 		GameState.state_changed.emit()
 		_rebuild_controls()
 	)
@@ -203,20 +202,20 @@ func _rebuild_controls() -> void:
 			var up_b := UiKit.button("↑", "cream"); up_b.disabled = (i >= layers.size() - 1)
 			up_b.pressed.connect(func():
 				var tmp = layers[idx]; layers[idx] = layers[idx + 1]; layers[idx + 1] = tmp
-				selected_idx = idx + 1; GameState.save_game(); _rebuild_controls()
+				selected_idx = idx + 1; _rebuild_controls()
 			)
 			hb.add_child(up_b)
 			var dn_b := UiKit.button("↓", "cream"); dn_b.disabled = (i <= 0)
 			dn_b.pressed.connect(func():
 				var tmp = layers[idx]; layers[idx] = layers[idx - 1]; layers[idx - 1] = tmp
-				selected_idx = idx - 1; GameState.save_game(); _rebuild_controls()
+				selected_idx = idx - 1; _rebuild_controls()
 			)
 			hb.add_child(dn_b)
 			var del_b := UiKit.button("✕", "red")
 			del_b.pressed.connect(func():
 				layers.remove_at(idx)
 				selected_idx = clampi(selected_idx, -1, layers.size() - 1)
-				GameState.save_game(); _rebuild_controls()
+				_rebuild_controls()
 			)
 			hb.add_child(del_b)
 			_layer_list.add_child(hb)
@@ -230,7 +229,7 @@ func _rebuild_controls() -> void:
 		for sh in SHAPES:
 			var b := UiKit.button(sh["name"], "gold" if cur["shape"] == sh["id"] else "cream")
 			var sid: String = sh["id"]
-			b.pressed.connect(func(): cur["shape"] = sid; GameState.save_game(); _rebuild_controls())
+			b.pressed.connect(func(): cur["shape"] = sid; _rebuild_controls())
 			sgrid.add_child(b)
 
 		# Color Palette Row
@@ -244,7 +243,7 @@ func _rebuild_controls() -> void:
 			if str(cur["color"]) == hex:
 				cb.text = "✓"; cb.add_theme_color_override("font_color", UiKit.CREAM if Color(hex).get_luminance() < 0.4 else UiKit.INK)
 			var hx: String = hex
-			cb.pressed.connect(func(): cur["color"] = hx; GameState.save_game(); _rebuild_controls())
+			cb.pressed.connect(func(): cur["color"] = hx; _rebuild_controls())
 			crow.add_child(cb)
 
 		# Position, Scale, Rotation, Opacity controls!
@@ -261,8 +260,8 @@ func _add_adj_row(lbl: String, on_minus: Callable, on_plus: Callable) -> void:
 	var hb := HBoxContainer.new(); hb.add_theme_constant_override("separation", 6)
 	var l := UiKit.label(lbl); l.size_flags_horizontal = Control.SIZE_EXPAND_FILL; l.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	hb.add_child(l)
-	var bm := UiKit.button("−", "cream"); bm.pressed.connect(func(): on_minus.call(); GameState.save_game(); _rebuild_controls())
-	var bp := UiKit.button("+", "cream"); bp.pressed.connect(func(): on_plus.call(); GameState.save_game(); _rebuild_controls())
+	var bm := UiKit.button("−", "cream"); bm.pressed.connect(func(): on_minus.call(); _rebuild_controls())
+	var bp := UiKit.button("+", "cream"); bp.pressed.connect(func(): on_plus.call(); _rebuild_controls())
 	hb.add_child(bm); hb.add_child(bp)
 	_props_box.add_child(hb)
 
