@@ -407,7 +407,8 @@ func complete_player_job(job_idx: int, quality_mult: float = 1.0) -> bool:
 	GameState.s["timeMinutes"] = float(GameState.s["timeMinutes"]) + float(sv["baseMinutes"]) / maxf(0.5, spd_mult)
 
 	q.remove_at(job_idx)
-	var tip: int = int(round(float(job["quotedPrice"]) * (maxf(0.0, quality_mult - 1.0) + Story.job_tip(str(job["serviceId"])))))
+	var is_three_star: bool = RepairMinigame.stars_of(quality_mult) >= 3
+	var tip: int = int(round(float(job["quotedPrice"]) * (maxf(0.0, quality_mult - 1.0) + Story.job_tip(str(job["serviceId"]))))) if is_three_star else 0
 	var total: int = int(job["quotedPrice"]) + tip
 	GameState.s["money"] = int(GameState.s["money"]) + total
 	var rep_gain: int = 3 if quality_mult >= 1.15 else (2 if quality_mult >= 1.0 else 1)

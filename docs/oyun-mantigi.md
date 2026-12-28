@@ -29,7 +29,7 @@ tamir ve ticaret  ->  para ve ustalık  ->  alet, araba, işletme
 
 - Müşteri aracıyla gelir ve sıraya girer. Dükkan mesai saatleri **09:00–18:00** arasıdır; bu saatler dışında yeni müşteri gelmez, 18:00'de bekleyen müşteriler gün sonu ayrılır. Bekledikçe sabrı azalır, çok beklerse gider.
 - 13 iş vardır. Her iş seviye, parça ve bazıları da alet ister. Alet yoksa o müşteri geri döner; kaçan para o aletin kartında yazar.
-- İş bir mini oyunla yapılır. Sonuç ücreti değiştirir: normal, +%10 ya da +%25 bahşiş.
+- İş bir mini oyunla yapılır. Yalnızca 3 yıldızda bahşiş (+%25) kazanılır; 1 ve 2 yıldızda normal ücret ödenir.
 - Fiyatı oyuncu belirler. Usta Hasan ve Şimşek Servis'in fiyatları iki günde bir değişir.
 - Dükkanın hızı (`shop_momentum`, 5-100) müşteri sıklığını etkiler. İyi iş artırır, ilgisizlik ve kaçan müşteri düşürür.
 - Çıraklar iş yapar, gündelik alır, moralleri vardır.

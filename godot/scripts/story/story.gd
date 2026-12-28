@@ -20,7 +20,7 @@ const VOICES := {
 }
 const PERKS := {
 	"lokma": {"name": "Dedenin lokma takımı", "desc": "Müşteri işleri %10 daha az enerji ister.", "icon": "wrench"},
-	"hasan": {"name": "Usta Hasan’ın motor sırları", "desc": "Motor ve şanzıman işlerinde %15 fazladan bahşiş alırsın.", "icon": "engine"},
+	"hasan": {"name": "Usta Hasan’ın motor sırları", "desc": "Motor ve şanzıman işlerinde 3 yıldızda %15 fazladan bahşiş alırsın.", "icon": "engine"},
 	"selim": {"name": "Galerici Selim’in sözü", "desc": "Bütün yedek parçalar kalıcı olarak %10 indirimli.", "icon": "coin"},
 	"gece_kusu": {"name": "Gece Kuşu ayarı", "desc": "Doğan SLX’e turbo, nitro ve özel motor haritası takıldı.", "icon": "turbo"},
 	"altin_anahtar": {"name": "Vadinin Altın Anahtarı", "desc": "İşletmelerin %25 daha çok kazandırır.", "icon": "trophy"},

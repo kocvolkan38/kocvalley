@@ -164,8 +164,8 @@ func _finish(quality_mult: float) -> void:
 	if pit: _desc_lbl.text = Loc.f("Bitti! %.1f saniye", [elapsed])
 	elif shift: _desc_lbl.text = Loc.t("Müşteriler bayıldı, kasa doldu!" if quality_mult >= 1.2 else ("İyi bir mesaiydi." if quality_mult >= 1.05 else "Müşteriler pek memnun kalmadı."))
 	elif mode == "fish": _desc_lbl.text = Loc.t("Balık elinde!") if scene.score > 0.0 else Loc.t("Balık kaçtı.")
-	else: _desc_lbl.text = Loc.t("Kusursuz işçilik! +%25 bahşiş" if quality_mult >= 1.2 else ("İyi işçilik! +%10 bahşiş" if quality_mult >= 1.05 else "İş tamam, normal ödeme"))
-	RetroAudio.cash() if quality_mult >= 1.05 else RetroAudio.wrench()
+	else: _desc_lbl.text = Loc.t("Kusursuz işçilik! +%25 bahşiş" if stars_of(quality_mult) >= 3 else ("İyi işçilik, normal ödeme" if stars_of(quality_mult) == 2 else "İş tamam, normal ödeme"))
+	RetroAudio.cash() if (stars_of(quality_mult) >= 3 or (shift and quality_mult >= 1.05)) else RetroAudio.wrench()
 
 func _confirm_close() -> void:
 	if _closed_once: return
