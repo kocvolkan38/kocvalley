@@ -9,7 +9,12 @@ signal daily_report_ready(report: Dictionary)
 signal fainted(report: Dictionary)
 
 const SAVE_PATH := "user://kocvalley_save_v1.json"
+const SAVE_AUTO_PATH := "user://kocvalley_save_v1_auto.json"
+const SAVE_MANUAL_PATH := "user://kocvalley_save_v1_manual.json"
+const THUMB_AUTO_PATH := "user://kocvalley_thumb_auto.png"
+const THUMB_MANUAL_PATH := "user://kocvalley_thumb_manual.png"
 const BACKUP_PATH := "user://kocvalley_save_v1.onceki.json"
+var pending_thumb_image: Image = null
 const TEST_DRIVE_UID := "veh_test_drive"
 const TEST_DRIVE_SECONDS := 120.0
 
@@ -482,20 +487,112 @@ func is_night() -> bool:
 func notify(text: String, kind: String = "info") -> void:
 	notification_pushed.emit(text, kind)
 
-func save_game() -> void:
+func _now_stamp() -> String:
+	var dt: Dictionary = Time.get_datetime_dict_from_system()
+	return "%02d.%02d.%04d %02d:%02d" % [int(dt.get("day", 1)), int(dt.get("month", 1)), int(dt.get("year", 2026)), int(dt.get("hour", 0)), int(dt.get("minute", 0))]
+
+func capture_viewport_snapshot() -> void:
+	if DisplayServer.get_name() == "headless": return
+	var vp := get_viewport()
+	if vp == null: return
+	var tex := vp.get_texture()
+	if tex == null: return
+	var im := tex.get_image()
+	if im == null or im.is_empty(): return
+	im.resize(192, 108, Image.INTERPOLATE_BILINEAR)
+	pending_thumb_image = im
+
+func _write_thumb(path: String) -> void:
+	if DisplayServer.get_name() == "headless": return
+	var im: Image = pending_thumb_image
+	if im == null or im.is_empty():
+		var vp := get_viewport()
+		if vp == null or vp.get_texture() == null: return
+		im = vp.get_texture().get_image()
+		if im == null or im.is_empty(): return
+		im.resize(192, 108, Image.INTERPOLATE_BILINEAR)
+	im.save_png(path)
+
+func _slot_path(kind: String) -> String:
+	return SAVE_MANUAL_PATH if kind == "manual" else SAVE_AUTO_PATH
+
+func _thumb_path(kind: String) -> String:
+	return THUMB_MANUAL_PATH if kind == "manual" else THUMB_AUTO_PATH
+
+func has_any_save() -> bool:
+	return FileAccess.file_exists(SAVE_MANUAL_PATH) or FileAccess.file_exists(SAVE_AUTO_PATH) or FileAccess.file_exists(SAVE_PATH)
+
+func get_slot_info(kind: String) -> Dictionary:
+	var path: String = _slot_path(kind)
+	if not FileAccess.file_exists(path):
+		if kind == "auto" and FileAccess.file_exists(SAVE_PATH):
+			path = SAVE_PATH
+		else:
+			return {"exists": false, "kind": kind}
+	var f := FileAccess.open(path, FileAccess.READ)
+	if not f: return {"exists": false, "kind": kind}
+	var parsed = JSON.parse_string(f.get_as_text())
+	f.close()
+	if typeof(parsed) != TYPE_DICTIONARY or not parsed.has("money"):
+		return {"exists": false, "kind": kind}
+	var thumb_tex: Texture2D = null
+	var tp: String = _thumb_path(kind)
+	if FileAccess.file_exists(tp):
+		var im := Image.new()
+		if im.load(tp) == OK and not im.is_empty():
+			thumb_tex = ImageTexture.create_from_image(im)
+	var saved_at: String = str(parsed.get("savedAt", ""))
+	if saved_at == "":
+		var unix_t: int = FileAccess.get_modified_time(path)
+		if unix_t > 0:
+			var dt: Dictionary = Time.get_datetime_dict_from_unix_time(unix_t)
+			saved_at = "%02d.%02d.%04d %02d:%02d" % [int(dt.get("day", 1)), int(dt.get("month", 1)), int(dt.get("year", 2026)), int(dt.get("hour", 0)), int(dt.get("minute", 0))]
+	return {
+		"exists": true,
+		"kind": kind,
+		"savedAt": saved_at,
+		"day": int(parsed.get("day", 1)),
+		"season": str(parsed.get("season", "spring")),
+		"year": int(parsed.get("year", 1)),
+		"timeMinutes": float(parsed.get("timeMinutes", 420.0)),
+		"scene": str(parsed.get("currentScene", "home_interior")),
+		"money": int(parsed.get("money", 0)),
+		"level": int(parsed.get("level", 1)),
+		"thumb": thumb_tex,
+	}
+
+func save_game(kind: String = "auto") -> void:
+	if s.is_empty(): return
 	var prev_uid: String = str(s.get("drivingVehicleUid", ""))
 	var restoring := (prev_uid == TEST_DRIVE_UID)
 	if restoring: s["drivingVehicleUid"] = ""
-	var f := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
-	if f:
-		f.store_string(JSON.stringify(s))
-		f.close()
+	s["savedAt"] = _now_stamp()
+	s["savedKind"] = kind
+	var payload := JSON.stringify(s)
+	for target_path in [SAVE_PATH, _slot_path(kind)]:
+		var f := FileAccess.open(target_path, FileAccess.WRITE)
+		if f:
+			f.store_string(payload)
+			f.close()
+	_write_thumb(_thumb_path(kind))
 	if restoring: s["drivingVehicleUid"] = prev_uid
 
+func load_slot(kind: String) -> bool:
+	var path: String = _slot_path(kind)
+	if not FileAccess.file_exists(path):
+		if kind == "auto" and FileAccess.file_exists(SAVE_PATH):
+			path = SAVE_PATH
+		else:
+			return false
+	return _load_from_path(path)
+
 func load_game() -> bool:
-	if not FileAccess.file_exists(SAVE_PATH):
+	return _load_from_path(SAVE_PATH)
+
+func _load_from_path(path: String) -> bool:
+	if not FileAccess.file_exists(path):
 		return false
-	var f := FileAccess.open(SAVE_PATH, FileAccess.READ)
+	var f := FileAccess.open(path, FileAccess.READ)
 	if not f:
 		return false
 	var parsed = JSON.parse_string(f.get_as_text())

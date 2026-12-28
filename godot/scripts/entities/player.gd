@@ -386,7 +386,7 @@ func _update_driving(delta: float, scene: Dictionary, v: Dictionary) -> Vector2:
 		var burn: float = float(model.get("fuelBurn", 0.7)) * (RACE_FUEL_MULT if racing else 1.0)
 		if not is_unlimited:
 			v["fuel"] = maxf(0.0, fuel - (dist / 100.0) * burn * (0.28 if nos_active else 0.16))
-			v["odometerKm"] = GameState.ensure_vehicle_odometer(v) + dist / 1200.0
+			v["odometerKm"] = GameState.ensure_vehicle_odometer(v) + dist / 7500.0
 
 	var nx: float = world_pos.x + velocity.x * delta
 	var ny: float = world_pos.y + velocity.y * delta

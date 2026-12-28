@@ -308,7 +308,8 @@ func _should_freeze_world() -> bool:
 	var title_live: bool = title_overlay != null and title_overlay.visible
 	var story_live: bool = story_scene != null and story_scene.visible
 	var pit_live: bool = world_stage != null and world_stage.race_session != null and world_stage.race_session.pit != null and world_stage.race_session.pit.busy()
-	return GameState.time_paused and not title_live and not story_live and not pit_live
+	var tow_live: bool = world_stage != null and world_stage.is_tow_active()
+	return GameState.time_paused and not title_live and not story_live and not pit_live and not tow_live
 
 func _sync_world_pause() -> void:
 	var freeze: bool = _should_freeze_world()
@@ -453,6 +454,7 @@ func _build_ui() -> void:
 	android_phone.tow_requested.connect(func(uid: String) -> void:
 		_set_paused(false)
 		if world_stage: world_stage.start_tow_rescue(uid)
+		_sync_world_pause()
 	)
 	android_phone.open_track_requested.connect(_go.bind(_phone_back.bind("race"), _open_underground_hub.bind("track")))
 	root.add_child(android_phone)
@@ -692,11 +694,12 @@ func _build_pause_menu(root: Control) -> void:
 	for it in [
 		["resume", "car", "Oyuna Dön", "green", func(): _toggle_pause_menu(false)],
 		["abandon", "flag", "Yarışı Bırak (sonuncu sayılırsın)", "red", func(): _toggle_pause_menu(false); if world_stage: world_stage.race_session.forfeit()],
-		["save", "save", "Kaydet", "cream", func(): GameState.save_game(); GameState.notify("Oyun kaydedildi!", "good")],
+		["save", "save", "Kaydet", "cream", func(): GameState.save_game("manual"); GameState.notify("Manuel kayıt alındı!", "good")],
+		["load", "report", "Yükle", "cream", func(): _toggle_pause_menu(false); _go(_toggle_pause_menu.bind(true), _open_load_modal)],
 		["settings", "gear", "Ayarlar", "cream", func(): _toggle_pause_menu(false); _go(_toggle_pause_menu.bind(true), _open_settings_modal)],
 		["controls", "gamepad", "Kontroller", "cream", func(): _toggle_pause_menu(false); _go(_toggle_pause_menu.bind(true), _open_controls_modal)],
-		["title", "home", "Ana Menü", "cream", func(): GameState.save_game(); _toggle_pause_menu(false); _show_title()],
-		["quit", "exit", "Kaydet ve Çık", "red", func(): GameState.save_game(); get_tree().quit()]
+		["title", "home", "Ana Menü", "cream", func(): GameState.save_game("auto"); _toggle_pause_menu(false); _show_title()],
+		["quit", "exit", "Kaydet ve Çık", "red", func(): GameState.save_game("auto"); get_tree().quit()]
 	]:
 		if it[0] == "quit" and OS.has_feature("web"): continue
 		var b := UiKit.button(it[2], it[3], it[4], it[1])
@@ -714,6 +717,10 @@ func _show_title() -> void:
 	_set_paused(true)
 
 func _toggle_pause_menu(show_menu: bool) -> void:
+	if show_menu and not pause_overlay.visible:
+		GameState.capture_viewport_snapshot()
+	elif not show_menu:
+		GameState.pending_thumb_image = null
 	pause_overlay.visible = show_menu
 	_set_paused(show_menu)
 	RetroAudio.click()
@@ -798,17 +805,92 @@ func _build_title_screen(root: Control) -> void:
 	_title_update_btn.visible = false
 	v.add_child(_title_update_btn)
 
+	var load_btn := UiKit.button("Yükle", "cream", func(): _from_title = true; _open_load_modal(), "report")
 	var new_btn := UiKit.button("Yeni Kariyer", "gold", func(): _from_title = true; _open_new_career(), "wrench")
 	var set_btn := UiKit.button("Ayarlar", "cream", func(): _from_title = true; _open_settings_modal(), "gear")
 	var ctrl_btn := UiKit.button("Kontroller", "cream", func(): _from_title = true; _open_controls_modal(), "gamepad")
 	var intro_btn := UiKit.button("Jeneriği İzle", "cream", func(): if intro_player: _start_intro_playback(), "right")
 	var quit_btn := UiKit.button("Çıkış", "red", func(): get_tree().quit(), "exit")
 	if OS.has_feature("web"): quit_btn.visible = false
-	for b in [new_btn, set_btn, ctrl_btn, intro_btn, quit_btn]:
+	for b in [load_btn, new_btn, set_btn, ctrl_btn, intro_btn, quit_btn]:
 		b.custom_minimum_size = Vector2(0, 46)
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		v.add_child(b)
 	_refresh_title()
+
+func _open_load_modal() -> void:
+	_open_modal("Kayıt Yükle", "board", "report")
+	_add_note("Son manuel kaydına veya son otomatik kaydına istediğin zaman dönebilirsin.")
+	for pair in [["manual", "Son Manuel Kayıt", "save"], ["auto", "Son Otomatik Kayıt", "clock"]]:
+		var kind: String = pair[0]
+		var title_txt: String = pair[1]
+		var icon_n: String = pair[2]
+		var info: Dictionary = GameState.get_slot_info(kind)
+		var card := UiKit.panel("card", [12, 10])
+		modal_body.add_child(card)
+		var row := UiKit.row(12)
+		card.add_child(row)
+		# Oyun ekran görüntüsü küçük önizleme (thumbnail)
+		var thumb_box := UiKit.panel("inset_dark", [4, 4])
+		thumb_box.custom_minimum_size = Vector2(200, 116)
+		thumb_box.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		row.add_child(thumb_box)
+		if bool(info.get("exists", false)) and info.get("thumb", null) != null:
+			var pic := TextureRect.new()
+			pic.texture = info["thumb"]
+			pic.custom_minimum_size = Vector2(192, 108)
+			pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+			pic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			thumb_box.add_child(pic)
+		else:
+			var cc := CenterContainer.new()
+			cc.custom_minimum_size = Vector2(192, 108)
+			thumb_box.add_child(cc)
+			cc.add_child(UiKit.label("Önizleme yok" if bool(info.get("exists", false)) else "Kayıt yok", UiKit.F, UiKit.NIGHT_SOFT))
+		var col := UiKit.col(5)
+		col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.add_child(col)
+		var head := UiKit.row(6)
+		col.add_child(head)
+		head.add_child(UiKit.icon(icon_n, 24))
+		var tl := UiKit.label(title_txt, UiKit.F_BIG, UiKit.INK)
+		tl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		head.add_child(tl)
+		if not bool(info.get("exists", false)):
+			col.add_child(UiKit.body("Henüz bu yuvada kayıtlı bir oyun bulunmuyor."))
+		else:
+			var dt_str: String = str(info.get("savedAt", ""))
+			if dt_str != "":
+				var tg := UiKit.tag(Loc.f("Kayıt: %s", [dt_str]), "gold")
+				tg.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+				col.add_child(tg)
+			var skey: String = str(info.get("season", "spring"))
+			var sname: String = str(Catalog.SEASON_INFO.get(skey, {"name": skey})["name"])
+			var g_time: String = GameState.format_time(float(info.get("timeMinutes", 420.0)))
+			var loc_name: String = Catalog.get_district_name(str(info.get("scene", "home_interior")))
+			col.add_child(UiKit.body(Loc.f("%s %d, Yıl %d • %s • %s", [sname, int(info.get("day", 1)), int(info.get("year", 1)), g_time, loc_name]), UiKit.INK))
+			col.add_child(UiKit.body(Loc.f("Sv.%d • %s", [int(info.get("level", 1)), Loc.money(int(info.get("money", 0)))]), UiKit.MONEY))
+			var btn := UiKit.button("Bu Kaydı Yükle", "green", func(): _load_saved_slot(kind), "car")
+			btn.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+			col.add_child(btn)
+
+func _load_saved_slot(kind: String) -> void:
+	if not GameState.load_slot(kind):
+		GameState.notify("Kayıt yüklenemedi!", "bad")
+		return
+	_from_title = false
+	_nav.clear()
+	modal_overlay.visible = false
+	pause_overlay.visible = false
+	title_overlay.visible = false
+	if world_stage:
+		world_stage._tow.clear()
+		world_stage.load_scene(str(GameState.s["currentScene"]), Vector2(float(GameState.s["playerX"]), float(GameState.s["playerY"])))
+	_set_paused(false)
+	_refresh_hud()
+	RetroAudio.cash()
+	GameState.notify("Manuel kayıt yüklendi!" if kind == "manual" else "Otomatik kayıt yüklendi!", "good")
 
 ## Jeneriği başlatır; jenerik sırasında menü gizli bekler, 14.58 sn'de logo ortaya vurup sola kayar ve menü gelir.
 func _start_intro_playback() -> void:

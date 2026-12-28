@@ -983,7 +983,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event.is_action_pressed("interact"): trigger_interact()
 	elif event.is_action_pressed("toggle_vehicle"): trigger_toggle_vehicle()
 	elif race_session.is_running(): return
-	elif event.is_action_pressed("quick_save"): GameState.save_game(); GameState.notify("Oyun kaydedildi!", "good")
+	elif event.is_action_pressed("quick_save"): GameState.pending_thumb_image = null; GameState.save_game("manual"); GameState.notify("Manuel kayıt alındı!", "good")
 	elif event.is_action_pressed("arrange_mode"): toggle_arrange_mode()
 	elif arrange_mode and selected_arrange_id != "" and event.is_action_pressed("rotate_item"): rotate_selected()
 	elif arrange_mode and event is InputEventMouseButton and event.pressed:
