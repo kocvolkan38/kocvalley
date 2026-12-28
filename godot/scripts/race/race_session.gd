@@ -146,6 +146,7 @@ func begin(p_setup: Dictionary, p_player: PlayerController) -> void:
 		if not order.is_empty(): cars.sort_custom(func(a: RaceCar, b: RaceCar) -> bool: return order.find(a.id) < order.find(b.id))
 		place_on_grid(cars, path, start_s)
 	if mode == "drag": drag = DragRun.new(self, str(setup["strip"]))
+	_arm_cpu_crashes()
 	player.enter_grid(me.pos, me.ang)
 	player.on_rails = drag != null
 	player.auto_brake = false
@@ -266,7 +267,29 @@ func _tick_racing(delta: float) -> void:
 		grace_left -= delta
 		if grace_left <= 0.0: _finish(true)
 
+func _arm_cpu_crashes() -> void:
+	var rivals: Array[RaceCar] = []
+	for c in cars:
+		c.crash_armed = false
+		c.crash_timer = 0.0
+		if not c.is_player:
+			rivals.append(c)
+	if rivals.is_empty(): return
+	var chance: float = Difficulty.crash_chance()
+	if chance <= 0.0 or randf() > chance: return
+	var total_len: float = drag.dist if drag != null else (path.length * float(maxi(1, laps)))
+	rivals.shuffle()
+	var count: int = 1
+	if Difficulty.max_crashes_per_race() >= 2 and rivals.size() >= 2 and randf() < 0.35:
+		count = 2
+	for i in range(mini(count, rivals.size())):
+		rivals[i].crash_armed = true
+		rivals[i].crash_min_prog = total_len * randf_range(0.18, 0.72)
+
 func _drive_rivals(delta: float) -> void:
+	var cat: String = Difficulty.race_category(setup)
+	var diff_mult: float = Difficulty.race_speed_mult(cat)
+	var diff_tier: int = Difficulty.race_tier(cat)
 	for c in cars:
 		if c.is_player: continue
 		if elapsed < c.reaction and state == State.RACING: continue
@@ -280,22 +303,49 @@ func _drive_rivals(delta: float) -> void:
 			pit.wear(c, delta)
 			if pit.drive_rival(c, delta): continue
 
+		# Rastgele CPU yarışçı kazası / virajda kayıp spin atma olayı
+		if c.crash_armed and not c.finished and state == State.RACING and c.progress >= c.crash_min_prog and c.vel.length() > 120.0:
+			var k_ahead: float = path.curve_at(ab + 85.0)
+			if absf(k_ahead) > 0.0036:
+				c.crash_armed = false
+				c.crash_timer = randf_range(2.2, 3.4)
+				c.crash_spin_dir = -signf(k_ahead)
+				c.nitro_on = false
+				if c.pos.distance_to(player.world_pos) < 680.0:
+					RetroAudio.crash()
+				player.drift_smoke_emitted.emit(c.pos, false)
+				_say(Loc.f("%s virajda kaydı!", [c.name]), 2.2)
+
+		if c.crash_timer > 0.0:
+			c.crash_timer -= delta
+			c.nitro_on = false
+			c.braking = true
+			if c.crash_timer > 1.4:
+				c.ang = wrapf(c.ang + c.crash_spin_dir * 3.6 * delta, -PI, PI)
+			else:
+				c.ang = lerp_angle(c.ang, path.tangent_at(ab).angle(), minf(1.0, 4.5 * delta))
+			c.vel = c.vel.move_toward(Vector2.ZERO, 240.0 * delta)
+			if Engine.get_physics_frames() % 4 == 0:
+				player.drift_smoke_emitted.emit(c.pos, false)
+			_move_rival(c, c.vel * delta)
+			continue
+
 		var saved: float = c.progress
 		c.progress = start_s + saved  # RaceAI rotayı mutlak konumla okur
 		var cmd := RaceAI.decide(c, path, _absolute_others(c), delta)
 		c.progress = saved
 
-		# Oyuncudan çok koparsa hafif gevşer, çok geride kalırsa hafif zorlar.
+		# Başlangıçta daha adil CPU temposu + kategori zorluğu + yumuşak dengeleme
 		var gap: float = c.progress - me.progress
-		var mult: float = lerpf(0.955, 1.0, c.skill)
+		var mult: float = lerpf(0.84, 0.92, c.skill) * diff_mult
 		if mode == "time": pass
-		elif gap > 450.0: mult *= 0.955
-		elif gap < -450.0: mult *= 1.03
+		elif gap > 400.0: mult *= 0.92
+		elif gap < -480.0 and diff_tier >= 1: mult *= 1.02
 		mult *= c.top
 		if c.finished: mult *= 0.6
-		c.nitro_on = bool(cmd["nitro"]) and not c.finished
+		c.nitro_on = bool(cmd["nitro"]) and not c.finished and diff_tier >= 1
 		var top: float = c.max_speed * mult
-		var acc: float = c.accel
+		var acc: float = c.accel * lerpf(0.88, 1.04, clampf(float(diff_tier) / 3.0, 0.0, 1.0))
 		if c.nitro_on:
 			c.nitro = maxf(0.0, c.nitro - PlayerController.NITRO_DRAIN * delta)
 			top *= PlayerController.NITRO_SPEED

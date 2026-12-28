@@ -318,6 +318,26 @@ func draw_item(ci: CanvasItem, it: Dictionary, at: Vector2, mod: Color = Color.W
 		ci.draw_texture_rect(tex, Rect2(-base * 0.5, base), false, col)
 		ci.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	else: ci.draw_texture_rect(tex, Rect2(at, Vector2(-s.x, s.y) if it.get("flip", false) else s), false, col)
+	if str(it.get("sprite", "")) == "i_w_clock" and mod.a >= 0.95:
+		_draw_wall_clock_hands(ci, at + s * 0.5)
+
+## Duvar saati akrep ve yelkovanı: oyun saatini 15 dakikalık çeyrek aralıklarla gösterir.
+static func _draw_wall_clock_hands(ci: CanvasItem, center: Vector2) -> void:
+	var raw_m: float = float(GameState.s.get("timeMinutes", 420.0)) if not GameState.s.is_empty() else 420.0
+	var snapped_m: int = int(floor(raw_m / 15.0)) * 15
+	var q_min: int = posmod(snapped_m, 60) # 0, 15, 30, 45
+	var hr12: float = fposmod(float(snapped_m) / 60.0, 12.0)
+	# Eski sabit akrep-yelkovanı krem kadranla kapat, 12-3-6-9 noktalarını koy
+	ci.draw_circle(center, 9.0, Color("#f7ebd0"))
+	for k in range(4):
+		var a := float(k) * PI * 0.5
+		var tp := (center + Vector2(cos(a), sin(a)) * 7.2).round()
+		ci.draw_rect(Rect2(tp - Vector2(1, 1), Vector2(2, 2)), Color("#8c6b3f"))
+	var min_ang: float = deg_to_rad(float(q_min) * 6.0 - 90.0)
+	var hr_ang: float = deg_to_rad(hr12 * 30.0 - 90.0)
+	ci.draw_line(center, (center + Vector2(cos(hr_ang), sin(hr_ang)) * 5.2).round(), Color("#4a2515"), 2.4)
+	ci.draw_line(center, (center + Vector2(cos(min_ang), sin(min_ang)) * 7.6).round(), Color("#23150e"), 2.0)
+	ci.draw_rect(Rect2(center.round() - Vector2(1, 1), Vector2(2, 2)), Color("#d89a24"))
 
 ## Zemin katmanı: duvardakiler, yerde yatanlar, eşya gölgeleri.
 func draw_ground(ci: CanvasItem, clock: float, dyno: float) -> void:

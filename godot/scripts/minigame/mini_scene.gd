@@ -16,6 +16,7 @@ const OUT := Color("#23150e")
 var ci: CanvasItem
 var rng := RandomNumberGenerator.new()
 var time: float = 0.0
+var diff: float = 1.0         ## Seviye + seçili zorluk katsayısı (~0.35 kolay .. 1.0 orta .. 1.95 usta)
 var done: bool = false
 var score: float = 0.0        ## 0..1, win() ile gelir
 var shake: float = 0.0

@@ -29,6 +29,10 @@ var nitro: float = 1.0
 var nitro_on: bool = false
 var braking: bool = false
 var stuck_time: float = 0.0
+var crash_armed: bool = false     ## Bu yarışta virajda kayma / kaza olayı için işaretli mi
+var crash_min_prog: float = 0.0   ## Kaza olayının en erken tetiklenebileceği mesafe
+var crash_timer: float = 0.0      ## >0 iken araç spin atıp toparlanıyor
+var crash_spin_dir: float = 1.0
 
 var finished: bool = false
 var finish_time: float = 0.0

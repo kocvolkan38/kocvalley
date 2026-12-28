@@ -7,22 +7,30 @@ class Torque extends MiniScene:
 	const O := [0, 2, 4, 1, 3]
 	const HUB := Vector2(76, 78)
 	const DIAL := Vector2(214, 80)
-	var step := 0; var v := 0.0; var dir := 1.0; var zone := 0.5; var pts := 0.0; var state := [0, 0, 0, 0, 0]; var wait := 0.0
+	var step := 0; var v := 0.0; var dir := 1.0; var zone := 0.5; var z_base := 0.5; var pts := 0.0; var state := [0, 0, 0, 0, 0]; var wait := 0.0
+	func _half() -> float: return lerpf(0.095, 0.046, clampf((diff - 0.35) / 1.5, 0.0, 1.0))
+	func _wide() -> float: return _half() * 2.1
 	func rule() -> String: return "İbre yeşil aralığa girince bas, beş bijonu sırayla sık."
-	func start() -> void: zone = rng.randf_range(0.45, 0.8)
+	func start() -> void: z_base = rng.randf_range(0.42, 0.78); zone = z_base
 	func pos(i: int) -> Vector2: var a := -PI / 2 + PI / 5 + i * TAU / 5; return HUB + Vector2(cos(a), sin(a)) * 15.0
 	func tick(dt: float) -> void:
 		if wait > 0.0: wait -= dt; return
-		v += dir * dt * (0.85 + step * 0.13)
+		var spd: float = (0.76 + step * 0.12) * lerpf(0.84, 1.38, clampf((diff - 0.35) / 1.5, 0.0, 1.0))
+		v += dir * dt * spd
 		if v >= 1.0: v = 1.0; dir = -1.0
 		elif v <= 0.0: v = 0.0; dir = 1.0
+		# Yüksek seviyede yeşil hedef hafifçe salınır (dinamik aralık)
+		if diff >= 0.92:
+			var amp: float = lerpf(0.03, 0.11, clampf((diff - 0.92) / 0.9, 0.0, 1.0))
+			zone = clampf(z_base + sin(time * (1.8 + diff * 0.6)) * amp, 0.22, 0.86)
 	func press(_p: Vector2) -> void:
 		if wait > 0.0: return
-		var d := absf(v - zone); var q := 1.0 if d < 0.07 else (0.55 if d < 0.15 else 0.1)
+		var d := absf(v - zone); var h := _half(); var w := _wide()
+		var q := 1.0 if d < h else (0.55 if d < w else 0.1)
 		pts += q; state[O[step]] = 1 if q > 0.2 else 2
 		if q > 0.2: good(pos(O[step]))
 		else: bad(pos(O[step]))
-		step += 1; wait = 0.28; zone = rng.randf_range(0.3, 0.85); v = 0.0; dir = 1.0
+		step += 1; wait = 0.26; z_base = rng.randf_range(0.32, 0.80); zone = z_base; v = 0.0; dir = 1.0
 		if step >= 5: win(pts / 5.0)
 	func paint() -> void:
 		spr("bg_shop", 0, 0); spr_c("wheel", HUB)
@@ -30,29 +38,38 @@ class Torque extends MiniScene:
 		if step < 5: spr_c("wrench", pos(O[step]), -0.5 + v * 1.5, Color.WHITE, Vector2(7, 7)); ring_at(pos(O[step]), 9)
 		spr_c("dial", DIAL)
 		var a := func(t: float) -> float: return deg_to_rad(150.0 + t * 240.0)
-		arc(DIAL, 27, a.call(0.0), a.call(1.0), Color("#cbb68e"), 5); arc(DIAL, 27, a.call(maxf(0.0, zone - 0.15)), a.call(minf(1.0, zone + 0.15)), Color("#b9d08a"), 5); arc(DIAL, 27, a.call(zone - 0.07), a.call(zone + 0.07), Color("#3f9c4f"), 7)
+		var h := _half(); var w := _wide()
+		arc(DIAL, 27, a.call(0.0), a.call(1.0), Color("#cbb68e"), 5); arc(DIAL, 27, a.call(maxf(0.0, zone - w)), a.call(minf(1.0, zone + w)), Color("#b9d08a"), 5); arc(DIAL, 27, a.call(maxf(0.0, zone - h)), a.call(minf(1.0, zone + h)), Color("#3f9c4f"), 7)
 		line(DIAL, DIAL + Vector2(cos(a.call(v)), sin(a.call(v))) * 31.0, OUT, 4); line(DIAL, DIAL + Vector2(cos(a.call(v)), sin(a.call(v))) * 30.0, RED, 2); disc(DIAL, 4, OUT); disc(DIAL, 2, GOLD)
 
-## Yağ/sıvı doldurma: basılı tut, yeşil aralıkta bırak. Akış gecikmeli kesilir.
+## Yağ/sıvı doldurma: basılı tut, yeşil aralıkta bırak. Seviye arttıkça aralık daralır ve dinamik kayar.
 class Pour extends MiniScene:
-	var lv := 0.0; var flow := 0.0; var g0 := 0.6; var idle := 0.0; var col := Color("#d8922a")
+	var lv := 0.0; var flow := 0.0; var g0 := 0.6; var g_base := 0.6; var band := 0.14; var idle := 0.0; var col := Color("#d8922a")
 	func rule() -> String: return "Basılı tutup doldur, seviye yeşile gelmeden bırak: damlalar biraz daha akar."
-	func start() -> void: g0 = rng.randf_range(0.58, 0.78)
+	func start() -> void:
+		band = lerpf(0.18, 0.085, clampf((diff - 0.35) / 1.5, 0.0, 1.0))
+		g_base = rng.randf_range(0.54, 0.76); g0 = g_base
 	func tick(dt: float) -> void:
-		flow = move_toward(flow, 1.0 if held else 0.0, dt * (1.6 if held else 1.9))
-		lv += flow * flow * dt * 0.34
+		var u: float = clampf((diff - 0.35) / 1.5, 0.0, 1.0)
+		if diff >= 0.95 and idle <= 0.0:
+			var amp: float = lerpf(0.025, 0.075, clampf((diff - 0.95) / 0.85, 0.0, 1.0))
+			g0 = clampf(g_base + sin(time * (1.3 + u * 0.9)) * amp, 0.42, 0.94 - band)
+		flow = move_toward(flow, 1.0 if held else 0.0, dt * (1.6 if held else lerpf(2.0, 1.55, u)))
+		lv += flow * flow * dt * lerpf(0.30, 0.44, u)
 		if flow > 0.15 and randf() < 0.3: bits(Vector2(132, 56), col, 1, 24.0, 200.0)
 		if lv >= 1.0: bad(Vector2(132, 60)); win(0.15); return
 		idle = idle + dt if not held and flow <= 0.0 and lv >= g0 - 0.1 else 0.0
-		if idle > 0.45: var d := absf(lv - (g0 + 0.07)); win(1.0 if d < 0.05 else (0.7 if d < 0.09 else 0.35))
+		if idle > 0.45:
+			var d := absf(lv - (g0 + band * 0.5))
+			win(1.0 if d < band * 0.48 else (0.7 if d < band * 0.82 else 0.35))
 	func paint() -> void:
 		spr("bg_shop", 0, 0); spr("engine", 0, 62)
 		if flow > 0.1: var w := maxf(1.0, roundf(flow * 4.0)); rect(133 - w / 2, 40, w, 24, col); rect(133 - w / 2, 40, 1, 24, col.lightened(0.4))
 		spr("funnel", 117, 46); spr_c("can", Vector2(160 - flow * 6.0, 28), -flow * 0.75)
 		var x := 226.0; spr("glass", x, 20); var h := roundf(103.0 * minf(1.0, lv)); var wob := roundf(sin(time * 9.0) * flow * 1.4)
 		rect(x + 3, 24 + 103 - h + wob, 20, h - wob, col); rect(x + 3, 24 + 103 - h + wob, 20, 2, col.lightened(0.45)); rect(x + 5, 26, 2, 98, Color(1, 1, 1, 0.5))
-		for g in [g0, g0 + 0.14]: rect(x - 6, 24 + 103 * (1.0 - g), 38, 1, GREEN_L)
-		rect(x + 27, 24 + 103 * (1.0 - g0 - 0.14), 4, 103 * 0.14, GREEN)
+		for g in [g0, g0 + band]: rect(x - 6, 24 + 103 * (1.0 - g), 38, 1, GREEN_L)
+		rect(x + 27, 24 + 103 * (1.0 - g0 - band), 4, 103 * band, GREEN)
 
 ## Kablo: renk ve biçimi eşleştir. Sürükle ya da sırayla dokun.
 class Wires extends MiniScene:
@@ -108,11 +125,12 @@ class Bolts extends MiniScene:
 	func rule() -> String: return "Parlayan cıvataya vur, sökülene kadar kovala. Yanlış cıvata anahtarı sıyırır."
 	func start() -> void: _next()
 	func spots() -> Array: return P
+	func _limit_max() -> float: return lerpf(2.2, 1.05, clampf((diff - 0.35) / 1.5, 0.0, 1.0))
 	func _next() -> void:
 		var o: Array = range(6).filter(func(i): return hp[i] > 0 and i != hot)
 		if o.is_empty(): o = range(6).filter(func(i): return hp[i] > 0)
 		if not o.is_empty(): hot = o[rng.randi() % o.size()]
-		limit = 1.7
+		limit = _limit_max()
 	func tick(dt: float) -> void:
 		for i in range(6): turn[i] = move_toward(turn[i], (2 - hp[i]) * 1.2, dt * 9.0)
 		limit -= dt
@@ -122,14 +140,15 @@ class Bolts extends MiniScene:
 		if k < 0 or hp[k] <= 0: return
 		if k != hot: miss += 1; bad(P[k]); return
 		hp[k] -= 1; good(P[k]); bits(P[k], Color("#a8683c"), 8)
-		if hp.max() <= 0: win(1.0 - miss * 0.2 - maxf(0.0, time - 11.0) * 0.05); return
+		var par: float = lerpf(13.5, 7.5, clampf((diff - 0.35) / 1.5, 0.0, 1.0))
+		if hp.max() <= 0: win(1.0 - miss * 0.2 - maxf(0.0, time - par) * 0.05); return
 		_next()
 	func paint() -> void:
-		spr("bg_floor", 0, 0); spr("rustplate", 44, 17)
+		spr("bg_shop", 0, 0); spr("rustplate", 44, 17)
 		for i in range(6):
 			if hp[i] <= 0: spr_c("bolt_out", P[i])
 			else: spr_c("bolt_hot" if i == hot else "bolt", P[i], turn[i])
-		if not done: arc(P[hot], 15, -PI / 2, -PI / 2 + TAU * clampf(limit / 1.7, 0.02, 1.0), GOLD, 2)
+		if not done: arc(P[hot], 15, -PI / 2, -PI / 2 + TAU * clampf(limit / _limit_max(), 0.02, 1.0), GOLD, 2)
 
 ## Ateşleme: silindirlerin yanma sırasını izle, aynı sırayla ateşle.
 class Spark extends MiniScene:
@@ -175,13 +194,16 @@ class Balance extends MiniScene:
 	var ang := 0.0; var sp := 2.6; var n := 0; var pts := 0.0; var marks := [0.0, 2.2, 4.1]; var hit: Array = []; var wait := 0.0
 	const C0 := Vector2(150, 78)
 	func rule() -> String: return "Kırmızı işaret tepedeki oka gelince bas, üç ağırlığı çak."
-	func start() -> void: marks = [rng.randf() * 6.0, rng.randf() * 6.0, rng.randf() * 6.0]
+	func start() -> void:
+		sp = lerpf(2.1, 3.6, clampf((diff - 0.35) / 1.5, 0.0, 1.0))
+		marks = [rng.randf() * 6.0, rng.randf() * 6.0, rng.randf() * 6.0]
 	func tick(dt: float) -> void: ang = wrapf(ang + sp * dt, 0.0, TAU); wait = maxf(0.0, wait - dt)
 	func press(_p: Vector2) -> void:
 		if wait > 0.0: return
-		var d := absf(angle_difference(ang + marks[n], 0.0)); var q := 1.0 if d < 0.2 else (0.55 if d < 0.42 else 0.0)
+		var tol: float = lerpf(0.26, 0.14, clampf((diff - 0.35) / 1.5, 0.0, 1.0))
+		var d := absf(angle_difference(ang + marks[n], 0.0)); var q := 1.0 if d < tol else (0.55 if d < tol * 2.0 else 0.0)
 		if q <= 0.0: bad(C0 - Vector2(0, 46)); pts -= 0.25; wait = 0.25; return
-		pts += q; hit.append([-ang, q]); good(C0 - Vector2(0, 46)); n += 1; sp += 0.9; wait = 0.3
+		pts += q; hit.append([-ang, q]); good(C0 - Vector2(0, 46)); n += 1; sp += lerpf(0.7, 1.15, clampf((diff - 0.35) / 1.5, 0.0, 1.0)); wait = 0.28
 		if n >= 3: win(pts / 3.0)
 	func paint() -> void:
 		spr("bg_shop", 0, 0); rect(144, 78, 12, 60, Color("#5a5f6a")); rect(130, 132, 40, 8, Color("#4a4f5a"))
@@ -276,38 +298,52 @@ class Belt extends MiniScene:
 ## Amortisör: yayı pompala, tablayı yeşil aralıkta üç saniye tut.
 class Spring extends MiniScene:
 	var x := 0.1; var v := 0.0; var hold := 0.0; var z := 0.55
+	func _tol() -> float: return lerpf(0.17, 0.095, clampf((diff - 0.35) / 1.5, 0.0, 1.0))
 	func rule() -> String: return "Art arda basıp yayı sıkıştır, tablayı yeşil aralıkta tut."
 	func tick(dt: float) -> void:
-		z = 0.56 + sin(time * 0.9) * 0.16; v += (-1.15 - x * 0.6) * dt; x = clampf(x + v * dt, 0.0, 1.0)
+		var u: float = clampf((diff - 0.35) / 1.5, 0.0, 1.0)
+		z = 0.56 + sin(time * lerpf(0.65, 1.55, u)) * lerpf(0.12, 0.22, u)
+		v += (-1.15 - x * 0.6) * dt; x = clampf(x + v * dt, 0.0, 1.0)
 		if x <= 0.0 or x >= 1.0: v = 0.0
-		if absf(x - z) < 0.14: hold += dt
-		else: hold = maxf(0.0, hold - dt * 0.35)
-		if hold >= 3.0: win(1.0 if time < 6.5 else (0.7 if time < 11.0 else 0.4))
+		if absf(x - z) < _tol(): hold += dt
+		else: hold = maxf(0.0, hold - dt * lerpf(0.28, 0.50, u))
+		if hold >= 3.0:
+			var par: float = lerpf(8.5, 5.2, u)
+			win(1.0 if time < par else (0.7 if time < par + 4.5 else 0.4))
 	func press(_p: Vector2) -> void: v = maxf(v, 0.0) * 0.4 + 0.52; RetroAudio.click(); shake = 0.6
 	func paint() -> void:
 		spr("bg_shop", 0, 0); spr("press", 84, 6); var y := roundf(26.0 + x * 52.0)
 		rect(138, 18, 12, y - 14, Color("#aeb6c0")); rect(138, 18, 2, y - 14, Color("#e8ecf0")); spr_c("shock", Vector2(144, 104))
 		var y0 := y + 10; var n := 7
 		for i in range(n): var a := lerpf(y0, 126, float(i) / n); var b := lerpf(y0, 126, (i + 1.0) / n); line(Vector2(124, a + 2), Vector2(164, b), OUT, 6); line(Vector2(124, a + 2), Vector2(164, b), RED, 4); rect(134, lerpf(a, b, 0.25), 8, 1, Color("#ffb0a0"))
-		spr("pressplate", 102, y); var g := 26.0 + z * 52.0 + 6.0
-		for sx in [98, 184]: rect(sx, g - 7, 6, 15, GREEN if absf(x - z) < 0.14 else Color("#3f7a4a")); rect(sx, g - 7, 6, 1, GREEN_L)
+		spr("pressplate", 102, y); var g := 26.0 + z * 52.0 + 6.0; var gh := roundf(_tol() * 104.0)
+		for sx in [98, 184]: rect(sx, g - gh * 0.5, 6, gh, GREEN if absf(x - z) < _tol() else Color("#3f7a4a")); rect(sx, g - gh * 0.5, 6, 1, GREEN_L)
 		vbar(244, 24, 90, hold / 3.0, 0.97, 1.0, GREEN)
 
-## Kaynak: torç kendi ilerler; basılı tutunca ısınır, bırakınca soğur.
+## Kaynak: torç kendi ilerler; basılı tutunca ısınır, bırakınca soğur. Seviye arttıkça aralık daralır ve dinamik kayar.
 class Weld extends MiniScene:
-	var x := 0.0; var heat := 0.2; var bead: Array = []
+	var x := 0.0; var heat := 0.2; var bead: Array = []; var lo := 0.42; var hi := 0.74
 	func rule() -> String: return "Basılı tutunca ısı artar. Dikiş boyunca ısıyı yeşil aralıkta tut."
+	func _update_band() -> void:
+		var u: float = clampf((diff - 0.35) / 1.5, 0.0, 1.0)
+		var half: float = lerpf(0.20, 0.10, u)
+		var mid: float = 0.58 + (sin(time * (1.2 + u * 0.9)) * lerpf(0.0, 0.14, clampf((diff - 0.9) / 0.9, 0.0, 1.0)) if diff >= 0.9 else 0.0)
+		lo = clampf(mid - half, 0.22, 0.70); hi = clampf(mid + half, lo + 0.14, 0.90)
+	func start() -> void: _update_band()
 	func tick(dt: float) -> void:
-		heat = clampf(heat + (0.75 if held else -0.62) * dt, 0.0, 1.0); x += dt * 0.115
-		while bead.size() < int(x * 60.0): bead.append(0 if heat < 0.42 else (2 if heat > 0.74 else 1))
-		if heat > 0.42 and randf() < 0.6: bits(Vector2(62 + x * 178, 84), Color("#ffd27a") if heat < 0.74 else RED, 2, 90.0, 220.0, 1.0)
+		_update_band()
+		var u: float = clampf((diff - 0.35) / 1.5, 0.0, 1.0)
+		heat = clampf(heat + (lerpf(0.68, 0.92, u) if held else -lerpf(0.56, 0.78, u)) * dt, 0.0, 1.0)
+		x += dt * lerpf(0.105, 0.145, u)
+		while bead.size() < int(x * 60.0): bead.append(0 if heat < lo else (2 if heat > hi else 1))
+		if heat > lo and randf() < 0.6: bits(Vector2(62 + x * 178, 84), Color("#ffd27a") if heat < hi else RED, 2, 90.0, 220.0, 1.0)
 		if x >= 1.0: win(float(bead.count(1)) / bead.size() + 0.08)
 	func paint() -> void:
 		spr("bg_shop", 0, 0); spr("pipe", 24, 58)
 		for i in range(bead.size()): var q := 62.0 + i * 178.0 / 60.0; var c: Color = [Color("#6a5a58"), Color("#e8c98a"), Color("#2a1c1c")][bead[i]]; rect(q - 1, 81, 4, 7, OUT); rect(q - 1, 82, 3, 5, c); rect(q - 1, 82, 2, 1, c.lightened(0.4))
 		var p := Vector2(62 + x * 178, 84)
 		if heat > 0.15: disc(p, int(3 + heat * 5), Color("#7fd0ff", 0.5)); disc(p, int(2 + heat * 3), Color("#fff7d0"))
-		spr("torch", p.x, p.y); vbar(276, 16, 92, heat, 0.42, 0.74, GREEN if heat > 0.42 and heat < 0.74 else (RED if heat >= 0.74 else Color("#6fb4e0")))
+		spr("torch", p.x, p.y); vbar(276, 16, 92, heat, lo, hi, GREEN if heat > lo and heat < hi else (RED if heat >= hi else Color("#6fb4e0")))
 
 ## Yazılım: beş çubuğu kesik çizgideki hedef eğriye getir.
 class PowerMap extends MiniScene:

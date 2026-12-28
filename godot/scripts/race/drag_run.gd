@@ -65,6 +65,7 @@ static func make_path(id: String) -> RacePath:
 func _init(session: RaceSession, id: String) -> void:
 	ses = session; kind = id; dist = STRIPS[id]["dist"]; pro = id == "prodrag"; mile = id == "mile"
 	_tree_wait = randf_range(0.7, 1.5)
+	var drag_mult: float = Difficulty.race_speed_mult("drag")
 	for c in ses.cars:
 		var l := Lane.new()
 		l.car = c
@@ -72,6 +73,10 @@ func _init(session: RaceSession, id: String) -> void:
 		l.nos = (MILE_NOS if mile else 1.5) if c.has_nitro else 0.0
 		if mile: l.a0 = c.accel * 0.44; l.temp = randf_range(0.30, 0.38)
 		if pro: l.hook = c.hook; l.box = c.gearbox; l.nos = 1.2
+		if not c.is_player:
+			l.a0 *= drag_mult
+			l.vmax *= lerpf(0.92, 1.04, clampf((drag_mult - 0.85) / 0.25, 0.0, 1.0))
+			c.reaction += lerpf(0.18, 0.0, clampf((drag_mult - 0.85) / 0.25, 0.0, 1.0))
 		c.progress = 0.0; c.lateral = float(STRIPS[id]["lane"]) * (1.0 if c.is_player else -1.0); c.lane = c.lateral
 		l.goal = _next_goal(c)
 		if c.is_player: me = l
@@ -136,6 +141,14 @@ func _run(l: Lane, delta: float) -> void:
 		if Input.is_action_just_pressed("handbrake") or Input.is_action_just_pressed("interact"): shift(l)
 		l.nos_on = l.nos > 0.0 and Input.is_action_pressed("nitro") and gas > 0.3
 	else:
+		# Rastgele drag rakip hatası (patinaj / vites kaçırma)
+		if c.crash_armed and c.progress >= c.crash_min_prog and l.gear >= 1:
+			c.crash_armed = false
+			l.lag = 0.72
+			l.spin = 1.0
+			l.v *= 0.84
+			RetroAudio.crash()
+			ses.say(Loc.f("%s patinaja düştü!", [c.name]), 2.0)
 		if r >= l.goal: shift(l)
 		var cool: float = lerpf(0.70, 0.93, c.skill)
 		l.nos_on = l.nos > 0.0 and l.gear >= 2 and c.skill > 0.66 and (not mile or l.temp < (cool if l.nos_on else cool - 0.16))

@@ -35004,10 +35004,7 @@
           "sprite": "i_w_clock",
           "x": 8.75,
           "y": 0.4,
-          "wall": true,
-          "not": [
-            "home:home_soba"
-          ]
+          "wall": true
         },
         {
           "sprite": "i_w_shelf",
@@ -36085,6 +36082,12 @@
           "x": 4.5,
           "y": 4.2,
           "car": true
+        },
+        {
+          "sprite": "i_w_clock",
+          "x": 8.15,
+          "y": 0.32,
+          "wall": true
         }
       ],
       "portals": [
@@ -36793,10 +36796,7 @@
           "sprite": "i_w_clock",
           "x": 7.95,
           "y": 0.35,
-          "wall": true,
-          "not": [
-            "shop:shop_heater"
-          ]
+          "wall": true
         },
         {
           "sprite": "i_w_pegboard",

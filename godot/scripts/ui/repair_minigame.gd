@@ -77,6 +77,7 @@ func _ready() -> void:
 func launch(game: String, title: String, is_pit: bool = false, seed_n: int = 0, is_shift: bool = false) -> void:
 	mode = game; pit = is_pit; shift = is_shift
 	scene = MiniGames.make(game)
+	scene.diff = 0.85 if is_pit else Difficulty.repair_factor()
 	if seed_n != 0: scene.rng.seed = seed_n
 	else: scene.rng.randomize()
 	scene.start()

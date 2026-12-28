@@ -102,6 +102,7 @@ var _toast_timer: float = 0.0
 var _last_toast_text: String = ""
 var _toast_repeat_count: int = 0
 var _pending_minigame_cb: Callable
+var _pending_diff_prompt: Dictionary = {}
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -460,11 +461,18 @@ func _build_ui() -> void:
 
 	minigame = RepairMinigame.new()
 	minigame.finished.connect(func(q):
+		var was_repair: bool = not minigame.pit and not minigame.shift and minigame.mode != "fish"
+		var sc: float = minigame.scene.score if minigame.scene != null else 1.0
 		_set_paused(false)
 		var cb: Callable = _pending_minigame_cb
 		_pending_minigame_cb = Callable()
 		if cb.is_valid():
 			cb.call(q)
+		if was_repair:
+			var sug: Dictionary = Difficulty.record_repair(sc)
+			if not sug.is_empty():
+				if modal_overlay.visible: _pending_diff_prompt = sug
+				else: _open_difficulty_prompt(sug)
 	)
 	root.add_child(minigame)
 
@@ -989,7 +997,39 @@ func _close_modal() -> void:
 		_from_title = false
 		_show_title()
 		return
+	if not _pending_diff_prompt.is_empty():
+		var sug := _pending_diff_prompt.duplicate(true)
+		_pending_diff_prompt.clear()
+		_open_difficulty_prompt(sug)
+		return
 	_set_paused(false)
+
+func _open_difficulty_prompt(sug: Dictionary) -> void:
+	_nav.clear()
+	var dir_v: int = int(sug.get("dir", -1))
+	var kind: String = str(sug.get("kind", "repair"))
+	var cat: String = str(sug.get("cat", "street"))
+	_open_modal(str(sug.get("title", "Zorluk Önerisi")), "board", "gamepad")
+	var btn_yes: String = "Evet, zorluğu düşür" if dir_v < 0 else "Evet, zorluğu artır"
+	_add_row_card(
+		str(sug.get("title", "Zorluk Ayarı")),
+		str(sug.get("text", "")),
+		btn_yes,
+		func():
+			if kind == "repair":
+				var nt: int = clampi(Difficulty.repair_tier() + dir_v, 0, 3)
+				Difficulty.set_repair_tier(nt)
+				GameState.notify(Loc.f("Tamir zorluğu '%s' olarak ayarlandı.", [Difficulty.REPAIR_TIERS[nt]]), "good")
+			else:
+				var nt: int = clampi(Difficulty.race_tier(cat) + dir_v, 0, 3)
+				Difficulty.set_race_tier(cat, nt)
+				GameState.notify(Loc.f("%s zorluğu '%s' olarak ayarlandı.", [Difficulty.race_cat_name(cat), Difficulty.RACE_TIERS[nt]]), "good")
+			_close_modal(),
+		false,
+		"Hayır, böyle kalsın",
+		_close_modal,
+		UiKit.icon_tex("gamepad")
+	)
 
 func _add_section(title: String, icon_name: String = "") -> void:
 	var h := UiKit.row(6)
@@ -1304,6 +1344,9 @@ func _open_race_info_modal() -> void:
 func _open_race_results(setup: Dictionary, result: Dictionary, reward: Dictionary) -> void:
 	_nav.clear()
 	minigame.cancel()
+	var sug: Dictionary = Difficulty.record_race(setup, result)
+	if not sug.is_empty():
+		_pending_diff_prompt = sug
 	if not reward.get("track", {}).is_empty():
 		_open_track_results(setup, result, reward)
 		return
@@ -1785,6 +1828,18 @@ func _open_settings_modal() -> void:
 	_add_choice("Ekonomi", "coin", Economy.LEVELS.map(func(l): return [l["id"], l["name"]]), str(Economy.level()["id"]), func(id):
 		Economy.set_level(id); _open_settings_modal())
 	_add_note(str(Economy.level()["desc"]))
+	var rep_opts: Array = []
+	for i in range(Difficulty.REPAIR_TIERS.size()): rep_opts.append([str(i), Difficulty.REPAIR_TIERS[i]])
+	_add_choice("Tamir zorluğu", "wrench", rep_opts, str(Difficulty.repair_tier()), func(id):
+		Difficulty.set_repair_tier(int(id)); _open_settings_modal())
+	_add_choice("CPU kaza sıklığı", "alert", Difficulty.CRASH_FREQS, Difficulty.crash_freq(), func(id):
+		Difficulty.set_crash_freq(id); _open_settings_modal())
+	var race_opts: Array = []
+	for i in range(Difficulty.RACE_TIERS.size()): race_opts.append([str(i), Difficulty.RACE_TIERS[i]])
+	for q in Difficulty.RACE_CATS:
+		var rcat: String = str(q[0])
+		_add_choice(str(q[1]), "flag", race_opts, str(Difficulty.race_tier(rcat)), func(id):
+			Difficulty.set_race_tier(rcat, int(id)); _open_settings_modal())
 	_add_setting("reducedShake", "Ekran sarsıntısını azalt", "Çarpışma ve drift anlarındaki sarsıntı.", "tv")
 	_add_setting("highContrastFont", "Büyük yazı", "Uzun açıklamaları büyütür.", "report")
 	_add_section("Telefon", "phone")
@@ -1974,7 +2029,7 @@ func _open_workbay_modal() -> void:
 	_open_modal(Loc.f("Koç Oto Tamir — Müşteri akışı %%%d", [mom]), "board", "wrench")
 	var q: Array = GameState.s["shopQueue"]
 	if q.is_empty():
-		var hours_msg: String = "Dükkan mesai saatlerinde (09:00–18:00) açıkken ününe ve fiyatlarına göre Ekonomik / Standart / VIP müşteriler gelir." if Sim.is_shop_hours() else "Mesai saatleri dışındasın. Müşteriler yalnızca 09:00–18:00 arasında gelir."
+		var hours_msg: String = "Dükkan mesai saatlerinde (09:00–18:00) açıkken ününe ve fiyatlarına göre Ekonomik / Standart / VIP müşteriler gelir." if Sim.is_shop_hours() else "Mesai saatleri dışındasın (09:00–18:00). Yeni müşteri gelmez, ancak içeride bekleyenler sabırları dolana kadar kalır."
 		_add_row_card("Şu an bekleyen müşteri yok", hours_msg, "", Callable())
 		WorkshopBoard.hint_card(modal_body, _open_shop_furniture_modal)
 		return

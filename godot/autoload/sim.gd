@@ -82,24 +82,14 @@ func adjust_shop_momentum(delta_val: float) -> void:
 func tick_customer_patience() -> void:
 	var now_m: int = int(GameState.s["timeMinutes"])
 	var q: Array = GameState.s["shopQueue"]
-	# Mesai 18:00'de biter: henüz başlanmamış bekleyen müşteriler gün sonu nazikçe ayrılır
-	if now_m >= SHOP_CLOSE_MIN:
-		var removed := 0
-		for i in range(q.size() - 1, -1, -1):
-			if not bool(q[i].get("started", false)):
-				q.remove_at(i); removed += 1
-		if removed > 0:
-			GameState.notify("Mesai saati (18:00) bitti, bekleyen müşteriler yarın gelmek üzere ayrıldı.", "info")
-			GameState.state_changed.emit()
-		return
-	if now_m < SHOP_OPEN_MIN: return
 	var in_shop: bool = str(GameState.s["currentScene"]) == "repair_shop"
 	var has_app: bool = GameState.s.get("apprentices", []).size() > 0
 
 	# Mesai saatlerinde (09:00-18:00) açık dükkana uğramazsan müşteri akışı yavaşça düşer
-	if bool(GameState.s.get("shopOpen", true)) and not in_shop and not has_app:
+	if is_shop_hours(now_m) and bool(GameState.s.get("shopOpen", true)) and not in_shop and not has_app:
 		adjust_shop_momentum(-0.22)
 
+	# 18:00 sonrası yeni müşteri gelmez ama içeride bekleyenler kendi sabırları bitene kadar kalır
 	if q.is_empty(): return
 	var drain: float = 0.25 if in_shop else (0.35 if has_app else 1.45)
 	for i in range(q.size() - 1, -1, -1):

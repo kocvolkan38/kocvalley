@@ -192,6 +192,7 @@ func reset_new_game() -> void:
 		"questsSeen": []
 	}
 	Underground.ensure_league()
+	Difficulty.ensure()
 	Sim.ensure_welcome_customer()
 	state_changed.emit()
 
@@ -466,6 +467,7 @@ func load_game() -> bool:
 	Trophies.ensure()
 	Story.ensure()
 	Business.ensure()
+	Difficulty.ensure()
 	state_changed.emit()
 	return true
 
