@@ -393,6 +393,13 @@ func gear(up: bool, gear_no: int = 1) -> void:
 	var k: float = float(clampi(gear_no, 0, 6))
 	tone(140.0 + k * 16.0 if up else 190.0 + k * 10.0, 0.05, "noise", 0.10 if up else 0.05)
 	if up: tone(60.0 + k * 9.0, 0.08 - k * 0.006, "triangle", 0.14, 0.02); tone(360.0 + k * 55.0, 0.06, "noise", 0.05, 0.05)
+func exhaust_pop(intensity: float = 0.7, double_pop: bool = false) -> void:
+	var iv: float = clampf(intensity, 0.35, 1.0)
+	tone(92.0 + randf_range(-14.0, 18.0), 0.055, "triangle", 0.19 * iv)
+	tone(240.0 + randf_range(-30.0, 60.0), 0.045, "noise", 0.17 * iv, 0.005)
+	if double_pop:
+		tone(84.0 + randf_range(-10.0, 14.0), 0.05, "triangle", 0.14 * iv, 0.095)
+		tone(280.0 + randf_range(-40.0, 50.0), 0.04, "noise", 0.13 * iv, 0.10)
 func nitro_hiss() -> void: tone(5200.0, 0.45, "noise", 0.07); tone(300.0, 0.30, "saw", 0.04)
 
 func tone(freq: float, dur: float, wave: String = "square", vol: float = 0.14, delay: float = 0.0) -> void:

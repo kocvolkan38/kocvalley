@@ -2520,8 +2520,7 @@ func _draw_items(ci: CanvasItem, from: int, to: int) -> void:
 					var tmods: Dictionary = v.get("tunerMods", {})
 					ci.draw_set_transform(Vector2(vx, vy), 0.0, Vector2.ONE)
 					ci.draw_texture_rect(tex, Rect2(-vw * 0.5, -vh * 0.5, vw, vh), false)
-					var vlayers: Array = tmods.get("vinylLayers", [])
-					if not vlayers.is_empty(): VinylStudioWidget.draw_vinyl_layers(ci, vlayers, vw, vh)
+					PixelArt.draw_body_mods(ci, v, Vector2.ZERO, vw, vh, false)
 					ci.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 			"traffic":
 				var car: Dictionary = item["car"]
@@ -2662,6 +2661,5 @@ func _draw_tow_truck(ci: CanvasItem) -> void:
 			var ch: float = 48.0 * cs
 			ci.draw_set_transform(cp, cang, Vector2.ONE)
 			ci.draw_texture_rect(rtex, Rect2(-cw * 0.5, -ch * 0.5, cw, ch), false)
-			var vlayers: Array = rv.get("tunerMods", {}).get("vinylLayers", [])
-			if not vlayers.is_empty(): VinylStudioWidget.draw_vinyl_layers(ci, vlayers, cw, ch)
+			PixelArt.draw_body_mods(ci, rv, Vector2.ZERO, cw, ch, false)
 			ci.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)

@@ -92,6 +92,7 @@ Bütün para `Economy.earn`, `Economy.cost` ve `Economy.resale` işlevlerinden g
 - Hızlı araç virajda fren ister: dönüş, hız arttıkça yol tutuşla sınırlanır.
 - Nitro yalnızca takılı olan araçta çalışır. El freni kaydırır.
 - Turbo takılı araçlarda devirle yükselen türbin ıslığı, yüksek devirde gaz bırakınca ve vites geçişlerinde gerçekçi blow-off / flutter sesi duyulur.
+- Stok motorlu araçlarda egzoz patlaması ve alev çıkmaz. Motor/egzoz modifiye edildikçe (`Underground.exhaust_mod_level`) yüksek devirli vites geçişlerinde ve yüksek devirde gaz bırakıldığında (overrun) olasılıksal egzoz patlaması ve ayrı bir olasılıkla egzoz alevi oluşur.
 - `H` tuşu korna çalar; ses araç türüne göre değişir (scooter, klasik çift ton, spor/tuner, kamyonet/SUV havalı korna, sedan, kart).
 - Araç satış noktalarında (OtoNet, İkinci El Oto Pazarı, telefon OtoNet) 2 dakikalık hasarsız ve ücretsiz test sürüşü yapılabilir; test sürüşündeki hasar veya yakıt tüketimi oyuncuyu etkilemez.
 - Dış bölgeler arası yol geçişleri karşılıklı kenarlardan bağlanır (soldan çıkınca yeni bölgenin sağından, alttan çıkınca üstünden girilir).

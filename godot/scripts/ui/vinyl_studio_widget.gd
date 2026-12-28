@@ -28,78 +28,131 @@ var _preview: Control
 var _layer_list: VBoxContainer
 var _props_box: VBoxContainer
 
-## Static shared renderer — draws custom vinyl layers onto ANY car (in preview OR in game world)!
-static func draw_vinyl_layers(ci: CanvasItem, layers: Array, car_w: float, car_h: float) -> void:
-	for ly in layers:
-		if not bool(ly.get("visible", true)): continue
-		var col := Color(str(ly.get("color", "#ffffff")))
-		col.a = clampf(float(ly.get("alpha", 0.92)), 0.1, 1.0)
-		var lx: float = float(ly.get("x", 0.0)) * car_w * 0.45
-		var ly_pos: float = float(ly.get("y", 0.0)) * car_h * 0.45
-		var sx: float = clampf(float(ly.get("scaleX", 1.0)), 0.2, 2.2)
-		var sy: float = clampf(float(ly.get("scaleY", 1.0)), 0.2, 2.2)
-		var rot: float = deg_to_rad(float(ly.get("rot", 0.0)))
-		var shp: String = str(ly.get("shape", "twin_stripes"))
-
-		# Push local transform relative to car center
-		var base_xform: Transform2D = Transform2D(rot, Vector2(lx, ly_pos)) * Transform2D(0.0, Vector2(sx, sy), 0.0, Vector2.ZERO)
-		_draw_shape_xform(ci, shp, col, car_w, car_h, base_xform)
-
-static func _xpts(pts: Array, xf: Transform2D) -> PackedVector2Array:
-	var out := PackedVector2Array()
-	for p in pts:
-		out.append(xf * p)
-	return out
-
-static func _draw_shape_xform(ci: CanvasItem, shp: String, col: Color, cw: float, ch: float, xf: Transform2D) -> void:
+## Static shared geometry — returns local polygon array for a vinyl shape (used by both masked baking and legacy helpers)
+static func get_shape_polygons(shp: String, cw: float, ch: float) -> Array[PackedVector2Array]:
+	var out: Array[PackedVector2Array] = []
 	var hw: float = cw * 0.42
 	var hh: float = ch * 0.40
 	match shp:
 		"twin_stripes":
-			ci.draw_colored_polygon(_xpts([Vector2(-hw, -hh * 0.36), Vector2(hw, -hh * 0.36), Vector2(hw, -hh * 0.12), Vector2(-hw, -hh * 0.12)], xf), col)
-			ci.draw_colored_polygon(_xpts([Vector2(-hw, hh * 0.12), Vector2(hw, hh * 0.12), Vector2(hw, hh * 0.36), Vector2(-hw, hh * 0.36)], xf), col)
+			out.append(PackedVector2Array([Vector2(-hw, -hh * 0.36), Vector2(hw, -hh * 0.36), Vector2(hw, -hh * 0.12), Vector2(-hw, -hh * 0.12)]))
+			out.append(PackedVector2Array([Vector2(-hw, hh * 0.12), Vector2(hw, hh * 0.12), Vector2(hw, hh * 0.36), Vector2(-hw, hh * 0.36)]))
 		"center_stripe":
-			ci.draw_colored_polygon(_xpts([Vector2(-hw, -hh * 0.24), Vector2(hw, -hh * 0.24), Vector2(hw, hh * 0.24), Vector2(-hw, hh * 0.24)], xf), col)
+			out.append(PackedVector2Array([Vector2(-hw, -hh * 0.24), Vector2(hw, -hh * 0.24), Vector2(hw, hh * 0.24), Vector2(-hw, hh * 0.24)]))
 		"side_slash":
 			for i in range(3):
 				var ox: float = -hw * 0.5 + float(i) * hw * 0.44
-				ci.draw_colored_polygon(_xpts([Vector2(ox, -hh), Vector2(ox + hw * 0.22, -hh), Vector2(ox + hw * 0.08, -hh * 0.45), Vector2(ox - hw * 0.14, -hh * 0.45)], xf), col)
-				ci.draw_colored_polygon(_xpts([Vector2(ox, hh), Vector2(ox + hw * 0.22, hh), Vector2(ox + hw * 0.08, hh * 0.45), Vector2(ox - hw * 0.14, hh * 0.45)], xf), col)
+				out.append(PackedVector2Array([Vector2(ox, -hh), Vector2(ox + hw * 0.22, -hh), Vector2(ox + hw * 0.08, -hh * 0.45), Vector2(ox - hw * 0.14, -hh * 0.45)]))
+				out.append(PackedVector2Array([Vector2(ox, hh), Vector2(ox + hw * 0.22, hh), Vector2(ox + hw * 0.08, hh * 0.45), Vector2(ox - hw * 0.14, hh * 0.45)]))
 		"flame":
-			ci.draw_colored_polygon(_xpts([Vector2(hw * 0.9, -hh * 0.8), Vector2(0.0, -hh * 0.9), Vector2(-hw * 0.5, -hh * 0.55), Vector2(-hw * 0.1, -hh * 0.45), Vector2(-hw * 0.7, -hh * 0.2), Vector2(hw * 0.9, -hh * 0.2)], xf), col)
-			ci.draw_colored_polygon(_xpts([Vector2(hw * 0.9, hh * 0.8), Vector2(0.0, hh * 0.9), Vector2(-hw * 0.5, hh * 0.55), Vector2(-hw * 0.1, hh * 0.45), Vector2(-hw * 0.7, hh * 0.2), Vector2(hw * 0.9, hh * 0.2)], xf), col)
+			out.append(PackedVector2Array([Vector2(hw * 0.9, -hh * 0.8), Vector2(0.0, -hh * 0.9), Vector2(-hw * 0.5, -hh * 0.55), Vector2(-hw * 0.1, -hh * 0.45), Vector2(-hw * 0.7, -hh * 0.2), Vector2(hw * 0.9, -hh * 0.2)]))
+			out.append(PackedVector2Array([Vector2(hw * 0.9, hh * 0.8), Vector2(0.0, hh * 0.9), Vector2(-hw * 0.5, hh * 0.55), Vector2(-hw * 0.1, hh * 0.45), Vector2(-hw * 0.7, hh * 0.2), Vector2(hw * 0.9, hh * 0.2)]))
 		"tribal":
-			ci.draw_colored_polygon(_xpts([Vector2(-hw * 0.8, 0), Vector2(-hw * 0.2, -hh * 0.7), Vector2(hw * 0.4, -hh * 0.1), Vector2(hw * 0.85, -hh * 0.65), Vector2(hw * 0.2, hh * 0.55), Vector2(-hw * 0.35, 0)], xf), col)
+			out.append(PackedVector2Array([Vector2(-hw * 0.8, 0), Vector2(-hw * 0.2, -hh * 0.7), Vector2(hw * 0.4, -hh * 0.1), Vector2(hw * 0.85, -hh * 0.65), Vector2(hw * 0.2, hh * 0.55), Vector2(-hw * 0.35, 0)]))
 		"lightning":
-			ci.draw_colored_polygon(_xpts([Vector2(-hw * 0.75, -hh * 0.15), Vector2(hw * 0.1, -hh * 0.6), Vector2(-hw * 0.05, 0), Vector2(hw * 0.75, hh * 0.15), Vector2(-hw * 0.1, hh * 0.6), Vector2(hw * 0.05, 0)], xf), col)
+			out.append(PackedVector2Array([Vector2(-hw * 0.75, -hh * 0.15), Vector2(hw * 0.1, -hh * 0.6), Vector2(-hw * 0.05, 0), Vector2(hw * 0.75, hh * 0.15), Vector2(-hw * 0.1, hh * 0.6), Vector2(hw * 0.05, 0)]))
 		"checker":
 			for ix in range(4):
 				for iy in range(2):
 					if (ix + iy) % 2 == 0:
 						var bx: float = -hw * 0.6 + float(ix) * (hw * 0.3)
 						var by: float = -hh * 0.5 + float(iy) * (hh * 0.5)
-						ci.draw_colored_polygon(_xpts([Vector2(bx, by), Vector2(bx + hw * 0.3, by), Vector2(bx + hw * 0.3, by + hh * 0.5), Vector2(bx, by + hh * 0.5)], xf), col)
+						out.append(PackedVector2Array([Vector2(bx, by), Vector2(bx + hw * 0.3, by), Vector2(bx + hw * 0.3, by + hh * 0.5), Vector2(bx, by + hh * 0.5)]))
 		"star":
-			var pts: Array = []
+			var pts := PackedVector2Array()
 			for k in range(10):
 				var a: float = float(k) * PI / 5.0
 				var r: float = (hh * 0.65) if (k % 2 == 0) else (hh * 0.28)
 				pts.append(Vector2(cos(a) * r, sin(a) * r))
-			ci.draw_colored_polygon(_xpts(pts, xf), col)
+			out.append(pts)
 		"number_circle":
-			var pts: Array = []
+			var pts := PackedVector2Array()
 			for k in range(16):
 				var a: float = float(k) * TAU / 16.0
 				pts.append(Vector2(cos(a) * hh * 0.62, sin(a) * hh * 0.62))
-			ci.draw_colored_polygon(_xpts(pts, xf), col)
+			out.append(pts)
 		"arrow":
-			ci.draw_colored_polygon(_xpts([Vector2(-hw * 0.7, -hh * 0.25), Vector2(hw * 0.15, -hh * 0.25), Vector2(hw * 0.15, -hh * 0.65), Vector2(hw * 0.8, 0), Vector2(hw * 0.15, hh * 0.65), Vector2(hw * 0.15, hh * 0.25), Vector2(-hw * 0.7, hh * 0.25)], xf), col)
+			out.append(PackedVector2Array([Vector2(-hw * 0.7, -hh * 0.25), Vector2(hw * 0.15, -hh * 0.25), Vector2(hw * 0.15, -hh * 0.65), Vector2(hw * 0.8, 0), Vector2(hw * 0.15, hh * 0.65), Vector2(hw * 0.15, hh * 0.25), Vector2(-hw * 0.7, hh * 0.25)]))
 		"carbon_hood":
-			ci.draw_colored_polygon(_xpts([Vector2(hw * 0.18, -hh * 0.82), Vector2(hw * 0.94, -hh * 0.72), Vector2(hw * 0.94, hh * 0.72), Vector2(hw * 0.18, hh * 0.82)], xf), col)
+			out.append(PackedVector2Array([Vector2(hw * 0.18, -hh * 0.82), Vector2(hw * 0.94, -hh * 0.72), Vector2(hw * 0.94, hh * 0.72), Vector2(hw * 0.18, hh * 0.82)]))
 		"tear":
 			for k in [-0.45, 0.0, 0.45]:
 				var ky: float = hh * k
-				ci.draw_colored_polygon(_xpts([Vector2(-hw * 0.55, ky - 2), Vector2(hw * 0.55, ky - 4), Vector2(hw * 0.45, ky + 3), Vector2(-hw * 0.55, ky + 1)], xf), col)
+				out.append(PackedVector2Array([Vector2(-hw * 0.55, ky - 2.0), Vector2(hw * 0.55, ky - 4.0), Vector2(hw * 0.45, ky + 3.0), Vector2(-hw * 0.55, ky + 1.0)]))
+	return out
+
+static func _point_in_poly(pt: Vector2, poly: PackedVector2Array) -> bool:
+	var n: int = poly.size()
+	if n < 3: return false
+	var inside := false
+	var j: int = n - 1
+	for i in range(n):
+		var pi: Vector2 = poly[i]
+		var pj: Vector2 = poly[j]
+		if ((pi.y > pt.y) != (pj.y > pt.y)) and (pt.x < (pj.x - pi.x) * (pt.y - pi.y) / (pj.y - pi.y + 0.00001) + pi.x):
+			inside = not inside
+		j = i
+	return inside
+
+## Bakes vinyl layers directly onto an Image strictly where body paint mask (mk) has alpha >= 0.5!
+## Windows, windshields, tires, headlights, taillights & outlines remain 100% untouched.
+static func bake_vinyls_masked(im: Image, mk: Image, layers: Array, side: bool = false) -> void:
+	var iw: int = im.get_width()
+	var ih: int = im.get_height()
+	if iw <= 0 or ih <= 0 or layers.is_empty(): return
+	var cw: float = float(iw)
+	var ch: float = float(ih) if not side else 48.0
+	var hi := Color("#fff0cf")
+	var lo := Color("#1d1420")
+	# Precompute inverse transforms and polygons per visible layer
+	var baked_layers: Array[Dictionary] = []
+	for ly in layers:
+		if not bool(ly.get("visible", true)): continue
+		var col := Color(str(ly.get("color", "#ffffff")))
+		var a: float = clampf(float(ly.get("alpha", 0.92)), 0.1, 1.0)
+		var lx: float = float(ly.get("x", 0.0)) * cw * 0.45
+		var ly_pos: float = float(ly.get("y", 0.0)) * ch * 0.45
+		var sx: float = clampf(float(ly.get("scaleX", 1.0)), 0.2, 2.2)
+		var sy: float = clampf(float(ly.get("scaleY", 1.0)), 0.2, 2.2)
+		var rot: float = deg_to_rad(float(ly.get("rot", 0.0)))
+		var shp: String = str(ly.get("shape", "twin_stripes"))
+		var xf: Transform2D = Transform2D(rot, Vector2(lx, ly_pos)) * Transform2D(0.0, Vector2(sx, sy), 0.0, Vector2.ZERO)
+		baked_layers.append({
+			"col": col,
+			"alpha": a,
+			"inv": xf.affine_inverse(),
+			"polys": get_shape_polygons(shp, cw, ch)
+		})
+	if baked_layers.is_empty(): return
+	var cx: float = float(iw) * 0.5
+	var cy: float = float(ih) * (0.58 if side else 0.5)
+	for y in range(ih):
+		for x in range(iw):
+			var m: Color = mk.get_pixel(x, y)
+			if m.a < 0.5: continue
+			var s: float = m.r * 2.0 - 1.0
+			var lp := Vector2(float(x) + 0.5 - cx, (float(y) + 0.5 - cy) * (1.45 if side else 1.0))
+			var px_col: Color = im.get_pixel(x, y)
+			var hit_any := false
+			for bl in baked_layers:
+				var q: Vector2 = bl["inv"] * lp
+				var inside := false
+				for poly in bl["polys"]:
+					if _point_in_poly(q, poly):
+						inside = true
+						break
+				if inside:
+					var vc: Color = bl["col"]
+					var shaded: Color = vc.lerp(hi, s * 0.72) if s > 0.0 else vc.lerp(lo, -s * 0.85)
+					px_col = px_col.lerp(shaded, float(bl["alpha"]))
+					px_col.a = 1.0
+					hit_any = true
+			if hit_any:
+				im.set_pixel(x, y, px_col)
+
+## Legacy helper kept as no-op fallback (PixelArt.vehicle_tex now renders masked vinyls cleanly).
+static func draw_vinyl_layers(_ci: CanvasItem, _layers: Array, _car_w: float, _car_h: float) -> void:
+	pass
 
 func setup(v: Dictionary) -> void:
 	vehicle = v
@@ -275,12 +328,17 @@ func _draw_preview() -> void:
 		_preview.draw_line(Vector2(0, gy), Vector2(w, gy), Color(1, 1, 1, 0.05), 1.0)
 	if vehicle.is_empty(): return
 
-	var tex: Texture2D = PixelArt.vehicle_tex(vehicle)
-	var cw: float = 240.0; var ch: float = 144.0
-	var cx: float = w * 0.5; var cy: float = h * 0.5
-
-	if tex:
-		_preview.draw_texture_rect(tex, Rect2(cx - cw * 0.5, cy - ch * 0.5, cw, ch), false)
-	_preview.draw_set_transform(Vector2(cx, cy), 0.0, Vector2.ONE)
-	draw_vinyl_layers(_preview, _layers(), cw, ch)
-	_preview.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	# Top-down & side masked live preview!
+	var tex_top: Texture2D = PixelArt.vehicle_tex(vehicle, false)
+	var tex_side: Texture2D = PixelArt.vehicle_tex(vehicle, true)
+	var tw: float = 220.0; var th: float = 132.0
+	var sw: float = 220.0; var sh: float = 99.0
+	var lx: float = w * 0.30; var rx: float = w * 0.72; var cy: float = h * 0.52
+	if tex_top:
+		_preview.draw_texture_rect(tex_top, Rect2(lx - tw * 0.5, cy - th * 0.5, tw, th), false)
+		PixelArt.draw_body_mods(_preview, vehicle, Vector2(lx, cy), tw, th, false)
+	if tex_side:
+		_preview.draw_texture_rect(tex_side, Rect2(rx - sw * 0.5, cy - sh * 0.5 + 8.0, sw, sh), false)
+		PixelArt.draw_body_mods(_preview, vehicle, Vector2(rx, cy + 8.0), sw, sh, true)
+	UiKit.draw_text(_preview, Vector2(lx - 90, 14), Loc.t("Üstten (Camlar Korunur)"), 16, UiKit.CREAM, HORIZONTAL_ALIGNMENT_CENTER, 180, Color("#23150e"))
+	UiKit.draw_text(_preview, Vector2(rx - 90, 14), Loc.t("Yandan Görünüm"), 16, UiKit.CREAM, HORIZONTAL_ALIGNMENT_CENTER, 180, Color("#23150e"))

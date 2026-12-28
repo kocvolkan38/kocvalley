@@ -62,6 +62,8 @@ var _steer_cur: float = 0.0
 var _turbo_boost: float = 0.0
 var _prev_throttle: float = 0.0
 var _bov_cd: float = 0.0
+var _backfire_cd: float = 0.0
+var _high_rpm_hold: float = 0.0
 var _low_fuel_warned_uid: String = ""
 var _empty_fuel_warned_uid: String = ""
 var _empty_gas_cd: float = 0.0
@@ -428,21 +430,31 @@ func _feel_drive(ang: float, throttle: float, delta: float) -> void:
 	var fwd := Vector2.RIGHT.rotated(ang)
 	var v: Dictionary = GameState.get_active_vehicle()
 	var has_t: bool = Underground.has_turbo(v)
+	var mod_lvl: int = Underground.exhaust_mod_level(v)
 	_bov_cd = maxf(0.0, _bov_cd - delta)
+	_backfire_cd = maxf(0.0, _backfire_cd - delta)
+	if throttle > 0.42 and gearbox.rpm >= 0.70:
+		_high_rpm_hold = minf(1.5, _high_rpm_hold + delta)
+	else:
+		_high_rpm_hold = maxf(0.0, _high_rpm_hold - delta * 2.2)
+
+	var lift_off: bool = _prev_throttle > 0.38 and throttle <= 0.12
 	if has_t:
 		var target_boost: float = clampf((gearbox.rpm - 0.30) / 0.65, 0.0, 1.0) * maxf(0.0, throttle) if gearbox.cut <= 0.0 else 0.0
 		if nos_active: target_boost = minf(1.0, target_boost + 0.25)
 		_turbo_boost = move_toward(_turbo_boost, target_boost, delta * (2.6 if target_boost > _turbo_boost else 3.4))
 		RetroAudio.turbo(_turbo_boost, maxf(0.0, throttle))
-		# Yüksek devirde/basınçta gazı bırakınca blow-off / turbo flutter sesi + egzoz patlaması
-		if _prev_throttle > 0.35 and throttle <= 0.12 and _turbo_boost >= 0.38 and _bov_cd <= 0.0:
+		# Yüksek devirde/basınçta gazı bırakınca blow-off / turbo flutter sesi
+		if lift_off and _turbo_boost >= 0.38 and _bov_cd <= 0.0:
 			RetroAudio.turbo_bov(_turbo_boost, false)
-			_flame_max = 0.24
-			_flame = _flame_max
 			_turbo_boost *= 0.22
 			_bov_cd = 0.36
 	else:
 		_turbo_boost = 0.0
+
+	# Yüksek devirdeyken gazı bırakınca (yalnızca motoru modifiyeli araçlarda!) egzoz patlaması & olası alev
+	if lift_off and mod_lvl > 0 and gearbox.rpm >= 0.68 and (_high_rpm_hold >= 0.20 or velocity.length() > 110.0):
+		_maybe_exhaust_backfire(mod_lvl, false, fwd)
 	_prev_throttle = throttle
 
 	if gearbox.shifted > 0:
@@ -467,11 +479,39 @@ func _feel_drive(ang: float, throttle: float, delta: float) -> void:
 	else:
 		RetroAudio.engine(gearbox.rpm, maxf(0.0, throttle) if gearbox.cut <= 0.0 else 0.0, gearbox.gear)
 
+## Stok motorda asla patlama/alev çıkmaz; modifiye düzeyi arttıkça olasılık ve alev ihtimali yükselir.
+## Her vites geçişinde patlama olmaz, her patlamada da ateş çıkmaz.
+func _maybe_exhaust_backfire(mod_lvl: int, is_shift: bool, fwd: Vector2) -> void:
+	if mod_lvl <= 0 or _backfire_cd > 0.0: return
+	var pop_chance: float
+	var flame_chance: float
+	if is_shift:
+		pop_chance = clampf(0.14 + float(mod_lvl) * 0.14, 0.22, 0.72)
+		flame_chance = clampf(0.10 + float(mod_lvl) * 0.15, 0.20, 0.68)
+	else:
+		# Yüksek devirde gaz bırakma (overrun burble / pop & bang)
+		pop_chance = clampf(0.24 + float(mod_lvl) * 0.15, 0.32, 0.86)
+		flame_chance = clampf(0.14 + float(mod_lvl) * 0.14, 0.22, 0.70)
+	if nos_active:
+		pop_chance = minf(0.92, pop_chance + 0.18)
+		flame_chance = minf(0.85, flame_chance + 0.18)
+	if randf() > pop_chance:
+		return
+	var double_pop: bool = mod_lvl >= 2 and randf() < (0.45 if not is_shift else 0.25)
+	RetroAudio.exhaust_pop(clampf(0.45 + float(mod_lvl) * 0.14, 0.45, 1.0), double_pop)
+	_backfire_cd = randf_range(0.55, 0.95)
+	if randf() <= flame_chance:
+		_flame_max = randf_range(0.16, 0.24)
+		_flame = _flame_max
+		Juice.kick(fwd * -1.8)
+
 func feel_shift(fwd: Vector2, power: float, gear_no: int = 1) -> void:
 	RetroAudio.gear(true, gear_no)
 	Juice.kick(fwd * -4.5 * power)
-	_flame_max = 0.22
-	_flame = _flame_max
+	var v: Dictionary = GameState.get_active_vehicle()
+	var mod_lvl: int = Underground.exhaust_mod_level(v)
+	if mod_lvl > 0 and (throttle_input > 0.35 or nos_active or power >= 1.1):
+		_maybe_exhaust_backfire(mod_lvl, true, fwd)
 
 func _feel_nitro(ang: float) -> void:
 	if nos_active:
@@ -510,19 +550,8 @@ func draw_at_world(ci: CanvasItem) -> void:
 		# Motosiklet/Scooter üstünde sürücü üstten eli kolu belli olacak şekilde çizilir!
 		if str(v.get("category", "")) == "scooter":
 			_draw_scooter_rider(ci)
-		# Custom Layered Vinyls drawn directly onto the live car!
-		var vlayers: Array = tmods.get("vinylLayers", [])
-		if not vlayers.is_empty():
-			VinylStudioWidget.draw_vinyl_layers(ci, vlayers, w, h)
-		if bool(tmods.get("carbonHood", false)):
-			ci.draw_rect(Rect2(6, -h * 0.30, 16, h * 0.60), Color(0.12, 0.14, 0.18, 0.85))
-		if tmods.has("stripeColor") and tmods["stripeColor"] != null and str(tmods["stripeColor"]) != "":
-			ci.draw_rect(Rect2(-w * 0.42, -3, w * 0.84, 2), Color(str(tmods["stripeColor"])))
-			ci.draw_rect(Rect2(-w * 0.42, 1, w * 0.84, 2), Color(str(tmods["stripeColor"])))
-		if str(tmods.get("wing", "none")) == "gt_wing":
-			ci.draw_rect(Rect2(-w * 0.48, -h * 0.44, 5, h * 0.88), Color("#181a20"))
-		elif str(tmods.get("wing", "none")) == "lip":
-			ci.draw_rect(Rect2(-w * 0.46, -h * 0.36, 3, h * 0.72), Color("#222630"))
+		# Bodykit, spoyler/GT kanat ve spor egzoz (vinil/şerit/karbon kaput PixelArt.vehicle_tex içinde cam maskeli çizilir!)
+		PixelArt.draw_body_mods(ci, v, Vector2.ZERO, w, h, false)
 		if is_braking:
 			ci.draw_rect(Rect2(-w * 0.50, -h * 0.34, 4, 7), Color("#ff2424"))
 			ci.draw_rect(Rect2(-w * 0.50, h * 0.34 - 7, 4, 7), Color("#ff2424"))

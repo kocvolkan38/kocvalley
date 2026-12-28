@@ -2429,31 +2429,73 @@ func _open_vinyl_studio_modal(veh_uid: String = "") -> void:
 	modal_body.add_child(studio)
 	studio.setup(v)
 
-func _open_tuner_modal(kind: String, title: String, veh_uid: String = "") -> void:
+func _is_tuner_item_installed(v: Dictionary, kind: String, item: Dictionary) -> bool:
+	var tm: Dictionary = v.get("tunerMods", {})
+	match kind:
+		"paint":
+			var same_col: bool = str(tm.get("paintColor", v.get("color", ""))).to_lower() == str(item["color"]).to_lower()
+			var want_st: String = str(item.get("stripe", "")) if item.get("stripe", null) != null else ""
+			var cur_st: String = str(tm.get("stripeColor", "")) if tm.get("stripeColor", null) != null else ""
+			return same_col and cur_st.to_lower() == want_st.to_lower()
+		"neon", "body":
+			return tm.has(item["key"]) and tm[item["key"]] == item["value"]
+		"engine":
+			return bool(tm.get(item["key"], false))
+	return false
+
+func _open_tuner_modal(kind: String, title: String, veh_uid: String = "", preview_id: String = "") -> void:
 	var vehicles: Array = GameState.s.get("vehicles", [])
 	if vehicles.is_empty(): return
 	var v: Dictionary = GameState.get_vehicle(veh_uid) if veh_uid != "" else GameState.get_active_vehicle()
 	if v.is_empty(): v = vehicles[0]
 	_open_modal(Loc.t(title), "board", {"paint": "paint", "body": "car", "neon": "neon"}.get(kind, "turbo"))
-	_add_note(Loc.f("Seçili araç: %s", [v["name"]]))
 	_add_vehicle_picker(vehicles, str(v["uid"]), func(uid): _open_tuner_modal(kind, title, uid))
+
+	# Canlı satın alma öncesi araç önizleme ekranı (sabit üst panel: kaydırırken araç hep görünür!)
+	var prev_btns: Dictionary = {}
+	var preview_w := TunerPreviewWidget.new()
+	modal_body.add_child(preview_w)
+	var reset_btn_labels := func() -> void:
+		for k in prev_btns.keys():
+			var b: Button = prev_btns[k]
+			if is_instance_valid(b):
+				b.text = Loc.t("Önizle")
+	preview_w.setup(v, kind, reset_btn_labels)
+
+	# Alt katalog listesi: ayrı kaydırmalı alan sayesinde üstteki araç önizlemesi hiç kaybolmaz
+	var list_scroll := ScrollContainer.new()
+	list_scroll.custom_minimum_size = Vector2(0, 290)
+	list_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	list_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	modal_body.add_child(list_scroll)
+	var list_box := UiKit.col(6)
+	list_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	list_scroll.add_child(list_box)
+
+	var saved_body: VBoxContainer = modal_body
+	modal_body = list_box
+
 	if kind == "paint":
 		var vtex: Texture2D = PixelArt.vehicle_tex(v, true)
 		_add_row_card(
 			"Katmanlı Vinil & Özel Kaplama Stüdyosu",
-			"Aracının üzerine katman katman şerit, alev, tribal, yıldız, karbon kaput tasarla (konum, ölçek, açı, renk)!",
+			"Aracının üzerine katman katman şerit, alev, tribal, yıldız, karbon kaput tasarla (camlar korunur)!",
 			"Vinil Stüdyosunu Aç!",
-			_go.bind(_open_tuner_modal.bind(kind, title, str(v["uid"])), _open_vinyl_studio_modal.bind(str(v["uid"]))),
+			_go.bind(_open_tuner_modal.bind(kind, title, str(v["uid"]), preview_id), _open_vinyl_studio_modal.bind(str(v["uid"]))),
 			false, "", Callable(), vtex
 		)
+
 	var list: Array = Catalog.TUNER_PAINT_CATALOG if kind == "paint" else (Catalog.TUNER_BODY_CATALOG if kind == "body" else (Catalog.TUNER_NEON_CATALOG if kind == "neon" else Catalog.TUNER_ENGINE_CATALOG))
 	for item in list:
+		var iid: String = str(item.get("id", ""))
+		var installed: bool = _is_tuner_item_installed(v, kind, item)
 		var itex: Texture2D = null
 		if kind == "paint":
 			itex = _make_swatch_tex(str(item["color"]), str(item.get("stripe", "")) if item.get("stripe", null) != null else "")
 		elif kind == "neon" and str(item.get("key", "")) == "underglow":
 			itex = _make_swatch_tex(str(item["value"]))
-		_add_row_card(Loc.f("%s — %d TL", [item["name"], int(item["price"])]), Loc.f("%s (Araç: %s)", [item["desc"], v["name"]]), "Uygula", func():
+		var buy_cb := func():
+			if installed: return
 			if int(GameState.s["money"]) < int(item["price"]): GameState.notify("Yetersiz bakiye!", "bad"); return
 			GameState.s["money"] = int(GameState.s["money"]) - int(item["price"])
 			GameState.record_stat("expenseParts", int(item["price"]))
@@ -2471,8 +2513,40 @@ func _open_tuner_modal(kind: String, title: String, veh_uid: String = "") -> voi
 			RetroAudio.wrench()
 			GameState.notify(Loc.f("%s aracına uygulandı!", [item["name"]]), "good")
 			GameState.state_changed.emit()
-			_open_tuner_modal(kind, title, str(v["uid"]))
-		, false, "", Callable(), itex)
+			_open_tuner_modal(kind, title, str(v["uid"]), "")
+		var prev_cb := func():
+			preview_w.preview_item(item)
+			reset_btn_labels.call()
+			if prev_btns.has(iid) and is_instance_valid(prev_btns[iid]):
+				(prev_btns[iid] as Button).text = Loc.t("Önizleniyor")
+			RetroAudio.click()
+		_add_row_card(
+			Loc.f("%s — %d TL", [item["name"], int(item["price"])]),
+			str(item["desc"]),
+			"Takılı ✓" if installed else "Satın Al",
+			buy_cb,
+			installed,
+			"Önizle",
+			prev_cb,
+			itex
+		)
+		# Satırın ikinci ("Önizle") düğmesini canlı metin güncellemesi için sakla
+		var last_card: Node = list_box.get_child(list_box.get_child_count() - 1)
+		if last_card.get_child_count() > 0:
+			var row_n: Node = last_card.get_child(0)
+			for ch in row_n.get_children():
+				if ch is Button and (ch as Button).text == Loc.t("Önizle"):
+					prev_btns[iid] = ch
+					break
+
+	modal_body = saved_body
+	if preview_id != "":
+		for pit in list:
+			if str(pit.get("id", "")) == preview_id:
+				preview_w.preview_item(pit)
+				if prev_btns.has(preview_id) and is_instance_valid(prev_btns[preview_id]):
+					(prev_btns[preview_id] as Button).text = Loc.t("Önizleniyor")
+				break
 
 func _open_trophy_modal() -> void:
 	_open_modal("Kupa rafı — Dükkanın gururu", "board", "trophy")

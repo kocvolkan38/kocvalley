@@ -166,6 +166,23 @@ func has_turbo(v: Dictionary) -> bool:
 		if "turbo" in str(pid).to_lower() or "intercooler" in str(pid).to_lower(): return true
 	return false
 
+## Motor/egzoz modifiye düzeyi (0 = stok motor: asla egzoz patlaması ve alev olmaz; 1..5 = modifiye arttıkça artar).
+func exhaust_mod_level(v: Dictionary) -> int:
+	if v.is_empty(): return 0
+	if str(v.get("category", "")) == "scooter": return 0
+	if v.has("guest") and float(v.get("size", [80, 48])[0]) < 60.0: return 0 # karting
+	var lvl: int = 0
+	var tm: Dictionary = v.get("tunerMods", {})
+	if bool(tm.get("exhaust", false)): lvl += 1
+	if bool(tm.get("turbo", false)): lvl += 2
+	if bool(tm.get("nos", false)): lvl += 1
+	var et: Dictionary = v.get("engineTuning", {})
+	var parts: Array = et.get("parts", [])
+	if parts.size() >= 1: lvl += 1
+	if parts.size() >= 3: lvl += 1
+	if float(et.get("ecuMap", 1.0)) >= 1.12 or float(et.get("boostPsi", 8.0)) >= 13.0: lvl += 1
+	return lvl
+
 func calc_dyno(v: Dictionary) -> Dictionary:
 	var t := ensure_tuning(v)
 	var gear: float = clampf(float(t.get("gearRatio", 1.0)), 0.85, 1.2)

@@ -97,7 +97,7 @@ func _load_car(it: Dictionary) -> bool:
 			var d: Dictionary = GameState.get_vehicle("veh_dogan_heritage")
 			if d.is_empty(): return false
 			var st := int(d.get("heritageStage", 0))
-			it["sprite"] = PixelArt.side_of(PixelArt.get_vehicle_sprite_name("classic", "dogan_slx", st)); it["paint"] = PixelArt.vehicle_hex(d)
+			it["sprite"] = PixelArt.side_of(PixelArt.get_vehicle_sprite_name("classic", "dogan_slx", st)); it["paint"] = PixelArt.vehicle_hex(d); it["veh"] = d
 			var glow = d.get("tunerMods", {}).get("underglow", null)
 			if glow != null and str(glow) != "": it["neon"] = str(glow)
 			it["name"] = Loc.f("DOĞAN SLX %d/6", [st])
@@ -304,7 +304,9 @@ func problem(it: Dictionary, at: Vector2, player_pos: Vector2) -> String:
 
 # --- Çizim -------------------------------------------------------------------
 func _tex(it: Dictionary) -> Texture2D:
-	if it.has("car"): return PixelArt.paint(str(it["sprite"]), str(it.get("paint", "")))
+	if it.has("car"):
+		if it.has("veh"): return PixelArt.vehicle_tex(it["veh"], true)
+		return PixelArt.paint(str(it["sprite"]), str(it.get("paint", "")))
 	return Catalog.get_sprite(str(it["sprite"]) + str(it.get("view", "")) + ("_night" if it.has("night") and GameState.is_night() else ""))
 
 func draw_item(ci: CanvasItem, it: Dictionary, at: Vector2, mod: Color = Color.WHITE) -> void:
@@ -378,6 +380,9 @@ func draw_entity(ci: CanvasItem, it: Dictionary, clock: float, dyno: float) -> v
 	var at: Vector2 = it["pos"]
 	if it.has("car") and dyno > 0.0 and sid == "tuner_engine_interior": at += Vector2(roundf(sin(clock * 45.0)) * 2.0, 0)
 	draw_item(ci, it, at)
+	if it.has("car") and it.has("veh"):
+		var s_car: Vector2 = it["size"]
+		PixelArt.draw_body_mods(ci, it["veh"], at + s_car * 0.5, s_car.x, s_car.y, true)
 	if str(it.get("sprite", "")) == "i_dynopc" and int(it.get("rot", 0)) == 0:
 		var dtex: Texture2D = FxArt.frame("prop_shop_diag", int(clock * (12.0 if dyno > 0.0 else 4.0)))
 		if dtex:

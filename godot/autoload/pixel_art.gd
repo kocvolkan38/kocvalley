@@ -345,9 +345,143 @@ func vehicle_hex(v: Dictionary) -> String:
 	if str(mods.get("paintColor", "")) not in ["", "<null>"]: return str(mods["paintColor"])
 	return "" if bool(v.get("isHeritage", false)) or v.has("guest") or v.get("color", "") == null else str(v.get("color", ""))
 
+var _custom_tex_cache: Dictionary = {}
+
 func vehicle_tex(v: Dictionary, side: bool = false) -> Texture2D:
 	var n: String = str(v["sprite"]) if (v.has("guest") and v.has("sprite")) else get_vehicle_sprite_name(str(v.get("category", "sedan")), str(v.get("modelId", "")), int(v.get("heritageStage", -1)))
-	return paint(side_of(n) if side else n, vehicle_hex(v))
+	var spr: String = side_of(n) if side else n
+	var hex: String = vehicle_hex(v)
+	var base_tex: Texture2D = paint(spr, hex)
+	if base_tex == null: return null
+	var mods: Dictionary = v.get("tunerMods", {})
+	var stripe_str: String = str(mods.get("stripeColor", "")) if mods.get("stripeColor", null) != null else ""
+	if stripe_str == "<null>": stripe_str = ""
+	var carbon_hood: bool = bool(mods.get("carbonHood", false))
+	var vlayers: Array = mods.get("vinylLayers", [])
+	var has_vis_vinyl := false
+	for ly in vlayers:
+		if bool(ly.get("visible", true)):
+			has_vis_vinyl = true; break
+	if stripe_str == "" and not carbon_hood and not has_vis_vinyl:
+		return base_tex
+	var mask_tex: Texture2D = Catalog.get_sprite(spr + "_m")
+	if mask_tex == null:
+		return base_tex
+	var key := spr + "|" + hex + "|" + stripe_str + "|" + ("1" if carbon_hood else "0") + "|" + (JSON.stringify(vlayers) if has_vis_vinyl else "")
+	if _custom_tex_cache.has(key):
+		return _custom_tex_cache[key]
+	var im: Image = base_tex.get_image().duplicate()
+	var mk: Image = mask_tex.get_image()
+	if im.is_compressed(): im.decompress()
+	if mk.is_compressed(): mk.decompress()
+	im.convert(Image.FORMAT_RGBA8)
+	var iw: int = im.get_width(); var ih: int = im.get_height()
+	var hi := Color("#fff0cf"); var lo := Color("#1d1420")
+	# 1. Karbon fiber kaput (yalnızca boya maskesi içinde ve kaput bölgesinde — camlara taşmaz!)
+	if carbon_hood:
+		var hood_x0: int = int(float(iw) * 0.63)
+		for y in range(ih):
+			for x in range(hood_x0, iw - 2):
+				var m: Color = mk.get_pixel(x, y)
+				if m.a < 0.5: continue
+				if side and y > int(float(ih) * 0.56): continue
+				var s: float = m.r * 2.0 - 1.0
+				var weave: Color = Color("#242832") if ((x + y) % 2 == 0) else Color("#343946")
+				im.set_pixel(x, y, weave.lerp(hi, s * 0.45) if s > 0.0 else weave.lerp(lo, -s * 0.75))
+	# 2. Yarış şeridi (yalnızca boyalı gövdede — ön/arka camı asla boyamaz!)
+	if stripe_str != "" and Color.html_is_valid(stripe_str):
+		var sc := Color(stripe_str)
+		var cy: int = ih / 2
+		for y in range(ih):
+			var on_stripe: bool = (absi(y - cy) >= 2 and absi(y - cy) <= 4) if not side else (y >= int(float(ih) * 0.56) and y <= int(float(ih) * 0.64))
+			if not on_stripe: continue
+			for x in range(iw):
+				var m: Color = mk.get_pixel(x, y)
+				if m.a < 0.5: continue
+				var s: float = m.r * 2.0 - 1.0
+				im.set_pixel(x, y, sc.lerp(hi, s * 0.70) if s > 0.0 else sc.lerp(lo, -s * 0.85))
+	# 3. Katmanlı viniller (tamamen gövde maskesi içinde — camlar, lastikler ve farlar %100 korunur!)
+	if has_vis_vinyl:
+		VinylStudioWidget.bake_vinyls_masked(im, mk, vlayers, side)
+	if _custom_tex_cache.size() >= 96:
+		_custom_tex_cache.clear()
+	var out_tex := ImageTexture.create_from_image(im)
+	_custom_tex_cache[key] = out_tex
+	return out_tex
+
+## Gövde kitleri (bodykit, spoyler/GT kanat, spor egzoz, coilover) hem dünyada hem modifiye önizlemesinde aynı çizilir.
+func draw_body_mods(ci: CanvasItem, v: Dictionary, center: Vector2, w: float, h: float, side: bool = false) -> void:
+	var tm: Dictionary = v.get("tunerMods", {})
+	if tm.is_empty(): return
+	var bk: String = str(tm.get("bodykit", ""))
+	var wing: String = str(tm.get("wing", "none"))
+	var exh: bool = bool(tm.get("exhaust", false))
+	var sx: float = w / 80.0
+	var sy: float = h / (36.0 if side else 48.0)
+	var ink := Color("#23150e")
+	var dark_trim := Color("#262933")
+	var body_c := Color(vehicle_hex(v)) if Color.html_is_valid(vehicle_hex(v)) else Color("#5a6678")
+	if side:
+		var x0: float = center.x - w * 0.5
+		var y0: float = center.y - h * 0.5
+		# Street lip & marşpiyel / Widebody agresif ön dil, yan etek ve çamurluk kavisleri
+		if bk == "street" or bk == "widebody":
+			var skirt_c: Color = dark_trim if bk == "street" else body_c.darkened(0.18)
+			# Yan marşpiyel (iki teker arası alt etek)
+			ci.draw_rect(Rect2(x0 + 24.0 * sx, y0 + 28.0 * sy, 31.0 * sx, 2.6 * sy), ink)
+			ci.draw_rect(Rect2(x0 + 25.0 * sx, y0 + 28.3 * sy, 29.0 * sx, 1.8 * sy), skirt_c)
+			# Ön tampon altı splitter/lip
+			ci.draw_rect(Rect2(x0 + 68.0 * sx, y0 + 27.5 * sy, 10.0 * sx, 2.5 * sy), ink)
+			ci.draw_rect(Rect2(x0 + 69.0 * sx, y0 + 27.8 * sy, 8.0 * sx, 1.6 * sy), dark_trim)
+			# Arka difüzör dili
+			ci.draw_rect(Rect2(x0 + 3.0 * sx, y0 + 27.5 * sy, 9.0 * sx, 2.5 * sy), ink)
+			ci.draw_rect(Rect2(x0 + 4.0 * sx, y0 + 27.8 * sy, 7.0 * sx, 1.6 * sy), dark_trim)
+		if bk == "widebody":
+			# Geniş çamurluk (overfender) kavisleri + perçin noktaları
+			for wx in [18.0, 62.0]:
+				ci.draw_arc(Vector2(x0 + wx * sx, y0 + 28.2 * sy), 7.6 * sx, PI, TAU, 12, ink, maxf(2.0, 2.0 * sx))
+				ci.draw_arc(Vector2(x0 + wx * sx, y0 + 28.2 * sy), 7.0 * sx, PI + 0.15, TAU - 0.15, 10, body_c.lightened(0.14), maxf(1.5, 1.3 * sx))
+		# Ducktail lip veya yüksek Karbon GT Yarış Kanadı
+		if wing == "lip":
+			ci.draw_rect(Rect2(x0 + 4.0 * sx, y0 + 13.5 * sy, 7.5 * sx, 3.0 * sy), ink)
+			ci.draw_rect(Rect2(x0 + 4.8 * sx, y0 + 14.2 * sy, 5.8 * sx, 1.6 * sy), dark_trim)
+		elif wing == "gt_wing":
+			# İki dikme ayağı + yüksek geniş karbon kanat + yan kanatçık
+			ci.draw_rect(Rect2(x0 + 7.5 * sx, y0 + 9.0 * sy, 2.2 * sx, 7.5 * sy), ink)
+			ci.draw_rect(Rect2(x0 + 11.5 * sx, y0 + 9.0 * sy, 2.0 * sx, 7.5 * sy), ink)
+			ci.draw_rect(Rect2(x0 + 1.5 * sx, y0 + 6.5 * sy, 14.5 * sx, 3.6 * sy), ink)
+			ci.draw_rect(Rect2(x0 + 2.5 * sx, y0 + 7.3 * sy, 12.5 * sx, 1.8 * sy), Color("#363b48"))
+			ci.draw_rect(Rect2(x0 + 1.5 * sx, y0 + 5.8 * sy, 3.2 * sx, 5.2 * sy), Color("#23150e"))
+			ci.draw_rect(Rect2(x0 + 2.2 * sx, y0 + 6.5 * sy, 1.8 * sx, 3.8 * sy), Color("#d8302a"))
+		# Titanyum spor egzoz ucu (arka tampon altında mavi-yanık titanyum uç)
+		if exh:
+			ci.draw_rect(Rect2(x0 + 0.5 * sx, y0 + 26.8 * sy, 5.5 * sx, 3.2 * sy), ink)
+			ci.draw_rect(Rect2(x0 + 1.2 * sx, y0 + 27.4 * sy, 4.0 * sx, 2.0 * sy), Color("#9ba6b8"))
+			ci.draw_rect(Rect2(x0 + 1.2 * sx, y0 + 27.4 * sy, 1.8 * sx, 2.0 * sy), Color("#46a8e8"))
+		# Ön tampon intercooler (turbo takılıysa)
+		if bool(tm.get("turbo", false)):
+			ci.draw_rect(Rect2(x0 + 71.5 * sx, y0 + 24.5 * sy, 4.5 * sx, 3.8 * sy), ink)
+			ci.draw_rect(Rect2(x0 + 72.2 * sx, y0 + 25.1 * sy, 3.2 * sx, 2.5 * sy), Color("#b4c0d0"))
+	else:
+		# Üstten görünüş (center etrafında, burun +X yönünde)
+		if bk == "street" or bk == "widebody":
+			var pad_y: float = 16.0 * sy if bk == "widebody" else 14.8 * sy
+			var sk_h: float = 2.6 * sy if bk == "widebody" else 1.8 * sy
+			var sk_c: Color = body_c.darkened(0.15) if bk == "widebody" else dark_trim
+			for sd in [-1.0, 1.0]:
+				ci.draw_rect(Rect2(center.x - 22.0 * sx, center.y + sd * pad_y - sk_h * 0.5, 44.0 * sx, sk_h), sk_c)
+			# Ön splitter
+			ci.draw_rect(Rect2(center.x + 34.5 * sx, center.y - 13.0 * sy, 3.0 * sx, 26.0 * sy), dark_trim)
+		if wing == "gt_wing":
+			ci.draw_rect(Rect2(center.x - 38.5 * sx, center.y - 17.5 * sy, 6.2 * sx, 35.0 * sy), ink)
+			ci.draw_rect(Rect2(center.x - 37.5 * sx, center.y - 16.5 * sy, 4.2 * sx, 33.0 * sy), Color("#363b48"))
+			ci.draw_rect(Rect2(center.x - 38.5 * sx, center.y - 17.5 * sy, 6.2 * sx, 2.5 * sy), Color("#d8302a"))
+			ci.draw_rect(Rect2(center.x - 38.5 * sx, center.y + 15.0 * sy, 6.2 * sx, 2.5 * sy), Color("#d8302a"))
+		elif wing == "lip":
+			ci.draw_rect(Rect2(center.x - 36.8 * sx, center.y - 14.0 * sy, 3.8 * sx, 28.0 * sy), ink)
+			ci.draw_rect(Rect2(center.x - 36.0 * sx, center.y - 13.0 * sy, 2.2 * sx, 26.0 * sy), dark_trim)
+		if exh:
+			ci.draw_rect(Rect2(center.x - 39.5 * sx, center.y + 6.5 * sy, 4.0 * sx, 3.2 * sy), Color("#46a8e8"))
 
 func dir8_from_vec(v: Vector2) -> String:
 	if v.length_squared() < 0.0001:
