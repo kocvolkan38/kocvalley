@@ -143,6 +143,15 @@ func get_active_milestone() -> Dictionary:
 ## quiet: kartı kendiliğinden açılmaz, yalnızca sayıya eklenir.
 func active_quests() -> Array:
 	var out: Array = []
+	var lf: Dictionary = GameState.low_fuel_vehicle()
+	if not lf.is_empty():
+		var empty_f: bool = float(lf.get("fuel", 0.0)) <= 0.05
+		out.append({
+			"id": "low_fuel",
+			"title": "Yakıt bitti!" if empty_f else "Yakıtın bitiyor!",
+			"hint": "Aracın yolda kaldı. Telefondan Çekici çağırarak Vadi Petrol'e gidebilirsin." if empty_f else "Yakıtın azaldı, en kısa sürede Vadi Petrol'den yakıt almalısın.",
+			"icon": "fuel"
+		})
 	out.append_array(Story.quests())
 	var m := get_active_milestone()
 	if not m.is_empty(): out.append({"id": m["id"], "title": m["title"], "hint": m["hint"], "icon": "quest", "quiet": not Story.finished()})
@@ -764,6 +773,7 @@ func buy_car_new(model_id: String, chosen_color: String = "") -> bool:
 		"condition": 100.0,
 		"fuel": float(m["maxFuel"]),
 		"maxFuel": float(m["maxFuel"]),
+		"odometerKm": 0.0,
 		"maxSpeed": float(m["maxSpeed"]),
 		"accel": float(m["accel"]),
 		"handling": float(m["handling"]),
@@ -801,6 +811,7 @@ func buy_used_car(listing_id: String) -> bool:
 				"condition": float(l["condition"]),
 				"fuel": float(m["maxFuel"]) * 0.5,
 				"maxFuel": float(m["maxFuel"]),
+				"odometerKm": float(68000 + randi() % 112000),
 				"maxSpeed": float(m["maxSpeed"]),
 				"accel": float(m["accel"]),
 				"handling": float(m["handling"]),
@@ -940,11 +951,16 @@ func refuel_active_vehicle() -> void:
 		GameState.notify(Loc.f("Yetersiz bakiye! (%d TL)", [cost]), "bad")
 		return
 	GameState.s["money"] = int(GameState.s["money"]) - cost
+	GameState.record_stat("expenseFoodFuel", cost)
 	v["fuel"] = v["maxFuel"]
-	GameState.s["todayStats"]["expenseFoodFuel"] = int(GameState.s["todayStats"]["expenseFoodFuel"]) + cost
+	var seen: Array = GameState.s.get("questsSeen", [])
+	seen.erase("low_fuel")
 	RetroAudio.cash()
 	GameState.notify(Loc.f("Depo fullendi! (-%d TL)", [cost]), "good")
 	GameState.state_changed.emit()
+
+func tow_fee() -> int:
+	return Economy.cost(350)
 
 const NAP_MINUTES := 90.0
 const NAP_ENERGY := 30.0
@@ -1038,6 +1054,7 @@ func sleep_and_advance_day(passed_out: bool = false, reason: String = "sleep") -
 		"expenseVehicles": int(ts.get("expenseVehicles", 0)),
 		"expenseShop": int(ts.get("expenseShop", 0)),
 		"expenseHealth": int(ts.get("expenseHealth", 0)),
+		"expenseTow": int(ts.get("expenseTow", 0)),
 		"jobsCompleted": int(ts.get("jobsCompleted", 0)),
 		"passedOut": passed_out,
 		"reason": reason

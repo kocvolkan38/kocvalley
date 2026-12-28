@@ -75,6 +75,7 @@ func reset_new_game() -> void:
 		"condition": 92.0,
 		"fuel": 24.0,
 		"maxFuel": float(scooter_m["maxFuel"]),
+		"odometerKm": 4200.0,
 		"maxSpeed": float(scooter_m["maxSpeed"]),
 		"accel": float(scooter_m["accel"]),
 		"handling": float(scooter_m["handling"]),
@@ -99,6 +100,7 @@ func reset_new_game() -> void:
 		"condition": 12.0,
 		"fuel": 5.0,
 		"maxFuel": float(dogan_m["maxFuel"]),
+		"odometerKm": 148200.0,
 		"maxSpeed": float(dogan_m["maxSpeed"]),
 		"accel": float(dogan_m["accel"]),
 		"handling": float(dogan_m["handling"]),
@@ -202,8 +204,42 @@ func empty_today_stats() -> Dictionary:
 		"expenseShop": 0,
 		"expenseApprenticeHire": 0,
 		"expenseHealth": 0,
+		"expenseTow": 0,
 		"jobsCompleted": 0
 	}
+
+const DIGITAL_ODO_MODELS := [
+	"simsek_gt", "tuner_s2000", "tuner_skyline", "tuner_supra",
+	"tuner_rx7", "tuner_evo", "tuner_wrx", "tuner_s15", "tuner_e36"
+]
+
+func is_digital_odometer(v: Dictionary) -> bool:
+	return str(v.get("modelId", "")) in DIGITAL_ODO_MODELS
+
+func ensure_vehicle_odometer(v: Dictionary) -> float:
+	if v.is_empty(): return 0.0
+	if not v.has("odometerKm"):
+		if bool(v.get("isHeritage", false)): v["odometerKm"] = 148200.0
+		elif str(v.get("category", "")) == "scooter": v["odometerKm"] = 4200.0
+		elif str(v.get("uid", "")).begins_with("veh_used_"): v["odometerKm"] = float(65000 + abs(hash(str(v.get("uid", "")))) % 115000)
+		else: v["odometerKm"] = 0.0
+	return float(v["odometerKm"])
+
+func low_fuel_vehicle() -> Dictionary:
+	if s.is_empty(): return {}
+	var active := get_active_vehicle()
+	if not active.is_empty() and not bool(active.get("isTestDrive", false)) and not active.has("guest"):
+		var mx: float = maxf(1.0, float(active.get("maxFuel", 50.0)))
+		if float(active.get("fuel", mx)) <= mx * 0.18:
+			return active
+	var cur_sc: String = str(s.get("currentScene", ""))
+	for v in s.get("vehicles", []):
+		if str(v.get("parkedScene", "")) != cur_sc: continue
+		if bool(v.get("isHeritage", false)) and int(v.get("heritageStage", 0)) < 5: continue
+		var mx: float = maxf(1.0, float(v.get("maxFuel", 50.0)))
+		if float(v.get("fuel", mx)) <= 0.05:
+			return v
+	return {}
 
 func record_stat(key: String, amount: int) -> void:
 	if amount <= 0 or s.is_empty(): return

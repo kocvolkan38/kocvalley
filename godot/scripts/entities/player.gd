@@ -62,6 +62,9 @@ var _steer_cur: float = 0.0
 var _turbo_boost: float = 0.0
 var _prev_throttle: float = 0.0
 var _bov_cd: float = 0.0
+var _low_fuel_warned_uid: String = ""
+var _empty_fuel_warned_uid: String = ""
+var _empty_gas_cd: float = 0.0
 
 const ROOM_ZOOM := 1.62
 @onready var camera: Camera2D = $Camera2D
@@ -215,10 +218,11 @@ func _update_walking(delta: float, scene: Dictionary) -> Vector2:
 	GameState.s["playerDir"] = PixelArt.dir8_from_vec(dir)
 	is_sprinting = Input.is_action_pressed("nitro")
 	walk_anim += delta * (18.0 if is_sprinting else 12.0)
-	if is_sprinting:
+	var stage_walk := get_parent()
+	if stage_walk and stage_walk.has_method("is_dirt_ground") and bool(stage_walk.call("is_dirt_ground", world_pos)):
 		_smoke_timer -= delta
 		if _smoke_timer <= 0.0:
-			_smoke_timer = 0.14
+			_smoke_timer = 0.13 if is_sprinting else 0.30
 			drift_smoke_emitted.emit(world_pos, false)
 
 	var app: Dictionary = GameState.s.get("appearance", {})
@@ -227,7 +231,6 @@ func _update_walking(delta: float, scene: Dictionary) -> Vector2:
 	var step: Vector2 = vel * delta
 
 	var nx: float = world_pos.x + step.x
-	var stage_walk := get_parent()
 	var hit_x := Catalog.is_point_solid(scene, nx, world_pos.y, 9.0)
 	if not hit_x and stage_walk and stage_walk.has_method("check_vehicle_collision"):
 		hit_x = _walks_into_car(stage_walk.call("check_vehicle_collision", Vector2(nx, world_pos.y), 10.0, true), Vector2(step.x, 0.0))
@@ -318,8 +321,35 @@ func _update_driving(delta: float, scene: Dictionary, v: Dictionary) -> Vector2:
 		accel *= NITRO_ACCEL
 	else:
 		nitro_level = minf(1.0, nitro_level + NITRO_REFILL * delta)
+	_empty_gas_cd = maxf(0.0, _empty_gas_cd - delta)
+	var uid_cur: String = str(v.get("uid", ""))
+	var mx_fuel: float = maxf(1.0, float(v.get("maxFuel", 50.0)))
+	var is_unlimited: bool = free_fuel or bool(v.get("isTestDrive", false)) or v.has("guest")
+	var out_of_fuel: bool = (not is_unlimited) and fuel <= 0.05
+	if not is_unlimited:
+		if fuel > mx_fuel * 0.22:
+			if _low_fuel_warned_uid == uid_cur: _low_fuel_warned_uid = ""
+			if _empty_fuel_warned_uid == uid_cur: _empty_fuel_warned_uid = ""
+		elif fuel <= mx_fuel * 0.18 and _low_fuel_warned_uid != uid_cur and not out_of_fuel:
+			_low_fuel_warned_uid = uid_cur
+			RetroAudio.fuel_beep()
+			GameState.notify("Yakıtın bitiyor! En kısa sürede Vadi Petrol'den yakıt almalısın.", "warn")
+			GameState.state_changed.emit()
+		if out_of_fuel and _empty_fuel_warned_uid != uid_cur:
+			_empty_fuel_warned_uid = uid_cur
+			_low_fuel_warned_uid = uid_cur
+			RetroAudio.fuel_beep()
+			GameState.notify("Yakıt bitti! Araç yolda kaldı — telefondan Çekici çağır.", "bad")
+			GameState.state_changed.emit()
+	if out_of_fuel:
+		if absf(throttle) > 0.25 and velocity.length() < 12.0 and _empty_gas_cd <= 0.0:
+			_empty_gas_cd = 4.0
+			RetroAudio.fuel_beep()
+			GameState.notify("Yakıt bitti! Telefondan Çekici çağırabilirsin.", "bad")
+		throttle = 0.0
+		nos_active = false
+
 	max_spd = minf(max_spd * surface_mult, speed_cap)
-	if fuel <= 0.05: max_spd = 52.0
 
 	var pull: float = gearbox.tick(velocity.dot(Vector2.RIGHT.rotated(ang)), float(stats["maxSpeed"]), throttle, is_drifting, delta)
 	var r := CarPhysics.step(velocity, ang, throttle, eff_steer, handbrake, max_spd, accel, float(stats["handling"]) * grip_mult, delta, loose, pull)
@@ -354,7 +384,9 @@ func _update_driving(delta: float, scene: Dictionary, v: Dictionary) -> Vector2:
 	if dist > 0.2:
 		var model: Dictionary = Catalog.CAR_MODEL_MAP.get(v.get("modelId", "scooter_50"), {})
 		var burn: float = float(model.get("fuelBurn", 0.7)) * (RACE_FUEL_MULT if racing else 1.0)
-		if not free_fuel and not bool(v.get("isTestDrive", false)): v["fuel"] = maxf(0.0, fuel - (dist / 100.0) * burn * (0.28 if nos_active else 0.16))
+		if not is_unlimited:
+			v["fuel"] = maxf(0.0, fuel - (dist / 100.0) * burn * (0.28 if nos_active else 0.16))
+			v["odometerKm"] = GameState.ensure_vehicle_odometer(v) + dist / 1200.0
 
 	var nx: float = world_pos.x + velocity.x * delta
 	var ny: float = world_pos.y + velocity.y * delta
@@ -429,7 +461,11 @@ func _feel_drive(ang: float, throttle: float, delta: float) -> void:
 		Juice.rumble(clampf(absf(slip) / 120.0, 0.25, 1.0) * 1.3)
 	else: _drift_rest = maxf(0.0, _drift_rest - delta)
 	if loose > 0.5 and velocity.length() > 140.0: Juice.rumble(0.7)
-	RetroAudio.engine(gearbox.rpm, maxf(0.0, throttle) if gearbox.cut <= 0.0 else 0.0, gearbox.gear)
+	var no_fuel: bool = (not free_fuel) and (not bool(v.get("isTestDrive", false))) and (not v.has("guest")) and float(v.get("fuel", 0.0)) <= 0.05
+	if no_fuel:
+		RetroAudio.engine(0.0, 0.0, 0)
+	else:
+		RetroAudio.engine(gearbox.rpm, maxf(0.0, throttle) if gearbox.cut <= 0.0 else 0.0, gearbox.gear)
 
 func feel_shift(fwd: Vector2, power: float, gear_no: int = 1) -> void:
 	RetroAudio.gear(true, gear_no)

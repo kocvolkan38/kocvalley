@@ -1,0 +1,139 @@
+{
+  "schema": "codeart2d.pixelspec.v1",
+  "name": "prop_tow_truck",
+  "canvas": [
+    74,
+    30
+  ],
+  "anchor_px": [
+    37,
+    15
+  ],
+  "palette": {
+    "k": "#23150e",
+    "d": "#17181d",
+    "z": "#26262f",
+    "a": "#48464d",
+    "m": "#8d95a1",
+    "q": "#c2d2de",
+    "u": "#2f7bbd",
+    "s": "#4c617e",
+    "n": "#7df9ff",
+    "g": "#f2b83a",
+    "y": "#f5d138",
+    "l": "#ffd98a",
+    "w": "#fff3d6",
+    "o": "#ff9a3c",
+    "c": "#c9743a",
+    "r": "#e0463a"
+  },
+  "outline": {
+    "mode": "solid",
+    "color": "k"
+  },
+  "poses": {
+    "f0": [
+      "..........................................................................",
+      "..........................................................................",
+      "..........................................................................",
+      "...........ddddddddd.......................................yyy............",
+      "..aqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqa...........yyydddddd......",
+      "..rmmmmmmzmmmmmmmmmzmmmmmmmmmzmmmmmmmmmzmmmmmmmaayyyyyyyyyyyyyyyyyyyyyg...",
+      "..ryzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzmaayyyssssssssyyyyyyyyyyyg..",
+      "..dyzaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaazmaagggggggggggsssssgyyyyyo..",
+      "..ydzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzmaaglllllllllysuuusggggggl..",
+      "..ydzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzmaaglllzzzlllysunusggggggw..",
+      "..dyzaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaazmaagyyyoooyyyysnuuscccccgl..",
+      "..dyzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzagyyylwoyyyysnuusyyyyygq..",
+      "..ydzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzqzagyyyowlyyyysuuusggggggq..",
+      "..ydzaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaazzzagyyyoooyyyysuuusggggggq..",
+      "..dyzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzqzagyyyzmzyyyysuuusggggggq..",
+      "..dyzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzagyyyzmzyyyysuuusggggggq..",
+      "..ydzaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaazqzagyyycccyyyysunusggggggq..",
+      "..ydzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzagyyycocyyyysnuusggggggq..",
+      "..dyzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzagyyycocyyyysuuusyyyyygq..",
+      "..dyzaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaazmaagyyycccyyyysuuuscccccgl..",
+      "..ydzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzmaagyggzzzggggsuuusggggggw..",
+      "..ydzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzmaagygggggggggsuuusggggggl..",
+      "..dyzaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaazmaagggggggggggsssssgccccco..",
+      "..ryzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzmaacccsssssssscccccccccccg..",
+      "..raaaaaazaaaaaaaaazaaaaaaaaazaaaaaaaaazaaaaaamaacccccccccccccccccccccg...",
+      "..azzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzza...........cccdddddd......",
+      "...........ddddddddd.......................................ccc............",
+      "..........................................................................",
+      "..........................................................................",
+      ".........................................................................."
+    ],
+    "f1": [
+      "..........................................................................",
+      "..........................................................................",
+      "..........................................................................",
+      "...........ddddddddd.......................................yyy............",
+      "..aqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqa...........yyydddddd......",
+      "..rmmmmmmzmmmmmmmmmzmmmmmmmmmzmmmmmmmmmzmmmmmmmaayyyyyyyyyyyyyyyyyyyyyg...",
+      "..ryzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzmaayyyssssssssyyyyyyyyyyyg..",
+      "..dyzaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaazmaagggggggggggsssssgyyyyyo..",
+      "..ydzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzmaaglllllllllysuuusggggggl..",
+      "..ydzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzmaaglllzzzlllysunusggggggw..",
+      "..dyzaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaazmaagyyycccyyyysnuuscccccgl..",
+      "..dyzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzagyyycocyyyysnuusyyyyygq..",
+      "..ydzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzqzagyyycocyyyysuuusggggggq..",
+      "..ydzaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaazzzagyyycccyyyysuuusggggggq..",
+      "..dyzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzqzagyyyzmzyyyysuuusggggggq..",
+      "..dyzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzagyyyzmzyyyysuuusggggggq..",
+      "..ydzaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaazqzagyyyoooyyyysunusggggggq..",
+      "..ydzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzagyyylwoyyyysnuusggggggq..",
+      "..dyzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzagyyyowlyyyysuuusyyyyygq..",
+      "..dyzaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaazmaagyyyoooyyyysuuuscccccgl..",
+      "..ydzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzmaagyggzzzggggsuuusggggggw..",
+      "..ydzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzmaagygggggggggsuuusggggggl..",
+      "..dyzaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaazmaagggggggggggsssssgccccco..",
+      "..ryzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzmaacccsssssssscccccccccccg..",
+      "..raaaaaazaaaaaaaaazaaaaaaaaazaaaaaaaaazaaaaaamaacccccccccccccccccccccg...",
+      "..azzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzza...........cccdddddd......",
+      "...........ddddddddd.......................................ccc............",
+      "..........................................................................",
+      "..........................................................................",
+      ".........................................................................."
+    ]
+  },
+  "layers": [
+    {
+      "name": "main",
+      "z": 0,
+      "origin": [
+        0,
+        0
+      ],
+      "rows": "f0"
+    }
+  ],
+  "frames": [
+    {
+      "name": "prop_tow_truck_0",
+      "layers": {
+        "main": {
+          "rows": "f0"
+        }
+      }
+    },
+    {
+      "name": "prop_tow_truck_1",
+      "layers": {
+        "main": {
+          "rows": "f1"
+        }
+      }
+    }
+  ],
+  "clips": {
+    "drive": {
+      "frames": [
+        "prop_tow_truck_0",
+        "prop_tow_truck_1"
+      ],
+      "duration_ms": 220,
+      "loop": true
+    }
+  }
+}

@@ -530,6 +530,10 @@ func level_up() -> void:
 func engine_start() -> void: tone(95.0, 0.15, "saw", 0.12, 0.0); tone(135.0, 0.22, "saw", 0.12, 0.12)
 func crash() -> void: tone(85.0, 0.18, "saw", 0.20, 0.0); tone(55.0, 0.20, "square", 0.16, 0.05)
 func warning() -> void: tone(620.0, 0.10, "triangle", 0.14, 0.0); tone(466.0, 0.16, "triangle", 0.14, 0.12)
+func fuel_beep() -> void: tone(1046.0, 0.08, "triangle", 0.16, 0.0); tone(1046.0, 0.11, "triangle", 0.16, 0.14)
+func tow_winch() -> void:
+	for i in range(6):
+		tone(210.0 + float(i) * 26.0, 0.055, "saw", 0.085, float(i) * 0.11)
 func heartbeat() -> void: tone(58.0, 0.10, "triangle", 0.26, 0.0); tone(50.0, 0.12, "triangle", 0.20, 0.16)
 func eat() -> void: tone(420.0, 0.06, "triangle", 0.12, 0.0); tone(520.0, 0.06, "triangle", 0.12, 0.08); tone(620.0, 0.08, "triangle", 0.12, 0.16)
 func door() -> void: tone(240.0, 0.07, "triangle", 0.10, 0.0); tone(310.0, 0.08, "triangle", 0.10, 0.06)

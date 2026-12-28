@@ -8,6 +8,7 @@ signal open_underground_requested
 signal open_settings_requested
 signal open_league_requested
 signal open_track_requested
+signal tow_requested(veh_uid: String)
 
 var current_app: String = "home"
 var _bezel: PanelContainer
@@ -179,11 +180,15 @@ func _render_home(s: Dictionary) -> void:
 	grid.columns = 3
 	grid.add_theme_constant_override("h_separation", 4); grid.add_theme_constant_override("v_separation", 10)
 	_screen_vbox.add_child(grid)
+	var stranded_badge := 0
+	var lf_v: Dictionary = GameState.low_fuel_vehicle()
+	if not lf_v.is_empty() and float(lf_v.get("fuel", 0.0)) <= 0.05:
+		stranded_badge = 1
 	for ap in [
 		["parts", "box", "ParçaSepeti", Color("#f0a44e"), s.get("pendingOrders", []).size()], ["otonet", "car", "OtoNet", Color("#8fc6ef"), offers], ["evmoda", "sofa", "EvModa", Color("#8fd6a0"), 0],
 		["demand", "chart", "Piyasa", Color("#d9c0ee"), 0], ["race", "flag", "Sokak Ligi", Color("#ef8a7c"), 1 if Underground.is_meetup_live() else 0], ["crews", "flame", "Ekipler", Color("#4a3a63"), 0],
 		["apprentices", "worker", "Çıraklar", Color("#7fcfc0"), 0], ["businesses", "shop", "Emlak", Color("#f2cf7a"), 0], ["cargo", "mail", "Kargolarım", Color("#c99a6a"), cargo],
-		["map", "map", "Harita", Color("#a8d58a"), 0], ["quests", "quest", "Görevler", Color("#7d96b5"), 0], ["settings", "gear", "Ayarlar", Color("#c6ccd6"), 0]
+		["tow", "fuel", "Çekici", Color("#e89a3c"), stranded_badge], ["map", "map", "Harita", Color("#a8d58a"), 0], ["quests", "quest", "Görevler", Color("#7d96b5"), 0], ["settings", "gear", "Ayarlar", Color("#c6ccd6"), 0]
 	]:
 		var cell := UiKit.col(2)
 		cell.custom_minimum_size.x = 109
@@ -345,6 +350,57 @@ func _render_app(s: Dictionary) -> void:
 				if bool(cb["opened"]): continue
 				var cid: String = cb["id"]
 				_add_card(str(cb["name"]), "Kapıda!" if bool(cb["delivered"]) else Loc.f("Yolda (Gün %d)", [int(cb["arrivalDay"])]), "Aç" if bool(cb["delivered"]) else "", func(): if Sim.open_cargo_box(cid): refresh())
+		"tow":
+			_add_app_header("Yol Yardım / Çekici", "fuel", Color("#e89a3c"))
+			var fee: int = Sim.tow_fee()
+			var money_now: int = int(s.get("money", 0))
+			var has_money: bool = money_now >= fee
+			var cur_sc: Dictionary = Catalog.get_scene(str(s.get("currentScene", "")))
+			var is_ext: bool = bool(cur_sc.get("isExterior", false))
+			var in_race: bool = Underground.session != null and Underground.session.is_running()
+			_add_card(Loc.f("Vadi Çekici — %d TL", [fee]), "Bulunduğun yerden aracını çekiciye yükleyip Vadi Petrol benzinliğine götürür.", "", Callable())
+			if not has_money:
+				var warn_p := UiKit.panel("inset_dark" if _night else "card_hot", [10, 8])
+				_screen_vbox.add_child(warn_p)
+				var wv := UiKit.col(4)
+				warn_p.add_child(wv)
+				wv.add_child(UiKit.label("Yeterli bakiyeniz bulunmamaktadır.", UiKit.F, UiKit.RED))
+				wv.add_child(UiKit.body(Loc.f("Çekici ücreti %d TL, mevcut bakiyeniz %d TL.", [fee, money_now]), UiKit.NIGHT_SOFT if _night else UiKit.SOFT))
+			if in_race:
+				_add_card("Yarış esnasında çağrılamaz", "Önce yarışı bitirmen gerekir.", "", Callable())
+			elif not is_ext:
+				_add_card("Yalnızca açık alanda çağrılır", "Çekiciyi çağırmak için dışarıdaki aracının yanında olmalısın.", "", Callable())
+			else:
+				var cands: Array = []
+				var drv_uid: String = str(s.get("drivingVehicleUid", ""))
+				if drv_uid != "":
+					var av := GameState.get_active_vehicle()
+					if not av.is_empty() and not bool(av.get("isTestDrive", false)) and not av.has("guest"):
+						cands.append(av)
+				for v in s.get("vehicles", []):
+					var uid: String = str(v.get("uid", ""))
+					if uid == drv_uid: continue
+					if str(v.get("parkedScene", "")) != str(s.get("currentScene", "")): continue
+					if bool(v.get("isHeritage", false)) and int(v.get("heritageStage", 0)) < 5: continue
+					cands.append(v)
+				if cands.is_empty():
+					_add_card("Bu bölgede aracın yok", "Çekici çağırmak için aracının bulunduğu bölgede olmalısın.", "", Callable())
+				else:
+					for v in cands:
+						var uid: String = str(v["uid"])
+						var fl: float = float(v.get("fuel", 0.0))
+						var mf: float = float(v.get("maxFuel", 50.0))
+						var odo: float = GameState.ensure_vehicle_odometer(v)
+						var vtex: Texture2D = PixelArt.vehicle_tex(v, true)
+						var sub_txt := Loc.f("Yakıt: %d/%d L%s | %.1f km", [int(ceil(fl)), int(mf), " (BOŞ!)" if fl <= 0.05 else "", odo])
+						_add_card(str(v["name"]), sub_txt, Loc.f("Çekici Çağır (%d TL)", [fee]), func():
+							if int(GameState.s.get("money", 0)) < Sim.tow_fee():
+								GameState.notify("Yeterli bakiyeniz bulunmamaktadır.", "bad")
+								refresh()
+								return
+							close_phone()
+							tow_requested.emit(uid)
+						, not has_money, "", Callable(), vtex)
 		"quests":
 			_add_app_header("Görevler", "quest", Color("#9db4d0"))
 			var sb := Story.main_beat()

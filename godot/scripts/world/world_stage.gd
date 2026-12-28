@@ -22,6 +22,7 @@ const CAR_COLORS := ["#d9342b", "#2466c4", "#f0be28", "#2f8a4c", "#f0ece4", "#26
 signal hints_changed(hints: Array)   ## [{action, kind, label, pos}]: nesne üstünde belirecek işaretler
 signal race_offer_requested
 signal race_finished(setup: Dictionary, result: Dictionary, reward: Dictionary)
+signal tow_fade_requested(mid_cb: Callable)
 signal interact_action_triggered(action: String, data: Dictionary)
 signal npc_talk_requested(npc: Dictionary)
 
@@ -58,6 +59,7 @@ var _ped_max: int = 0
 var pets: Array[Dictionary] = []
 var weather_particles: Array[Dictionary] = []
 var world_particles: Array[Dictionary] = []
+var _tow: Dictionary = {}              ## Aktif çekici kurtarma animasyonu durumu
 var critters: Array[Dictionary] = []
 var skidmarks: Array[Dictionary] = []
 var npc_runtime: Dictionary = {}
@@ -154,7 +156,28 @@ func _on_skidmark(a: Vector2, b: Vector2, alpha: float) -> void:
 	skidmarks.append({"a": a, "b": b, "alpha": alpha})
 	if skidmarks.size() > 260: skidmarks.remove_at(0)
 
+func tile_at(pos: Vector2) -> String:
+	if scene_def.is_empty(): return ""
+	var tiles: Array = scene_def.get("tiles", [])
+	if tiles.is_empty(): return ""
+	var tx: int = clampi(int(floor(pos.x / T)), 0, tiles[0].size() - 1)
+	var ty: int = clampi(int(floor(pos.y / T)), 0, tiles.size() - 1)
+	return str(tiles[ty][tx])
+
+func is_dirt_ground(pos: Vector2) -> bool:
+	if not bool(scene_def.get("isExterior", false)): return false
+	return tile_at(pos) in ["dirt", "sand"]
+
 func _on_drift_smoke(pos: Vector2, _is_nos: bool) -> void:
+	if str(GameState.s.get("drivingVehicleUid", "")) == "":
+		if not is_dirt_ground(pos) or world_particles.size() > 260: return
+		world_particles.append({
+			"x": pos.x + randf_range(-4.0, 4.0), "y": pos.y + randf_range(0.0, 4.0),
+			"vx": randf_range(-10.0, 10.0), "vy": randf_range(-12.0, -3.0),
+			"size": randf_range(15.0, 21.0), "color": Color(1.0, 1.0, 1.0, 0.72),
+			"life": 0.42, "maxLife": 0.42, "fx": "fx_dust"
+		})
+		return
 	if race_session.is_running() and race_session.is_dirt(pos): # toprakta toz kalkar
 		if world_particles.size() > 260: return
 		world_particles.append({"x": pos.x + randf_range(-6.0, 6.0), "y": pos.y + randf_range(-6.0, 6.0), "vx": randf_range(-14.0, 14.0), "vy": randf_range(-16.0, -4.0),
@@ -381,6 +404,7 @@ func _process(delta: float) -> void:
 	_sync_road_closure()
 	_update_living_world(delta)
 	_update_living_npcs(delta)
+	_step_tow(delta)
 	_move_arrange_cursor(delta)
 	_update_ambient_particles(delta)
 	_check_portals_and_proximity()
@@ -732,6 +756,147 @@ const STRIP_PADDOCK := Vector2(9.4, 23.2)
 
 func trigger_dyno_animation() -> void:
 	dyno_anim_timer = 2.6; RetroAudio.play_dyno_rev(); Juice.feedback("small")
+
+func is_tow_active() -> bool:
+	return not _tow.is_empty()
+
+## Telefon uygulamasından çekici çağrıldığında tüm yükleme ve götürme sekansını başlatır.
+func start_tow_rescue(veh_uid: String) -> bool:
+	if not _tow.is_empty() or race_session.is_running() or not bool(scene_def.get("isExterior", false)):
+		return false
+	var fee: int = Sim.tow_fee()
+	if int(GameState.s.get("money", 0)) < fee:
+		GameState.notify("Yeterli bakiyeniz bulunmamaktadır.", "bad")
+		return false
+	var v: Dictionary = GameState.get_vehicle(veh_uid)
+	if v.is_empty(): return false
+
+	var car_pos := player.world_pos
+	var car_ang: float = float(GameState.s.get("vehicleAngle", 0.0))
+	var driving_it: bool = str(GameState.s.get("drivingVehicleUid", "")) == veh_uid
+	if not driving_it:
+		for pc in _parked_cars():
+			if str(pc["v"].get("uid", "")) == veh_uid:
+				car_pos = pc["pos"]
+				car_ang = 0.0
+				break
+	# Çekicinin yol yönü (sağa veya sola düz hizalı gelir, yoldan devam edip çıkar)
+	var dir := Vector2.LEFT if cos(car_ang) < -0.25 else Vector2.RIGHT
+	var truck_ang := 0.0 if dir.x >= 0.0 else PI
+	var stop_pos := car_pos + dir * 102.0
+	var start_pos := car_pos - dir * 420.0
+
+	_tow = {
+		"phase": "approach",
+		"t": 0.0,
+		"uid": veh_uid,
+		"veh": v,
+		"fee": fee,
+		"driving_it": driving_it,
+		"dir": dir,
+		"truck_ang": truck_ang,
+		"truck_pos": start_pos,
+		"stop_pos": stop_pos,
+		"car_start": car_pos,
+		"car_ang_start": car_ang,
+		"car_pos": car_pos,
+		"car_ang": car_ang,
+		"car_scale": 1.0,
+		"loaded": false,
+		"speed": 215.0,
+		"fade_sent": false,
+	}
+	if player:
+		player.input_blocked = true
+		player.velocity = Vector2.ZERO
+		player.current_speed_kmh = 0
+	GameState.time_paused = true
+	RetroAudio.engine_start()
+	GameState.notify("Çekici yola çıktı, lütfen bekle...", "info")
+	return true
+
+func _step_tow(delta: float) -> void:
+	if _tow.is_empty(): return
+	if player:
+		player.input_blocked = true
+		player.velocity = Vector2.ZERO
+	_tow["t"] = float(_tow["t"]) + delta
+	var dir: Vector2 = _tow["dir"]
+	var tp: Vector2 = _tow["truck_pos"]
+	var sp: Vector2 = _tow["stop_pos"]
+	match str(_tow["phase"]):
+		"approach":
+			var rem: float = tp.distance_to(sp)
+			var spd: float = clampf(rem * 2.4, 48.0, 235.0)
+			if rem <= spd * delta + 2.0:
+				_tow["truck_pos"] = sp
+				_tow["phase"] = "pause_load"
+				_tow["t"] = 0.0
+			else:
+				_tow["truck_pos"] = tp + dir * spd * delta
+		"pause_load":
+			if float(_tow["t"]) >= 0.40:
+				_tow["phase"] = "load"
+				_tow["t"] = 0.0
+				_tow["loaded"] = true
+				RetroAudio.tow_winch()
+		"load":
+			var u: float = clampf(float(_tow["t"]) / 1.25, 0.0, 1.0)
+			var e: float = u * u * (3.0 - 2.0 * u)
+			var deck_pos: Vector2 = sp - dir * 22.0
+			_tow["car_pos"] = Vector2(_tow["car_start"]).lerp(deck_pos, e)
+			_tow["car_ang"] = lerp_angle(float(_tow["car_ang_start"]), float(_tow["truck_ang"]), e)
+			_tow["car_scale"] = lerpf(1.0, 0.94, e)
+			if u >= 1.0:
+				_tow["phase"] = "pause_go"
+				_tow["t"] = 0.0
+				RetroAudio.wrench()
+		"pause_go":
+			if float(_tow["t"]) >= 0.35:
+				_tow["phase"] = "depart"
+				_tow["t"] = 0.0
+				_tow["speed"] = 25.0
+				RetroAudio.engine_start()
+		"depart":
+			var spd: float = minf(290.0, float(_tow["speed"]) + 210.0 * delta)
+			_tow["speed"] = spd
+			tp = tp + dir * spd * delta
+			_tow["truck_pos"] = tp
+			_tow["car_pos"] = tp - dir * 22.0
+			_tow["car_ang"] = float(_tow["truck_ang"])
+			if tp.distance_to(sp) > 540.0 and not bool(_tow["fade_sent"]):
+				_tow["fade_sent"] = true
+				_tow["phase"] = "fade"
+				tow_fade_requested.emit(_finish_tow_drop)
+		"fade":
+			pass
+
+func _finish_tow_drop() -> void:
+	if _tow.is_empty(): return
+	var uid: String = str(_tow["uid"])
+	var fee: int = int(_tow["fee"])
+	var v: Dictionary = GameState.get_vehicle(uid)
+	_tow.clear()
+	if fee > 0:
+		GameState.s["money"] = maxi(0, int(GameState.s["money"]) - fee)
+		GameState.record_stat("expenseTow", fee)
+	if not v.is_empty():
+		v["parkedScene"] = "valley_highway"
+		GameState.s["drivingVehicleUid"] = uid
+		GameState.s["vehicleAngle"] = 0.0
+		GameState.s["vehicleSpeed"] = 0.0
+	var drop := Vector2(33.0, 6.4) * T
+	GameState.s["currentScene"] = "valley_highway"
+	GameState.s["playerX"] = drop.x
+	GameState.s["playerY"] = drop.y
+	load_scene("valley_highway", drop)
+	if player:
+		player.velocity = Vector2.ZERO
+		player.current_speed_kmh = 0
+	GameState.save_game()
+	RetroAudio.cash()
+	GameState.notify(Loc.f("Çekici aracını Vadi Petrol'e getirdi! (-%d TL)", [fee]), "good")
+	GameState.state_changed.emit()
 
 func _unhandled_input(event: InputEvent) -> void:
 	if player.input_blocked: return
@@ -1433,6 +1598,14 @@ func _draw_additive_lights() -> void:
 		_neon_layer.draw_colored_polygon(PackedVector2Array([Vector2(24, -10), Vector2(120, -40), Vector2(120, 40), Vector2(24, 10)]), Color(1.0, 0.90, 0.60, 0.18 * lf))
 		_neon_layer.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
+	# Tow truck flashing amber roof beacon glow
+	if not _tow.is_empty():
+		var tp: Vector2 = _tow["truck_pos"]
+		var tang: float = float(_tow["truck_ang"])
+		var b_side: float = -7.0 if int(_anim_clock * 7.0) % 2 == 0 else 7.0
+		var b_pos: Vector2 = tp + Vector2(34.0, b_side).rotated(tang)
+		_glow(_neon_layer, b_pos, Vector2(96, 96), Color(1.0, 0.68, 0.16, 0.55))
+
 	# Streetlamps & traffic headlights smoothly glowing at dusk & night
 	if lf > 0.02 and is_ext and _ground_art == null:
 		for lp in scene_def.get("lamps", []):
@@ -1541,6 +1714,8 @@ func _collect_items() -> void:
 	if _race_visible: race_view.add_signs(draw_list)
 	if is_ext:
 		for c in _race_cars(): draw_list.append({"y": c.pos.y + 14.0, "type": "race_car", "car": c})
+	if not _tow.is_empty():
+		draw_list.append({"y": float(_tow["truck_pos"].y) + 22.0, "type": "tow_truck"})
 
 	draw_list.sort_custom(func(a, b): return float(a["y"]) < float(b["y"]))
 	draw_items = draw_list; _split = draw_list.size()
@@ -1664,8 +1839,11 @@ func _draw_items(ci: CanvasItem, from: int, to: int) -> void:
 					ci.draw_texture_rect_region(tex, Rect2(at + Vector2(0, 86), Vector2(96, 42)), Rect2(0, 43, 48, 21))
 					ci.draw_texture_rect_region(tex, Rect2(at + Vector2(sway, 0), Vector2(96, 86)), Rect2(0, 0, 48, 43))
 			"player":
-				if player: player.draw_at_world(ci)
+				var hide_player_for_tow: bool = not _tow.is_empty() and bool(_tow.get("loaded", false)) and bool(_tow.get("driving_it", false))
+				if player and not hide_player_for_tow: player.draw_at_world(ci)
 				if race_session.is_running() and race_session.is_track and race_session.me.size.x == RaceView.CAR_W: race_view.draw_number(ci, player.world_pos, float(GameState.s.get("vehicleAngle", 0.0)), TrackDay.MY_NUMBER, Color("#36f5ff"))
+			"tow_truck":
+				_draw_tow_truck(ci)
 			"race_car": race_view.draw_car(ci, item["car"], true)
 			"race_sign": race_view.draw_sign(ci, item["sign"])
 			"race_flag": race_view.draw_flag(ci, item["pos"], _anim_clock)
@@ -1693,6 +1871,8 @@ func _draw_items(ci: CanvasItem, from: int, to: int) -> void:
 					ci.draw_rect(Rect2(ux + 36, uy + 10, 12, 4), Color("#a82424"))
 			"vehicle":
 				var v: Dictionary = item["v"]; var vx: float = item["x"]; var vy: float = item["vy"]
+				if not _tow.is_empty() and bool(_tow.get("loaded", false)) and str(_tow.get("uid", "")) == str(v.get("uid", "")):
+					continue
 				var tex: Texture2D = PixelArt.vehicle_tex(v)
 				if tex:
 					var is_scoot: bool = str(v["category"]) == "scooter"
@@ -1809,3 +1989,32 @@ func _draw_top() -> void:
 		var a: float = clampf(float(pop["life"]) / 0.35, 0.0, 1.0)
 		var col: Color = pop["color"]; col.a = a
 		UiKit.draw_text(ci, Vector2(float(pop["x"]) - 150, float(pop["y"])), Loc.t(pop["text"]), 24 if float(pop["scale"]) > 1.4 else 16, col, HORIZONTAL_ALIGNMENT_CENTER, 300, Color(0.14, 0.08, 0.05, col.a))
+
+func _draw_tow_truck(ci: CanvasItem) -> void:
+	if _tow.is_empty(): return
+	var tp: Vector2 = _tow["truck_pos"]
+	var tang: float = float(_tow["truck_ang"])
+	var ttex: Texture2D = FxArt.frame("prop_tow_truck", int(_anim_clock * 7.0))
+	# Ground shadow under flatbed tow truck
+	ci.draw_set_transform(tp + Vector2(0, 6), tang, Vector2.ONE)
+	ci.draw_rect(Rect2(-74, -26, 148, 52), Color(0.08, 0.05, 0.04, 0.30))
+	if ttex:
+		var tsz := ttex.get_size() * 2.0
+		ci.draw_set_transform(tp, tang, Vector2.ONE)
+		ci.draw_texture_rect(ttex, Rect2(-tsz * 0.5, tsz), false)
+	ci.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	# Draw the rescued vehicle winching up onto / riding on the flatbed deck
+	if bool(_tow.get("loaded", false)):
+		var rv: Dictionary = _tow["veh"]
+		var rtex: Texture2D = PixelArt.vehicle_tex(rv)
+		if rtex:
+			var cp: Vector2 = _tow["car_pos"]
+			var cang: float = float(_tow["car_ang"])
+			var cs: float = float(_tow["car_scale"])
+			var cw: float = 80.0 * cs
+			var ch: float = 48.0 * cs
+			ci.draw_set_transform(cp, cang, Vector2.ONE)
+			ci.draw_texture_rect(rtex, Rect2(-cw * 0.5, -ch * 0.5, cw, ch), false)
+			var vlayers: Array = rv.get("tunerMods", {}).get("vinylLayers", [])
+			if not vlayers.is_empty(): VinylStudioWidget.draw_vinyl_layers(ci, vlayers, cw, ch)
+			ci.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)

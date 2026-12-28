@@ -14,6 +14,7 @@ const GROUPS := {
 	"prop_hand_flag": ["res://assets/sprites/props_anim/prop_hand_flag_%d.png", 4],
 	"prop_fest_lantern": ["res://assets/sprites/props_anim/prop_fest_lantern_%d.png", 4],
 	"prop_shop_diag": ["res://assets/sprites/props_anim/prop_shop_diag_%d.png", 4],
+	"prop_tow_truck": ["res://assets/sprites/props_anim/prop_tow_truck_%d.png", 2],
 }
 
 static var _cache: Dictionary = {}

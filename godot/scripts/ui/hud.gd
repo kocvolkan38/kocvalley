@@ -125,6 +125,7 @@ func _ready() -> void:
 		world_stage.hints_changed.connect(func(list): hints.show_hints(list))
 		world_stage.race_offer_requested.connect(_open_race_info_modal)
 		world_stage.race_finished.connect(_open_race_results)
+		world_stage.tow_fade_requested.connect(_begin_tow_fade)
 		world_stage.race_session.pit_called.connect(_on_pit_called)
 		world_stage.interact_action_triggered.connect(_on_interact_action)
 		world_stage.npc_talk_requested.connect(_open_npc_modal)
@@ -201,24 +202,29 @@ func _process(delta: float) -> void:
 			var vname: String = str(GameState.test_drive_vehicle.get("name", ""))
 			_test_drive_lbl.text = Loc.f("TEST SÜRÜŞÜ • %d:%02d • %s  (%s Bitir)", [rem / 60, rem % 60, vname, Binds.word("toggle_vehicle")])
 	if speedo_widget and world_stage and world_stage.player:
-		var driving: bool = str(GameState.s.get("drivingVehicleUid", "")) != ""
+		var av := GameState.get_active_vehicle()
+		var driving: bool = not av.is_empty() and not world_stage.is_tow_active()
 		speedo_widget.visible = driving and world_stage.race_session.drag == null and not story_scene.visible
-		if driving:
+		if speedo_widget.visible:
 			speedo_widget.speed_kmh = world_stage.player.current_speed_kmh
 			speedo_widget.rpm = world_stage.player.gearbox.rpm
 			speedo_widget.set_gear(world_stage.player.gearbox.label())
 			speedo_widget.nos_active = world_stage.player.nos_active
 			speedo_widget.nos_level = world_stage.player.nitro_level
-			speedo_widget.has_nos = Underground.has_nitro(GameState.get_active_vehicle())
+			speedo_widget.has_nos = Underground.has_nitro(av)
 			speedo_widget.is_drifting = world_stage.player.is_drifting
 			speedo_widget.drift_score = int(world_stage.player.drift_score_chain)
+			speedo_widget.fuel = float(av.get("fuel", 0.0))
+			speedo_widget.max_fuel = float(av.get("maxFuel", 50.0))
+			speedo_widget.odometer_km = GameState.ensure_vehicle_odometer(av)
+			speedo_widget.digital_odo = GameState.is_digital_odometer(av)
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_F11:
 		var is_fs := DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN
 		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED if is_fs else DisplayServer.WINDOW_MODE_FULLSCREEN)
 		return
-	if _sleeping or _race_fading: return
+	if _sleeping or _race_fading or (world_stage and world_stage.is_tow_active()): return
 	if intro_player and intro_player.visible: return
 	if title_overlay and title_overlay.visible:
 		if modal_overlay.visible and event.is_action_pressed("ui_cancel"): _go_back()
@@ -390,7 +396,7 @@ func _build_ui() -> void:
 
 	speedo_widget = SpeedoWidget.new()
 	speedo_widget.set_anchors_preset(Control.PRESET_CENTER_BOTTOM if touch else Control.PRESET_BOTTOM_LEFT)
-	speedo_widget.offset_left = -104.0 if touch else 14.0; speedo_widget.offset_right = speedo_widget.offset_left + 208.0; speedo_widget.offset_top = -94; speedo_widget.offset_bottom = -14
+	speedo_widget.offset_left = -120.0 if touch else 14.0; speedo_widget.offset_right = speedo_widget.offset_left + 240.0; speedo_widget.offset_top = -128; speedo_widget.offset_bottom = -12
 	speedo_widget.visible = false
 	root.add_child(speedo_widget)
 	speedo_panel = speedo_widget
@@ -444,6 +450,10 @@ func _build_ui() -> void:
 	android_phone.open_underground_requested.connect(_go.bind(_phone_back.bind("home"), _open_underground_hub.bind("crews")))
 	android_phone.open_settings_requested.connect(_go.bind(_phone_back.bind("home"), _open_settings_modal))
 	android_phone.open_league_requested.connect(_go.bind(_phone_back.bind("race"), _open_league_modal))
+	android_phone.tow_requested.connect(func(uid: String) -> void:
+		_set_paused(false)
+		if world_stage: world_stage.start_tow_rescue(uid)
+	)
 	android_phone.open_track_requested.connect(_go.bind(_phone_back.bind("race"), _open_underground_hub.bind("track")))
 	root.add_child(android_phone)
 
@@ -578,11 +588,7 @@ func _build_status(root: Control) -> void:
 	energy_bar = en[0]; energy_val_label = en[1]
 	var hu := _need_row(v, "hunger", "orange")
 	hunger_bar = hu[0]; hunger_val_label = hu[1]
-	fuel_row = UiKit.col(0)
-	v.add_child(fuel_row)
-	var fu := _need_row(fuel_row, "fuel", "red")
-	fuel_bar = fu[0]; _fuel_val_label = fu[1]
-	fuel_row.visible = false
+	fuel_row = null; fuel_bar = null; _fuel_val_label = null
 
 func _need_row(parent: Control, icon_name: String, fill: String) -> Array:
 	var h := UiKit.row(6)
@@ -935,13 +941,6 @@ func _refresh_hud() -> void:
 	hunger_val_label.text = Loc.f("%%%d", [int(s["hunger"])])
 	hunger_bar.max_value = 100.0
 	hunger_bar.value = float(s["hunger"])
-
-	var v: Dictionary = GameState.get_active_vehicle()
-	fuel_row.visible = not v.is_empty()
-	if not v.is_empty():
-		fuel_bar.max_value = float(v["maxFuel"])
-		fuel_bar.value = float(v["fuel"])
-		_fuel_val_label.text = Loc.f("%d L", [int(v["fuel"])])
 
 	quest_box.refresh()
 
@@ -2525,8 +2524,24 @@ func _begin_race_transition(start_cb: Callable) -> void:
 	if not ok and world_stage:
 		world_stage.paused = false
 
-func _begin_sleep_transition() -> void:
+func _begin_tow_fade(mid_cb: Callable) -> void:
 	if _sleeping or _race_fading: return
+	_race_fading = true
+	var tw_out := create_tween()
+	tw_out.tween_property(self, "_sleep_fade", 1.0, 0.75).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	await tw_out.finished
+	mid_cb.call()
+	await get_tree().create_timer(0.30).timeout
+	var tw_in := create_tween()
+	tw_in.tween_property(self, "_sleep_fade", 0.0, 0.75).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	await tw_in.finished
+	_race_fading = false
+	_set_paused(false)
+	if world_stage and world_stage.player:
+		world_stage.player.input_blocked = false
+
+func _begin_sleep_transition() -> void:
+	if _sleeping or _race_fading or (world_stage and world_stage.is_tow_active()): return
 	_sleeping = true
 	_sleep_pending_report.clear()
 	_close_modal()
@@ -2608,6 +2623,8 @@ func _open_daily_report(rep: Dictionary) -> void:
 		exp_rows.append(["shop", "Alışveriş ve dükkan kurulumu", int(rep.get("expenseShop", 0))])
 	if int(rep.get("expenseHealth", 0)) > 0:
 		exp_rows.append(["alert", "Sağlık ocağı masrafı", int(rep.get("expenseHealth", 0))])
+	if int(rep.get("expenseTow", 0)) > 0:
+		exp_rows.append(["fuel", "Çekici ücreti", int(rep.get("expenseTow", 0))])
 	for r in exp_rows:
 		net -= int(r[2]); _add_stat(r[0], r[1], -int(r[2]))
 	modal_body.add_child(UiKit.rule())
