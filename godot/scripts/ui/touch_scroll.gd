@@ -68,6 +68,8 @@ func _input(event: InputEvent) -> void:
 			_drag(event.position, event.relative)
 
 func _begin(finger: int, pos: Vector2) -> void:
+	if _is_over_slider(pos):
+		return
 	var sc := _find_scroll_at(pos)
 	if sc == null:
 		return
@@ -141,6 +143,22 @@ func _reset() -> void:
 	_sc = null
 	_vel_v = 0.0
 	_vel_h = 0.0
+
+func _is_over_slider(screen_pos: Vector2) -> bool:
+	var host: Node = root_node if root_node != null else get_tree().root
+	var stack: Array = [host]
+	while not stack.is_empty():
+		var n: Node = stack.pop_back()
+		if n is CanvasItem and not (n as CanvasItem).is_visible_in_tree():
+			continue
+		if n is Slider:
+			var sl := n as Slider
+			var r: Rect2 = sl.get_global_transform_with_canvas() * Rect2(Vector2(-8, -8), sl.size + Vector2(16, 16))
+			if r.has_point(screen_pos):
+				return true
+		for ch in n.get_children():
+			stack.append(ch)
+	return false
 
 func _find_scroll_at(screen_pos: Vector2) -> ScrollContainer:
 	var host: Node = root_node if root_node != null else get_tree().root

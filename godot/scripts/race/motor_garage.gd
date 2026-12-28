@@ -78,6 +78,7 @@ static func _pay(price: int) -> bool:
 		GameState.notify(Loc.f("Yetersiz bakiye! (%d TL)", [price]), "bad")
 		return false
 	GameState.s["money"] = int(GameState.s["money"]) - price
+	GameState.record_stat("expenseParts", price)
 	RetroAudio.cash()
 	return true
 

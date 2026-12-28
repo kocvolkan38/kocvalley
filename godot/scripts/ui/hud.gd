@@ -1825,6 +1825,7 @@ func _open_settings_modal() -> void:
 			UiPrefs.force_touch = not UiPrefs.force_touch; UiPrefs.save(); _rebuild_ui())
 	_add_section("Oynanış", "gamepad")
 	_add_row_card("Kontroller", "Klavye tuşlarını ve gamepad düğmelerini gör, değiştir.", "Aç", _go.bind(_open_settings_modal, _open_controls_modal), false, "", Callable(), UiKit.icon_tex("gamepad"))
+	_add_steer_slider()
 	_add_choice("Ekonomi", "coin", Economy.LEVELS.map(func(l): return [l["id"], l["name"]]), str(Economy.level()["id"]), func(id):
 		Economy.set_level(id); _open_settings_modal())
 	_add_note(str(Economy.level()["desc"]))
@@ -2313,6 +2314,7 @@ func _open_tuner_modal(kind: String, title: String, veh_uid: String = "") -> voi
 		_add_row_card(Loc.f("%s — %d TL", [item["name"], int(item["price"])]), Loc.f("%s (Araç: %s)", [item["desc"], v["name"]]), "Uygula", func():
 			if int(GameState.s["money"]) < int(item["price"]): GameState.notify("Yetersiz bakiye!", "bad"); return
 			GameState.s["money"] = int(GameState.s["money"]) - int(item["price"])
+			GameState.record_stat("expenseParts", int(item["price"]))
 			if not v.has("tunerMods"): v["tunerMods"] = {}
 			if kind == "paint":
 				v["tunerMods"]["paintColor"] = item["color"]
@@ -2357,6 +2359,7 @@ func _open_junk_dealer_modal() -> void:
 		_add_row_card(Loc.f("Satın Al: %s (%%%d) — %d TL", [p["name"], int(item["condition"]), int(item["price"])]), "", "Al", func():
 			if int(GameState.s["money"]) >= int(item["price"]):
 				GameState.s["money"] = int(GameState.s["money"]) - int(item["price"])
+				GameState.record_stat("expenseParts", int(item["price"]))
 				GameState.s["parts"][item["partId"]] = int(GameState.s["parts"].get(item["partId"], 0)) + 1
 				RetroAudio.cash(); GameState.notify(Loc.f("%s alındı!", [p["name"]]), "good"); GameState.state_changed.emit()
 		)
@@ -2578,16 +2581,63 @@ func _open_daily_report(rep: Dictionary) -> void:
 		_add_section(why[0], "alert"); _add_note(why[1])
 	var net := 0
 	_add_section("Gelirler", "coin")
-	for r in [["wrench", Loc.f("Tamir (%d iş)", [int(rep["jobsCompleted"])]), int(rep["incomeJobs"])], ["car", "Araç ve parça satışı", int(rep["incomeSales"])], ["flag", "Yarış", int(rep["incomeRaces"])], ["shop", "İşletmeler", int(rep.get("incomeBusinesses", 0))]]:
+	var inc_rows: Array = [
+		["wrench", Loc.f("Tamir (%d iş)", [int(rep.get("jobsCompleted", 0))]), int(rep.get("incomeJobs", 0))],
+		["car", "Araç ve parça satışı", int(rep.get("incomeSales", 0))],
+		["flag", "Yarış ödülleri", int(rep.get("incomeRaces", 0))],
+		["shop", "İşletmeler", int(rep.get("incomeBusinesses", 0))],
+	]
+	if int(rep.get("incomeOther", 0)) > 0:
+		inc_rows.append(["star", "Görev ve diğer ödüller", int(rep.get("incomeOther", 0))])
+	for r in inc_rows:
 		net += int(r[2]); _add_stat(r[0], r[1], int(r[2]))
 		if r[0] == "shop" and rep.get("businessRows", []).size() > 0:
 			var f := UiKit.flow(4); modal_body.add_child(f)
 			for q in rep["businessRows"]: f.add_child(UiKit.tag(Loc.f("%s: %+d TL", [q[0], int(q[1])]), "green" if int(q[1]) >= 0 else "red"))
 	_add_section("Giderler", "report")
-	for r in [["home", "Kira ve faturalar", int(rep["expenseRent"])], ["worker", "Çırak ücreti", int(rep["expenseApprentices"])], ["box", "Yedek parça", int(rep["expenseParts"])], ["fuel", "Yemek ve yakıt", int(rep["expenseFoodFuel"])]]:
+	var exp_rows: Array = [
+		["home", "Kira ve faturalar", int(rep.get("expenseRent", 0))],
+		["worker", "Çırak ücreti", int(rep.get("expenseApprentices", 0))],
+		["flag", "Yarış giriş ücretleri", int(rep.get("expenseRaces", 0))],
+		["box", "Yedek parça ve modifiye", int(rep.get("expenseParts", 0))],
+		["fuel", "Yemek ve yakıt", int(rep.get("expenseFoodFuel", 0))],
+	]
+	if int(rep.get("expenseVehicles", 0)) > 0:
+		exp_rows.append(["car", "Araç alımı", int(rep.get("expenseVehicles", 0))])
+	if int(rep.get("expenseShop", 0)) > 0:
+		exp_rows.append(["shop", "Alışveriş ve dükkan kurulumu", int(rep.get("expenseShop", 0))])
+	if int(rep.get("expenseHealth", 0)) > 0:
+		exp_rows.append(["alert", "Sağlık ocağı masrafı", int(rep.get("expenseHealth", 0))])
+	for r in exp_rows:
 		net -= int(r[2]); _add_stat(r[0], r[1], -int(r[2]))
 	modal_body.add_child(UiKit.rule())
 	_add_stat("star", "Günün karı" if net >= 0 else "Günün zararı", net, true)
+
+func _add_steer_slider() -> void:
+	var card := UiKit.panel("card", [12, 8])
+	modal_body.add_child(card)
+	var v := UiKit.col(6)
+	card.add_child(v)
+	var top := UiKit.row(10)
+	v.add_child(top)
+	top.add_child(UiKit.icon("car", 28))
+	var tl := UiKit.label("Araç sürüş hassasiyeti")
+	tl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	top.add_child(tl)
+	var val_lbl := UiKit.label(Loc.f("%%%d (%s)", [int(round(UiPrefs.steer_sens * 100.0)), UiPrefs.steer_tier()]), UiKit.F, UiKit.MONEY)
+	top.add_child(val_lbl)
+	var srow := UiKit.row(10)
+	v.add_child(srow)
+	srow.add_child(UiKit.label("Düşük", UiKit.F, UiKit.SOFT))
+	var sl := UiKit.slider(0.30, 1.15, 0.05, UiPrefs.steer_sens)
+	sl.value_changed.connect(func(nv: float) -> void:
+		UiPrefs.steer_sens = snappedf(clampf(nv, 0.30, 1.15), 0.05)
+		val_lbl.text = Loc.f("%%%d (%s)", [int(round(UiPrefs.steer_sens * 100.0)), UiPrefs.steer_tier()])
+		UiPrefs.save()
+	)
+	srow.add_child(sl)
+	srow.add_child(UiKit.label("Çok yüksek", UiKit.F, UiKit.SOFT))
+	v.add_child(UiKit.body("Eski varsayılan %100 (Yüksek) seviyesindedir. Daha yumuşak ve dengeli direksiyon için çubuğu sola çek."))
 
 func _add_stat(icon_name: String, text: String, amount: int, strong: bool = false) -> void:
 	var p := UiKit.panel("card_hot" if strong else "card", [10, 2])

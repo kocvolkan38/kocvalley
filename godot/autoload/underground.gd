@@ -93,7 +93,9 @@ func install_slrr_part(v: Dictionary, part_id: String) -> bool:
 			if int(GameState.s["money"]) < Economy.cost(p["price"]):
 				GameState.notify(Loc.f("Yetersiz bakiye! (%d TL)", [Economy.cost(p["price"])]), "bad")
 				return false
-			GameState.s["money"] = int(GameState.s["money"]) - Economy.cost(p["price"])
+			var pcost: int = Economy.cost(p["price"])
+			GameState.s["money"] = int(GameState.s["money"]) - pcost
+			GameState.record_stat("expenseParts", pcost)
 			parts.append(part_id)
 			RetroAudio.wrench()
 			GameState.notify(Loc.f("%s takıldı! (+%d HP — Dyno'da test et!)", [p["name"], int(p["hp"])]), "good")
@@ -207,7 +209,9 @@ func shoot_magazine_cover(mag_id: String, v: Dictionary) -> bool:
 				GameState.notify(Loc.f("Bu kapak için en az %.1f★ Görsel Puan gerekli! (Şu an: %.1f★)", [float(mag["min_stars"]), stars]), "warn")
 				return false
 			flags["done_" + mag_id] = true
-			GameState.s["money"] = int(GameState.s["money"]) + Economy.earn(mag["reward_money"])
+			var mag_earn: int = Economy.earn(mag["reward_money"])
+			GameState.s["money"] = int(GameState.s["money"]) + mag_earn
+			GameState.record_stat("incomeOther", mag_earn)
 			GameState.s["reputation"] = mini(100, int(GameState.s["reputation"]) + 8)
 			add_respect(int(mag["reward_respect"]))
 			RetroAudio.cash()

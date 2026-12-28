@@ -157,7 +157,9 @@ static func register(tier: int) -> bool:
 	if why != "":
 		GameState.notify(why, "warn")
 		return false
-	GameState.s["money"] = int(GameState.s["money"]) - Economy.cost(CUPS[tier]["entry"])
+	var t_fee: int = Economy.cost(CUPS[tier]["entry"])
+	GameState.s["money"] = int(GameState.s["money"]) - t_fee
+	GameState.record_stat("expenseRaces", t_fee)
 	var points := {ME: 0}
 	for d in CUPS[tier]["drivers"]: points[d["id"]] = 0
 	state()["day"] = {"date": today(), "tier": tier, "step": 0, "points": points, "last": [], "places": [], "events": roll_events(tier, today())}

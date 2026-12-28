@@ -176,14 +176,7 @@ func reset_new_game() -> void:
 		"motor": MotorLeague.new_state(),
 		"mile": DesertMile.new_state(),
 		"nightRace": {},
-		"todayStats": {
-			"incomeJobs": 0,
-			"incomeSales": 0,
-			"incomeRaces": 0,
-			"expenseParts": 0,
-			"expenseFoodFuel": 0,
-			"jobsCompleted": 0
-		},
+		"todayStats": empty_today_stats(),
 		"lastReport": null,
 		"soundMuted": false,
 		"musicMuted": false,
@@ -195,6 +188,28 @@ func reset_new_game() -> void:
 	Difficulty.ensure()
 	Sim.ensure_welcome_customer()
 	state_changed.emit()
+
+func empty_today_stats() -> Dictionary:
+	return {
+		"incomeJobs": 0,
+		"incomeSales": 0,
+		"incomeRaces": 0,
+		"incomeOther": 0,
+		"expenseRaces": 0,
+		"expenseParts": 0,
+		"expenseFoodFuel": 0,
+		"expenseVehicles": 0,
+		"expenseShop": 0,
+		"expenseApprenticeHire": 0,
+		"expenseHealth": 0,
+		"jobsCompleted": 0
+	}
+
+func record_stat(key: String, amount: int) -> void:
+	if amount <= 0 or s.is_empty(): return
+	if not s.has("todayStats") or typeof(s["todayStats"]) != TYPE_DICTIONARY:
+		s["todayStats"] = empty_today_stats()
+	s["todayStats"][key] = int(s["todayStats"].get(key, 0)) + amount
 
 func create_initial_businesses() -> Array:
 	return [

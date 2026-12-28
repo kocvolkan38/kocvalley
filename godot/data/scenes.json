@@ -35918,13 +35918,13 @@
       "props": [
         {
           "sprite": "i_w_pegboard",
-          "x": 1.3,
+          "x": 0.8,
           "y": 0.12,
           "wall": true
         },
         {
           "sprite": "i_w_poster_race",
-          "x": 4.6,
+          "x": 3.95,
           "y": 0.12,
           "wall": true,
           "not": [
@@ -35933,7 +35933,7 @@
         },
         {
           "sprite": "i_w_motor",
-          "x": 4.6,
+          "x": 3.95,
           "y": 0.12,
           "wall": true,
           "if": [
@@ -35942,7 +35942,7 @@
         },
         {
           "sprite": "i_w_motor_rally",
-          "x": 4.7875,
+          "x": 4.1375,
           "y": 0.3075,
           "wall": true,
           "if": [
@@ -35951,7 +35951,7 @@
         },
         {
           "sprite": "i_w_motor_kart",
-          "x": 5.475,
+          "x": 4.825,
           "y": 0.3075,
           "wall": true,
           "if": [
@@ -35960,7 +35960,7 @@
         },
         {
           "sprite": "i_w_motor_drag",
-          "x": 4.7875,
+          "x": 4.1375,
           "y": 0.995,
           "wall": true,
           "if": [
@@ -35969,7 +35969,7 @@
         },
         {
           "sprite": "i_w_motor_prodrag",
-          "x": 5.475,
+          "x": 4.825,
           "y": 0.995,
           "wall": true,
           "if": [
@@ -35978,7 +35978,7 @@
         },
         {
           "sprite": "i_w_plates",
-          "x": 6.3,
+          "x": 5.85,
           "y": 0.2,
           "wall": true
         },
@@ -36017,7 +36017,7 @@
         },
         {
           "sprite": "i_w_extinguisher",
-          "x": 9.5,
+          "x": 10.15,
           "y": 0.45,
           "wall": true
         },
@@ -36085,8 +36085,8 @@
         },
         {
           "sprite": "i_w_clock",
-          "x": 8.15,
-          "y": 0.32,
+          "x": 9.0,
+          "y": 0.35,
           "wall": true
         }
       ],

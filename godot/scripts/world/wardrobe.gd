@@ -91,6 +91,7 @@ static func apply(draft: Dictionary, mode: String) -> bool:
 	var n := total(b)
 	if int(GameState.s["money"]) < n: return false
 	GameState.s["money"] = int(GameState.s["money"]) - n
+	GameState.record_stat("expenseShop", n)
 	for q in b:
 		var id: String = q["id"]
 		if id == "": continue

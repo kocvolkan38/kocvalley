@@ -172,6 +172,59 @@ static func car(tex: Texture2D, h: float = 32.0) -> TextureRect:
 	if tex != null and tex.get_height() > 36: r.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	return r
 
+static var _grab_tex: Texture2D = null
+static var _grab_hi_tex: Texture2D = null
+
+static func _slider_grabber(hi: bool) -> Texture2D:
+	if not hi and _grab_tex != null: return _grab_tex
+	if hi and _grab_hi_tex != null: return _grab_hi_tex
+	var im := Image.create(18, 26, false, Image.FORMAT_RGBA8)
+	var out := Color("#23150e")
+	var base := Color("#ffd98a") if hi else Color("#f2b83a")
+	var top := Color("#fff3d6")
+	var sh := Color("#a56a3c")
+	for y in range(26):
+		for x in range(18):
+			if (x == 0 or x == 17) and (y == 0 or y == 25):
+				continue
+			if x <= 1 or x >= 16 or y <= 1 or y >= 24:
+				im.set_pixel(x, y, out)
+			elif y <= 3 or x <= 3:
+				im.set_pixel(x, y, top)
+			elif y >= 21 or x >= 14:
+				im.set_pixel(x, y, sh)
+			elif (x == 8 or x == 9) and y >= 7 and y <= 18:
+				im.set_pixel(x, y, sh)
+			else:
+				im.set_pixel(x, y, base)
+	var tex := ImageTexture.create_from_image(im)
+	if hi: _grab_hi_tex = tex
+	else: _grab_tex = tex
+	return tex
+
+## Ahşap ve pirinç temalı kaydırma çubuğu (fare ve dokunmatik uyumlu).
+static func slider(min_v: float, max_v: float, step_v: float, val: float) -> HSlider:
+	var s := HSlider.new()
+	s.min_value = min_v; s.max_value = max_v; s.step = step_v; s.value = val
+	s.custom_minimum_size = Vector2(220, 32)
+	s.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	s.focus_mode = Control.FOCUS_NONE
+	var bg := StyleBoxFlat.new()
+	bg.bg_color = Color("#4a2b1a"); bg.border_color = Color("#23150e")
+	bg.set_border_width_all(2); bg.set_content_margin_all(6)
+	var fill := StyleBoxFlat.new()
+	fill.bg_color = Color("#f2b83a"); fill.border_color = Color("#23150e")
+	fill.set_border_width_all(2); fill.set_content_margin_all(6)
+	var fill_hi := StyleBoxFlat.new()
+	fill_hi.bg_color = Color("#ffd98a"); fill_hi.border_color = Color("#23150e")
+	fill_hi.set_border_width_all(2); fill_hi.set_content_margin_all(6)
+	s.add_theme_stylebox_override("slider", bg)
+	s.add_theme_stylebox_override("grabber_area", fill)
+	s.add_theme_stylebox_override("grabber_area_highlight", fill_hi)
+	s.add_theme_icon_override("grabber", _slider_grabber(false))
+	s.add_theme_icon_override("grabber_highlight", _slider_grabber(true))
+	return s
+
 static func panel(part: String, pad: Variant = null) -> PanelContainer:
 	var p := PanelContainer.new()
 	p.add_theme_stylebox_override("panel", box(part, pad))

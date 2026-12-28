@@ -157,6 +157,10 @@ static func close_value(b: Dictionary) -> int: return int(float(b["buyPrice"]) *
 static func close(b: Dictionary) -> void:
 	var back := close_value(b)
 	GameState.s["money"] = int(GameState.s["money"]) + back
+	if back > 0: GameState.record_stat("incomeSales", back)
+	var mid_day := int(b.get("today", 0))
+	if mid_day > 0: GameState.record_stat("incomeOther", mid_day)
+	elif mid_day < 0: GameState.record_stat("expenseShop", -mid_day)
 	GameState.notify(Loc.f("%s kapandı.", [info(b)["name"]]) if back == 0 else Loc.f("%s satıldı. (+%d TL)", [info(b)["name"], back]), "info")
 	b["status"] = "vacant"; b["daysVacant"] = 0
 	for k in ["businessType", "rep", "stock", "staff", "trouble", "rush", "shifts", "today", "week", "age", "lastDailyProfit"]: b.erase(k)

@@ -214,6 +214,7 @@ static func finish(b: Dictionary, picked: Array) -> Array:
 		match kind:
 			"money":
 				n = Economy.earn(n); s["money"] = int(s["money"]) + n
+				GameState.record_stat("incomeOther", n)
 				show.append(["coin", Loc.f("+%d TL", [n])])
 			"xp": Sim.grant_xp(n); show.append(["star", Loc.f("+%d XP", [n])])
 			"rep": s["reputation"] = clampi(int(s["reputation"]) + n, 0, 100); show.append(["flag", Loc.f("+%d Ün", [n])])

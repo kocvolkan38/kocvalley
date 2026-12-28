@@ -171,7 +171,9 @@ func check_milestones() -> void:
 		if bool(flags.get(k, false)): continue
 		if _is_milestone_met(str(m["id"])):
 			flags[k] = true
-			GameState.s["money"] = int(GameState.s["money"]) + Economy.earn(m["rewardMoney"])
+			var m_earn: int = Economy.earn(m["rewardMoney"])
+			GameState.s["money"] = int(GameState.s["money"]) + m_earn
+			GameState.record_stat("incomeOther", m_earn)
 			grant_xp(int(m["rewardXp"]))
 			RetroAudio.cash()
 			Juice.spawn_popup(float(GameState.s["playerX"]), float(GameState.s["playerY"]) - 36.0, Loc.f("+%d TL HEDEF!", [Economy.earn(m["rewardMoney"])]), Color("#63e6be"), 1.2)
@@ -641,6 +643,7 @@ func buy_furniture(fid: String, source: String = "store") -> bool:
 		GameState.notify("Yetersiz bakiye!", "bad")
 		return false
 	GameState.s["money"] = int(GameState.s["money"]) - int(f["price"])
+	GameState.record_stat("expenseShop", int(f["price"]))
 	RetroAudio.cash()
 	if source == "online":
 		GameState.s["cargoBoxes"].append({
@@ -672,6 +675,7 @@ func buy_home_item(hid: String, source: String = "store") -> bool:
 		GameState.notify("Yetersiz bakiye!", "bad")
 		return false
 	GameState.s["money"] = int(GameState.s["money"]) - int(hi["price"])
+	GameState.record_stat("expenseShop", int(hi["price"]))
 	RetroAudio.cash()
 	var heavy: bool = bool(hi.get("isHeavy", false))
 	if source == "online" or heavy:
@@ -724,6 +728,7 @@ func hire_apprentice(app_id: String) -> bool:
 				GameState.notify("Yetersiz bakiye!", "bad")
 				return false
 			GameState.s["money"] = int(GameState.s["money"]) - int(tpl["hireFee"])
+			GameState.record_stat("expenseApprenticeHire", int(tpl["hireFee"]))
 			var hired: Dictionary = tpl.duplicate(true)
 			hired["level"] = 1
 			hired["xp"] = 0
@@ -746,6 +751,7 @@ func buy_car_new(model_id: String, chosen_color: String = "") -> bool:
 		GameState.notify("Yetersiz bakiye!", "bad")
 		return false
 	GameState.s["money"] = int(GameState.s["money"]) - int(m["newPrice"])
+	GameState.record_stat("expenseVehicles", int(m["newPrice"]))
 	var colors: Array = m["colors"]
 	var final_color: String = chosen_color if chosen_color != "" else str(colors[randi() % colors.size()])
 	GameState.s["vehicles"].append({
@@ -784,6 +790,7 @@ func buy_used_car(listing_id: String) -> bool:
 				return false
 			var m: Dictionary = Catalog.CAR_MODEL_MAP[l["modelId"]]
 			GameState.s["money"] = int(GameState.s["money"]) - int(l["price"])
+			GameState.record_stat("expenseVehicles", int(l["price"]))
 			GameState.s["vehicles"].append({
 				"uid": "veh_used_%d" % randi(),
 				"modelId": m["id"],
@@ -821,6 +828,7 @@ func repair_own_vehicle(uid: String) -> bool:
 		GameState.notify(Loc.f("Tamir için %d TL gerekli!", [cost]), "bad")
 		return false
 	GameState.s["money"] = int(GameState.s["money"]) - cost
+	GameState.record_stat("expenseParts", cost)
 	v["condition"] = 100.0
 	v["investedCost"] = int(v.get("investedCost", 0)) + cost
 	RetroAudio.wrench()
@@ -909,6 +917,7 @@ func rent_or_buy_business(slot_id: String, biz_type: String, buy_outright: bool)
 				GameState.notify(Loc.f("Yetersiz bakiye! (%d TL)", [cost]), "bad")
 				return false
 			GameState.s["money"] = int(GameState.s["money"]) - cost
+			GameState.record_stat("expenseShop", cost)
 			Business.open(slot, biz_type, buy_outright)
 			RetroAudio.cash()
 			GameState.notify(Loc.f("%s açıldı! (-%d TL)", [binfo["name"], cost]), "good")
@@ -977,6 +986,7 @@ func faint(cause: String) -> void:
 	var bill: int = mini(int(s["money"]), Economy.cost(180))
 	if bill > 0:
 		s["money"] = int(s["money"]) - bill
+		GameState.record_stat("expenseHealth", bill)
 		rep["rows"].append(["coin", Loc.f("Sağlık ocağı masrafı: %d TL", [bill])])
 	s["energy"] = maxf(float(s["energy"]), float(s["maxEnergy"]) * 0.4)
 	s["hunger"] = maxf(float(s["hunger"]), 40.0)
@@ -1008,20 +1018,26 @@ func sleep_and_advance_day(passed_out: bool = false, reason: String = "sleep") -
 
 	s["money"] = int(s["money"]) + int(biz["night"]) - rent_exp - app_exp
 
+	var ts: Dictionary = s.get("todayStats", {})
 	var report := {
 		"day": int(s["day"]),
 		"season": str(s["season"]),
 		"year": int(s["year"]),
-		"incomeJobs": int(s["todayStats"]["incomeJobs"]),
-		"incomeSales": int(s["todayStats"]["incomeSales"]),
-		"incomeRaces": int(s["todayStats"]["incomeRaces"]),
+		"incomeJobs": int(ts.get("incomeJobs", 0)),
+		"incomeSales": int(ts.get("incomeSales", 0)),
+		"incomeRaces": int(ts.get("incomeRaces", 0)),
+		"incomeOther": int(ts.get("incomeOther", 0)),
 		"incomeBusinesses": int(biz["total"]),
 		"businessRows": biz["rows"],
-		"expenseParts": int(s["todayStats"]["expenseParts"]),
+		"expenseRaces": int(ts.get("expenseRaces", 0)),
+		"expenseParts": int(ts.get("expenseParts", 0)),
 		"expenseRent": rent_exp,
-		"expenseApprentices": app_exp,
-		"expenseFoodFuel": int(s["todayStats"]["expenseFoodFuel"]),
-		"jobsCompleted": int(s["todayStats"]["jobsCompleted"]),
+		"expenseApprentices": app_exp + int(ts.get("expenseApprenticeHire", 0)),
+		"expenseFoodFuel": int(ts.get("expenseFoodFuel", 0)),
+		"expenseVehicles": int(ts.get("expenseVehicles", 0)),
+		"expenseShop": int(ts.get("expenseShop", 0)),
+		"expenseHealth": int(ts.get("expenseHealth", 0)),
+		"jobsCompleted": int(ts.get("jobsCompleted", 0)),
 		"passedOut": passed_out,
 		"reason": reason
 	}
@@ -1065,7 +1081,7 @@ func sleep_and_advance_day(passed_out: bool = false, reason: String = "sleep") -
 		s["carDemand"] = GameState.roll_car_demand(str(s["season"]))
 		s["usedMarket"] = GameState.generate_used_market(int(s["totalDays"]))
 		s["rivalPrices"] = GameState.roll_rival_prices()
-	s["todayStats"] = {"incomeJobs": 0, "incomeSales": 0, "incomeRaces": 0, "expenseParts": 0, "expenseFoodFuel": 0, "jobsCompleted": 0}
+	s["todayStats"] = GameState.empty_today_stats()
 	ensure_welcome_customer()
 	Business.morning_news()
 	if DesertMile.notice() != "": GameState.notify(DesertMile.notice(), "good")

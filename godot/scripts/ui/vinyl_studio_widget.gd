@@ -144,7 +144,9 @@ func _build() -> void:
 		if int(GameState.s["money"]) < Economy.cost(150):
 			GameState.notify(Loc.f("Yeni vinil katmanı için %d TL gerekli!", [Economy.cost(150)]), "bad")
 			return
-		GameState.s["money"] = int(GameState.s["money"]) - Economy.cost(150)
+		var vcost: int = Economy.cost(150)
+		GameState.s["money"] = int(GameState.s["money"]) - vcost
+		GameState.record_stat("expenseParts", vcost)
 		_layers().append({"shape": "twin_stripes", "color": "#00f0ff", "x": 0.0, "y": 0.0, "scaleX": 1.0, "scaleY": 1.0, "rot": 0.0, "alpha": 0.92, "visible": true})
 		selected_idx = _layers().size() - 1
 		RetroAudio.cash()

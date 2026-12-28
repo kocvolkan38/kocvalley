@@ -58,6 +58,7 @@ var _has_prev_tires: bool = false
 var _smoke_timer: float = 0.0
 var _horn_was_down: bool = false
 var _last_steer: float = 0.0
+var _steer_cur: float = 0.0
 var _turbo_boost: float = 0.0
 var _prev_throttle: float = 0.0
 var _bov_cd: float = 0.0
@@ -88,6 +89,7 @@ func enter_grid(pos: Vector2, ang: float) -> void:
 	surface_mult = 1.0
 	nitro_level = 1.0
 	_wheelspin = 0.0
+	_steer_cur = 0.0
 	_has_prev_tires = false
 
 func leave_race() -> void:
@@ -171,6 +173,7 @@ func _physics_process(delta: float) -> void:
 			RetroAudio.stop_horn()
 		_turbo_boost = 0.0
 		_prev_throttle = 0.0
+		_steer_cur = 0.0
 		vel = _update_walking(delta, scene)
 		current_speed_kmh = 0
 		is_drifting = false
@@ -288,9 +291,17 @@ func _update_driving(delta: float, scene: Dictionary, v: Dictionary) -> Vector2:
 		if throttle > 0.3: _emit_tire_smoke(delta, ang)
 		return Vector2.ZERO
 	if auto_brake:
+		_steer_cur = 0.0
 		steer = 0.0
 		handbrake = false
 		throttle = -1.0 if velocity.length() > 25.0 else 0.0
+
+	var sens: float = clampf(UiPrefs.steer_sens, 0.30, 1.15)
+	var sens_t: float = clampf((sens - 0.30) / 0.70, 0.0, 1.0)
+	var ramp: float = lerpf(4.8, 26.0, sens_t * sens_t) if absf(steer) > 0.05 else 18.0
+	_steer_cur = move_toward(_steer_cur, steer, ramp * delta)
+	var steer_scale: float = lerpf(0.45, 1.0, sens_t) if sens <= 1.0 else lerpf(1.0, 1.15, (sens - 1.0) / 0.15)
+	var eff_steer: float = clampf(_steer_cur, -1.0, 1.0) * steer_scale
 
 	var stats: Dictionary = Underground.drive_stats(v)
 	var max_spd: float = float(stats["maxSpeed"])
@@ -311,7 +322,7 @@ func _update_driving(delta: float, scene: Dictionary, v: Dictionary) -> Vector2:
 	if fuel <= 0.05: max_spd = 52.0
 
 	var pull: float = gearbox.tick(velocity.dot(Vector2.RIGHT.rotated(ang)), float(stats["maxSpeed"]), throttle, is_drifting, delta)
-	var r := CarPhysics.step(velocity, ang, throttle, steer, handbrake, max_spd, accel, float(stats["handling"]) * grip_mult, delta, loose, pull)
+	var r := CarPhysics.step(velocity, ang, throttle, eff_steer, handbrake, max_spd, accel, float(stats["handling"]) * grip_mult, delta, loose, pull)
 	velocity = r["vel"]
 	ang = r["ang"]
 	var fwd_spd: float = r["fwd"]

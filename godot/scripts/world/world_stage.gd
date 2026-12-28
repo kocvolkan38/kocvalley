@@ -678,6 +678,7 @@ func _start_race(setup: Dictionary, v: Dictionary = GameState.get_active_vehicle
 		GameState.guest_vehicle = {}
 		return false
 	GameState.s["money"] = int(GameState.s["money"]) - fee
+	GameState.record_stat("expenseRaces", fee)
 	GameState.s["drivingVehicleUid"] = str(v["uid"])
 	v["parkedScene"] = str(setup["scene"])
 	_starting = true
